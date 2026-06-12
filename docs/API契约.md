@@ -1,0 +1,177 @@
+# API 契约 — 学习做题练习平台
+
+> **本文档是前后端对齐的唯一事实来源（Single Source of Truth）。**
+> 后端 Controller 与前端 `src/api/*.ts` 必须与本文逐字段一致。任何变更必须先改本文档。
+
+## 0. 全局约定
+
+- Base URL：`/api`（前端开发期由 Vite 代理到 `http://localhost:8080`）
+- 编码：UTF-8 JSON；时间格式统一 `yyyy-MM-dd HH:mm:ss`（字符串）；日期 `yyyy-MM-dd`
+- 认证头：`Authorization: Bearer <accessToken>`（除标注 🔓 公开 的接口外都需要）
+- 管理接口（`/api/admin/**`）需要角色 `ROLE_ADMIN`
+
+### 0.1 统一返回体
+
+```json
+{ "code": 200, "message": "ok", "data": <任意> }
+```
+
+成功固定 `code=200`。HTTP 状态码与业务码同步（401/403/404 等）。
+
+### 0.2 错误码
+
+| code | 含义 | 前端处理 |
+|------|------|---------|
+| 40000 | 参数校验失败（message 为具体原因） | 表单内联提示 |
+| 40100 | 未登录 / token 缺失无效 | 跳登录页 |
+| 40101 | accessToken 过期 | 静默调 refresh 后重放原请求 |
+| 40102 | refreshToken 过期/已注销 | 清空登录态，跳登录页 |
+| 40300 | 无权限 | Toast 提示 |
+| 40400 | 资源不存在 | Toast / 404 页 |
+| 40900 | 冲突（用户名已存在等） | 表单内联提示 |
+| 50000 | 服务器内部错误 | Toast「服务繁忙」 |
+
+### 0.3 分页
+
+请求：`?page=1&size=10`（page 从 1 起）。响应 `data`：
+
+```json
+{ "records": [], "total": 0, "page": 1, "size": 10 }
+```
+
+### 0.4 枚举
+
+- `QuestionType`：`SINGLE` 单选 | `MULTIPLE` 多选 | `JUDGE` 判断 | `ESSAY` 大题
+- 判断题答案：`"T"` / `"F"`；多选答案：升序字母逗号连接，如 `"A,C"`；单选：`"A"`
+- 角色 `role`：`ROLE_USER` | `ROLE_ADMIN`；用户状态 `status`：`1` 正常 | `0` 封禁
+- 难度 `difficulty`：1~5
+
+### 0.5 公共对象
+
+```ts
+UserVO       = { id, username, nickname, email, avatar, role, createdAt }
+OptionVO     = { label: "A", content: string }
+QuestionBriefVO = { id, categoryId, categoryName, type, content /*纯文本截断80字*/,
+                    difficulty, answerCount /*已答人次*/, createdAt }
+QuestionDetailVO = { id, categoryId, categoryName, type, content, options: OptionVO[] /*非选择题为[]*/,
+                     difficulty, favorite: boolean,
+                     answer: string|null, referenceAnswer: string|null, analysis: string|null
+                     /* practice 模式下 answer/referenceAnswer/analysis 一律为 null */ }
+CategoryVO   = { id, name, parentId: number|null, sort, questionCount, children: CategoryVO[] }
+```
+
+---
+
+## 1. 认证 `/api/auth`
+
+| # | 方法&路径 | 请求体 | 响应 data |
+|---|----------|--------|-----------|
+| 1.1 🔓 | `POST /api/auth/register` | `{ username(4-20字母数字), password(6-32), nickname? }` | `null`（用户名重复→40900） |
+| 1.2 🔓 | `POST /api/auth/login` | `{ username, password }` | `{ accessToken, refreshToken, user: UserVO }`（密码错→40100，封禁→40300） |
+| 1.3 🔓 | `POST /api/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }`（双 token 轮换；失效→40102） |
+| 1.4 | `POST /api/auth/logout` | 无 | `null`（注销 refresh + access 入黑名单） |
+
+Token 规格：accessToken 30 分钟，HS256，claims `{ sub: username, uid, role, jti }`；refreshToken 7 天，服务端存 Redis `refresh:{uid}`。
+
+## 2. 用户 `/api/users`
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 2.1 | `GET /api/users/me` | - | `UserVO` |
+| 2.2 | `PUT /api/users/me` | `{ nickname?, email? }` | `UserVO`（更新后） |
+| 2.3 | `PUT /api/users/me/password` | `{ oldPassword, newPassword(6-32) }` | `null`（旧密码错→40000） |
+| 2.4 | `POST /api/users/me/avatar` | multipart `file`（jpg/png/webp ≤2MB） | `{ url }` 并更新用户头像 |
+
+## 3. 题库 `/api/categories` `/api/questions` `/api/practice`
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 3.1 🔓 | `GET /api/categories` | - | `CategoryVO[]`（两级树，含每类题数） |
+| 3.2 | `GET /api/questions` | query：`categoryId?`（含其子类）、`type?`、`difficulty?`、`keyword?`、`sort?=latest\|hot`、`page`、`size` | 分页 `QuestionBriefVO` |
+| 3.3 | `GET /api/questions/{id}` | query：`mode=practice\|view`（默认 practice） | `QuestionDetailVO`（view 模式返回答案解析，供收藏/错题回看） |
+| 3.4 | `POST /api/questions/{id}/submit` | `{ userAnswer: string, timeSpent?: number/*秒*/ }` | `SubmitResultVO`（见下） |
+| 3.5 | `POST /api/records/{recordId}/self-grade` | `{ correct: boolean }` | `null`（仅大题；回写记录并联动错题本） |
+| 3.6 | `GET /api/practice/random` | query：`categoryId?`、`types?`（逗号分隔）、`count=10(≤50)` | `QuestionDetailVO[]`（practice 模式，随机不重复） |
+
+```ts
+SubmitResultVO = { recordId, correct: boolean|null /*null=大题待自评*/,
+                   answer: string|null, referenceAnswer: string|null,
+                   analysis: string|null, userAnswer: string }
+```
+
+判分规则（后端实现）：SINGLE/JUDGE 精确比较；MULTIPLE 双方按字母排序后比较；ESSAY 不判分（correct=null），保存后由 3.5 自评。判错（或自评错误）→ 错题本 upsert（wrongCount+1）；错题重做答对 → `resolved=1`。
+
+## 4. 学习 `/api/study`
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 4.1 | `POST /api/study/favorites/{questionId}` | - | `null`（幂等） |
+| 4.2 | `DELETE /api/study/favorites/{questionId}` | - | `null` |
+| 4.3 | `GET /api/study/favorites` | `page,size` | 分页 `{ id, questionId, type, content/*截断*/, categoryName, difficulty, createdAt }` |
+| 4.4 | `GET /api/study/wrong-questions` | `page,size, sort?=recent\|most`、`resolved?=0\|1` | 分页 `{ id, questionId, type, content, categoryName, wrongCount, lastWrongAt, resolved }` |
+| 4.5 | `DELETE /api/study/wrong-questions/{questionId}` | - | `null`（移出错题本） |
+| 4.6 | `GET /api/study/records` | `page,size` | 分页 `{ id, questionId, type, content, correct: boolean\|null, userAnswer, timeSpent, createdAt }` |
+| 4.7 | `GET /api/study/stats` | - | 见下 `StudyStatsVO` |
+
+```ts
+StudyStatsVO = { totalAnswered, totalCorrect, accuracy /*0-100一位小数*/,
+                 todayAnswered, streakDays /*连续打卡天数*/,
+                 favoriteCount, wrongCount /*未解决错题数*/,
+                 daily: [{ date: "2026-06-11", count, correct }] /*近30天，缺日补0*/ }
+```
+
+## 5. 管理后台 `/api/admin`（全部需 ADMIN）
+
+### 5.1 题目 & 分类
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 5.1.1 | `GET /api/admin/questions` | `categoryId?,type?,keyword?,status?,page,size` | 分页 `AdminQuestionVO` |
+| 5.1.2 | `GET /api/admin/questions/{id}` | - | `AdminQuestionVO` |
+| 5.1.3 | `POST /api/admin/questions` | `QuestionUpsertDTO`（见下） | `{ id }` |
+| 5.1.4 | `PUT /api/admin/questions/{id}` | `QuestionUpsertDTO` | `null` |
+| 5.1.5 | `DELETE /api/admin/questions/{id}` | - | `null`（软删：status=0 并隐藏；有答题记录也安全） |
+| 5.1.6 | `POST /api/admin/questions/import` | multipart `file`（.xlsx） | `{ successCount, failCount, errors: [{ row, message }] }` |
+| 5.1.7 | `GET /api/admin/questions/export` | `categoryId?` | 二进制 .xlsx（`Content-Disposition: attachment`） |
+| 5.1.8 | `POST /api/admin/categories` | `{ name, parentId?, sort? }` | `{ id }` |
+| 5.1.9 | `PUT /api/admin/categories/{id}` | `{ name?, sort? }` | `null` |
+| 5.1.10 | `DELETE /api/admin/categories/{id}` | - | `null`（有题目或子类→40900） |
+
+```ts
+AdminQuestionVO  = QuestionDetailVO去掉favorite + { status, createdAt, updatedAt }（answer等始终返回）
+QuestionUpsertDTO = { categoryId, type, content, options: OptionVO[] /*选择题2-6项*/,
+                      answer /*客观题必填*/, referenceAnswer? /*大题*/, analysis?,
+                      difficulty(1-5), status(0|1) }
+```
+
+Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/大题) | 题干 | 选项A~F | 答案 | 参考答案 | 解析 | 难度`。
+
+### 5.2 用户
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 5.2.1 | `GET /api/admin/users` | `keyword?,status?,page,size` | 分页 `{ id, username, nickname, email, role, status, answeredCount, createdAt }` |
+| 5.2.2 | `PUT /api/admin/users/{id}/status` | `{ status: 0\|1 }` | `null`（封禁同时踢下线：删 refresh） |
+| 5.2.3 | `PUT /api/admin/users/{id}/role` | `{ role }` | `null` |
+| 5.2.4 | `PUT /api/admin/users/{id}/password-reset` | - | `{ newPassword }`（随机8位，仅此次返回） |
+
+### 5.3 统计
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 5.3.1 | `GET /api/admin/stats/overview` | - | `{ userCount, questionCount, todayActiveUsers, todayAnswerCount, totalAnswerCount, accuracy }` |
+| 5.3.2 | `GET /api/admin/stats/trend` | `days=30(≤90)` | `{ dates: string[], registrations: number[], answers: number[] }`（等长，缺日补0） |
+| 5.3.3 | `GET /api/admin/stats/top-wrong` | `limit=10(≤50)` | `[{ questionId, content/*截断*/, type, categoryName, wrongCount, wrongRate /*0-100*/ }]` |
+
+## 6. 文件 `/api/files` & 静态资源
+
+| # | 方法&路径 | 请求 | 响应 data |
+|---|----------|------|-----------|
+| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar`（图片≤5MB） | `{ url: "/upload/2026/06/11/uuid.png", filename }` |
+| 6.2 🔓 | `GET /upload/**` | - | 静态文件（Spring 资源映射到本地 `${app.upload.dir}`） |
+
+## 7. CORS 与开发环境
+
+- 后端允许来源：`http://localhost:5173`（dev），允许头 `Authorization, Content-Type`，方法 GET/POST/PUT/DELETE/OPTIONS。
+- 前端 Vite 代理：`/api` 与 `/upload` → `http://localhost:8080`。
+- 种子数据（后端 dev 启动自动注入，前端可直接联调）：管理员 `admin / admin123`，普通用户 `student / student123`，2 个科目 ×3 章节、四种题型示例题 ≥20 道。
