@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.learning.admin.mapper.AdminStatsMapper">
+
+    <resultMap id="dateCountMap" type="com.example.learning.admin.dto.DateCountDTO">
+        <constructor>
+            <arg column="stat_date" javaType="java.time.LocalDate"/>
+            <arg column="cnt" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="topWrongMap" type="com.example.learning.admin.dto.TopWrongRowDTO">
+        <constructor>
+            <arg column="question_id" javaType="_long"/>
+            <arg column="wrong_cnt" javaType="_long"/>
+            <arg column="total_cnt" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="countUsers" resultType="_long">
+        select count(*) from `user`
+    </select>
+
+    <select id="countQuestions" resultType="_long">
+        select count(*) from question
+    </select>
+
+    <select id="countActiveUsersSince" resultType="_long">
+        select count(distinct user_id) from answer_record where created_at >= #{from}
+    </select>
+
+    <select id="countAnswersSince" resultType="_long">
+        select count(*) from answer_record where created_at >= #{from}
+    </select>
+
+    <select id="countAllAnswers" resultType="_long">
+        select count(*) from answer_record
+    </select>
+
+    <select id="countCorrectAnswers" resultType="_long">
+        select count(*) from answer_record where is_correct = 1
+    </select>
+
+    <select id="countRegistrationsByDate" resultMap="dateCountMap">
+        select date(created_at) as stat_date, count(*) as cnt
+        from `user`
+        where created_at >= #{from}
+        group by date(created_at)
+    </select>
+
+    <select id="countAnswersByDate" resultMap="dateCountMap">
+        select date(created_at) as stat_date, count(*) as cnt
+        from answer_record
+        where created_at >= #{from}
+        group by date(created_at)
+    </select>
+
+    <!-- 高频错题排行：仅统计已判分记录 -->
+    <select id="selectTopWrong" resultMap="topWrongMap">
+        select question_id,
+               sum(case when is_correct = 0 then 1 else 0 end) as wrong_cnt,
+               count(*)                                        as total_cnt
+        from answer_record
+        where is_correct is not null
+        group by question_id
+        having sum(case when is_correct = 0 then 1 else 0 end) &gt; 0
+        order by wrong_cnt desc, question_id asc
+        limit #{limit}
+    </select>
+</mapper>

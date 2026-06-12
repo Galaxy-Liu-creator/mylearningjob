@@ -1,0 +1,175 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useUserStore } from '@/stores/user'
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'landing',
+        component: () => import('@/views/LandingView.vue'),
+        meta: { title: '精英学院 EliteAcademy' },
+      },
+      {
+        path: 'bank',
+        name: 'bank',
+        component: () => import('@/views/bank/QuestionBankView.vue'),
+        meta: { title: '题库 — 探索卓越之路', requiresAuth: true },
+      },
+    ],
+  },
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/auth/LoginView.vue'),
+    meta: { title: '登录 — 精英学院' },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: () => import('@/views/auth/RegisterView.vue'),
+    meta: { title: '注册 — 精英学院' },
+  },
+  {
+    path: '/study',
+    component: () => import('@/layouts/StudyLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', redirect: '/study/dashboard' },
+      {
+        path: 'dashboard',
+        name: 'study-dashboard',
+        component: () => import('@/views/study/DashboardView.vue'),
+        meta: { title: '学习总览' },
+      },
+      {
+        path: 'favorites',
+        name: 'study-favorites',
+        component: () => import('@/views/study/FavoritesView.vue'),
+        meta: { title: '我的收藏' },
+      },
+      {
+        path: 'wrong-book',
+        name: 'study-wrong-book',
+        component: () => import('@/views/study/WrongBookView.vue'),
+        meta: { title: '错题本' },
+      },
+      {
+        path: 'records',
+        name: 'study-records',
+        component: () => import('@/views/study/RecordsView.vue'),
+        meta: { title: '学习记录' },
+      },
+      {
+        path: 'profile',
+        name: 'study-profile',
+        component: () => import('@/views/study/ProfileView.vue'),
+        meta: { title: '个人设置' },
+      },
+    ],
+  },
+  {
+    path: '/practice',
+    component: () => import('@/layouts/ExamLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: '',
+        name: 'practice',
+        component: () => import('@/views/practice/PracticeView.vue'),
+        meta: { title: '随堂练习' },
+      },
+      {
+        path: 'result',
+        name: 'practice-result',
+        component: () => import('@/views/practice/ResultView.vue'),
+        meta: { title: '练习结果' },
+      },
+    ],
+  },
+  {
+    path: '/admin',
+    component: () => import('@/layouts/AdminLayout.vue'),
+    meta: { requiresAuth: true, roles: ['ROLE_ADMIN'] },
+    children: [
+      { path: '', redirect: '/admin/dashboard' },
+      {
+        path: 'dashboard',
+        name: 'admin-dashboard',
+        component: () => import('@/views/admin/AdminDashboardView.vue'),
+        meta: { title: '数据看板' },
+      },
+      {
+        path: 'questions',
+        name: 'admin-questions',
+        component: () => import('@/views/admin/AdminQuestionsView.vue'),
+        meta: { title: '题目管理' },
+      },
+      {
+        path: 'categories',
+        name: 'admin-categories',
+        component: () => import('@/views/admin/AdminCategoriesView.vue'),
+        meta: { title: '分类管理' },
+      },
+      {
+        path: 'users',
+        name: 'admin-users',
+        component: () => import('@/views/admin/AdminUsersView.vue'),
+        meta: { title: '用户管理' },
+      },
+    ],
+  },
+  {
+    path: '/403',
+    name: 'forbidden',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: '无权访问', errorCode: 403 },
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: '页面不存在', errorCode: 404 },
+  },
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition ?? { top: 0 }
+  },
+})
+
+router.beforeEach((to) => {
+  const userStore = useUserStore()
+
+  // 未登录访问受保护页 → 登录页并携带 redirect
+  if (to.matched.some((r) => r.meta.requiresAuth) && !userStore.isLoggedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  // 已登录访问登录/注册页 → 按角色落地
+  if ((to.name === 'login' || to.name === 'register') && userStore.isLoggedIn) {
+    return userStore.isAdmin ? '/admin' : '/study'
+  }
+
+  // 角色校验
+  const requiredRoles = to.matched
+    .map((r) => r.meta.roles as string[] | undefined)
+    .find((roles) => Array.isArray(roles) && roles.length > 0)
+  if (requiredRoles && !requiredRoles.includes(userStore.userInfo?.role ?? '')) {
+    return '/403'
+  }
+
+  return true
+})
+
+router.afterEach((to) => {
+  const title = to.meta.title as string | undefined
+  document.title = title ? `${title} · 精英学院 EliteAcademy` : '精英学院 EliteAcademy'
+})
+
+export default router

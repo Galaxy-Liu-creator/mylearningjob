@@ -1,0 +1,24 @@
+package com.example.learning.document.repository;
+
+import com.example.learning.document.entity.DocumentChunk;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+/**
+ * 文档切片Repository
+ */
+@Repository
+public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Long> {
+
+    /**
+     * 根据任务ID查询所有切片
+     */
+    List<DocumentChunk> findByTaskIdOrderByChunkIndex(Long taskId);
+
+    /**
+     * 删除任务的所有切片
+     */
+    void deleteByTaskId(Long taskId);
+}

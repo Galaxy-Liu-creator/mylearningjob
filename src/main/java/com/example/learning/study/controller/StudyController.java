@@ -1,0 +1,82 @@
+package com.example.learning.study.controller;
+
+import com.example.learning.common.dto.PageQuery;
+import com.example.learning.common.result.PageResult;
+import com.example.learning.common.result.Result;
+import com.example.learning.security.SecurityUtils;
+import com.example.learning.study.dto.AnswerRecordItemVO;
+import com.example.learning.study.dto.FavoriteItemVO;
+import com.example.learning.study.dto.StudyStatsVO;
+import com.example.learning.study.dto.WrongQuestionItemVO;
+import com.example.learning.study.service.StudyService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 契约 4. 学习 /api/study
+ */
+@RestController
+@RequestMapping("/api/study")
+public class StudyController {
+
+    private final StudyService studyService;
+
+    public StudyController(StudyService studyService) {
+        this.studyService = studyService;
+    }
+
+    /** 4.1 收藏（幂等） */
+    @PostMapping("/favorites/{questionId}")
+    public Result<Void> addFavorite(@PathVariable Long questionId) {
+        studyService.addFavorite(SecurityUtils.currentUserId(), questionId);
+        return Result.ok();
+    }
+
+    /** 4.2 取消收藏 */
+    @DeleteMapping("/favorites/{questionId}")
+    public Result<Void> removeFavorite(@PathVariable Long questionId) {
+        studyService.removeFavorite(SecurityUtils.currentUserId(), questionId);
+        return Result.ok();
+    }
+
+    /** 4.3 我的收藏 */
+    @GetMapping("/favorites")
+    public Result<PageResult<FavoriteItemVO>> favorites(@Valid @ModelAttribute PageQuery pageQuery) {
+        return Result.ok(studyService.favorites(SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize()));
+    }
+
+    /** 4.4 错题本 */
+    @GetMapping("/wrong-questions")
+    public Result<PageResult<WrongQuestionItemVO>> wrongQuestions(
+            @Valid @ModelAttribute PageQuery pageQuery,
+            @RequestParam(required = false, defaultValue = "recent") String sort,
+            @RequestParam(required = false) Integer resolved) {
+        return Result.ok(studyService.wrongQuestions(SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize(), sort, resolved));
+    }
+
+    /** 4.5 移出错题本 */
+    @DeleteMapping("/wrong-questions/{questionId}")
+    public Result<Void> removeWrongQuestion(@PathVariable Long questionId) {
+        studyService.removeWrongQuestion(SecurityUtils.currentUserId(), questionId);
+        return Result.ok();
+    }
+
+    /** 4.6 答题历史 */
+    @GetMapping("/records")
+    public Result<PageResult<AnswerRecordItemVO>> records(@Valid @ModelAttribute PageQuery pageQuery) {
+        return Result.ok(studyService.records(SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize()));
+    }
+
+    /** 4.7 个人统计 */
+    @GetMapping("/stats")
+    public Result<StudyStatsVO> stats() {
+        return Result.ok(studyService.stats(SecurityUtils.currentUserId()));
+    }
+}

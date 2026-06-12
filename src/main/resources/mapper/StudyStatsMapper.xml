@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.learning.study.mapper.StudyStatsMapper">
+
+    <!-- record DTO 走 constructor 映射（无 setter） -->
+    <resultMap id="totalsMap" type="com.example.learning.study.dto.StudyTotalsDTO">
+        <constructor>
+            <arg column="total_answered" javaType="_long"/>
+            <arg column="total_correct" javaType="_long"/>
+            <arg column="today_answered" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="dailyStatMap" type="com.example.learning.study.dto.StudyStatsVO$DailyStat">
+        <constructor>
+            <arg column="stat_date" javaType="java.time.LocalDate"/>
+            <arg column="answer_count" javaType="_long"/>
+            <arg column="correct_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <!-- 总答题 / 总正确 / 今日答题：对 answer_record 单趟扫描 -->
+    <select id="selectTotals" resultMap="totalsMap">
+        select count(*)                                                          as total_answered,
+               coalesce(sum(case when is_correct = 1 then 1 else 0 end), 0)      as total_correct,
+               coalesce(sum(case when created_at >= #{todayStart} then 1 else 0 end), 0) as today_answered
+        from answer_record
+        where user_id = #{userId}
+    </select>
+
+    <!-- streakDays：近 N 天去重答题日期 -->
+    <select id="selectAnswerDates" resultType="java.time.LocalDate">
+        select distinct date(created_at)
+        from answer_record
+        where user_id = #{userId}
+          and created_at >= #{from}
+    </select>
+
+    <!-- 近 30 天每日刷题量与正确数 -->
+    <select id="selectDailyStats" resultMap="dailyStatMap">
+        select date(created_at)                                            as stat_date,
+               count(*)                                                    as answer_count,
+               coalesce(sum(case when is_correct = 1 then 1 else 0 end), 0) as correct_count
+        from answer_record
+        where user_id = #{userId}
+          and created_at >= #{from}
+        group by date(created_at)
+    </select>
+</mapper>

@@ -1,0 +1,809 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import {
+  Bold,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  GraduationCap,
+  Italic,
+  List,
+  Send,
+  Underline,
+  X,
+} from 'lucide-vue-next'
+import AppButton from '@/components/AppButton.vue'
+import ConfirmModal from '@/components/ConfirmModal.vue'
+import CountdownTimer from '@/components/CountdownTimer.vue'
+import OptionItem from '@/components/OptionItem.vue'
+import QuestionPalette from '@/components/QuestionPalette.vue'
+import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
+import { usePracticeStore } from '@/stores/practice'
+import { cnIndex, questionTypeLabel } from '@/utils/format'
+import type { QuestionType } from '@/types/api'
+
+const router = useRouter()
+const practiceStore = usePracticeStore()
+
+const session = computed(() => practiceStore.session)
+const question = computed(() => practiceStore.currentQuestion)
+const answerState = computed(() => practiceStore.currentAnswer)
+const currentIndex = computed(() => session.value?.currentIndex ?? 0)
+
+const submitting = ref(false)
+const grading = ref(false)
+const showSubmitConfirm = ref(false)
+const finishing = ref(false)
+/** 刚答对时触发选项轻弹 */
+const justCorrect = ref(false)
+
+/* ---------- 计时 ---------- */
+let timerId: ReturnType<typeof setInterval> | null = null
+let enteredAt = Date.now()
+
+watch(currentIndex, () => {
+  enteredAt = Date.now()
+  justCorrect.value = false
+})
+
+/* ---------- 题型分组标题 ---------- */
+const TYPE_ORDER: QuestionType[] = ['SINGLE', 'MULTIPLE', 'JUDGE', 'ESSAY']
+
+const groupHeading = computed(() => {
+  const q = question.value
+  const s = session.value
+  if (!q || !s) return ''
+  const presentTypes = TYPE_ORDER.filter((t) => s.questions.some((item) => item.type === t))
+  const idx = presentTypes.indexOf(q.type) + 1
+  const count = s.questions.filter((item) => item.type === q.type).length
+  return `${cnIndex(idx)}、${questionTypeLabel(q.type)}（本卷共 ${count} 题）`
+})
+
+/* ---------- 作答交互 ---------- */
+const multipleSelected = computed(() => {
+  const a = answerState.value
+  if (!a) return new Set<string>()
+  return new Set(a.userAnswer ? a.userAnswer.split(',') : [])
+})
+
+function chooseSingle(label: string) {
+  if (answerState.value?.submitted) return
+  practiceStore.updateDraft(label)
+}
+
+function toggleMultiple(label: string) {
+  if (answerState.value?.submitted) return
+  const set = new Set(multipleSelected.value)
+  if (set.has(label)) set.delete(label)
+  else set.add(label)
+  practiceStore.updateDraft(Array.from(set).sort().join(','))
+}
+
+function chooseJudge(value: 'T' | 'F') {
+  if (answerState.value?.submitted) return
+  practiceStore.updateDraft(value)
+}
+
+function onEssayInput(event: Event) {
+  practiceStore.updateDraft((event.target as HTMLTextAreaElement).value)
+}
+
+function optionState(label: string): 'idle' | 'correct' | 'wrong' {
+  const a = answerState.value
+  if (!a?.submitted || a.answer === null) return 'idle'
+  const correctSet = a.answer.split(',').map((s) => s.trim())
+  const chosenSet = a.userAnswer.split(',').map((s) => s.trim())
+  if (correctSet.includes(label)) return 'correct'
+  if (chosenSet.includes(label)) return 'wrong'
+  return 'idle'
+}
+
+function isChosen(label: string): boolean {
+  const a = answerState.value
+  if (!a) return false
+  if (question.value?.type === 'MULTIPLE') return multipleSelected.value.has(label)
+  return a.userAnswer === label
+}
+
+/* ---------- 提交本题 ---------- */
+async function submitCurrent() {
+  if (!answerState.value?.userAnswer) {
+    ElMessage.warning('请先作答再提交')
+    return
+  }
+  submitting.value = true
+  try {
+    const timeSpent = Math.max(1, Math.round((Date.now() - enteredAt) / 1000))
+    const result = await practiceStore.submitCurrent(timeSpent)
+    if (result?.correct === true) {
+      justCorrect.value = true
+    }
+  } catch {
+    // 拦截器已 Toast
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function gradeSelf(correct: boolean) {
+  grading.value = true
+  try {
+    await practiceStore.gradeCurrent(correct)
+  } catch {
+    // 拦截器已 Toast
+  } finally {
+    grading.value = false
+  }
+}
+
+/* ---------- 导航 ---------- */
+function go(delta: number) {
+  practiceStore.setIndex(currentIndex.value + delta)
+}
+
+function jumpTo(index: number) {
+  practiceStore.setIndex(index)
+}
+
+/* ---------- 交卷 ---------- */
+function requestFinish() {
+  showSubmitConfirm.value = true
+}
+
+function confirmFinish() {
+  finishing.value = true
+  practiceStore.finish()
+  showSubmitConfirm.value = false
+  finishing.value = false
+  router.replace('/practice/result')
+}
+
+/* ---------- 生命周期 ---------- */
+onMounted(() => {
+  if (!session.value) {
+    router.replace('/bank')
+    return
+  }
+  if (session.value.finished) {
+    router.replace('/practice/result')
+    return
+  }
+  enteredAt = Date.now()
+  timerId = setInterval(() => practiceStore.tick(), 1000)
+})
+
+onBeforeUnmount(() => {
+  if (timerId) clearInterval(timerId)
+  practiceStore.persist()
+})
+</script>
+
+<template>
+  <div v-if="session && question && answerState" class="practice-page">
+    <!-- ============ 顶栏 ============ -->
+    <header class="exam-topbar">
+      <div class="topbar-left">
+        <RouterLink to="/" class="brand" aria-label="精英学院 首页">
+          <span class="brand-mark" aria-hidden="true"><GraduationCap :size="18" :stroke-width="1.75" /></span>
+          <strong class="font-display">EliteAcademy</strong>
+        </RouterLink>
+        <span class="paper-name">{{ session.title }}</span>
+      </div>
+      <div class="topbar-right">
+        <CountdownTimer :seconds="session.elapsedSeconds" />
+        <AppButton variant="gold" @click="requestFinish">交 卷</AppButton>
+      </div>
+    </header>
+
+    <!-- ============ 主体 ============ -->
+    <div class="exam-body">
+      <main class="question-area">
+        <p class="group-heading">{{ groupHeading }}</p>
+
+        <article class="question-card">
+          <div class="question-head">
+            <div class="question-head-left">
+              <QuestionTypeBadge :type="question.type" />
+              <h1 class="question-no font-display">第 {{ currentIndex + 1 }} 题</h1>
+            </div>
+            <button
+              type="button"
+              class="mark-btn"
+              :class="{ 'is-marked': answerState.marked }"
+              :aria-pressed="answerState.marked"
+              aria-label="标记复查"
+              @click="practiceStore.toggleMark()"
+            >
+              <Flag :size="16" :stroke-width="1.75" aria-hidden="true" />
+              {{ answerState.marked ? '已标记' : '标记复查' }}
+            </button>
+          </div>
+
+          <p class="question-content">{{ question.content }}</p>
+          <p class="question-meta">{{ question.categoryName }}</p>
+
+          <!-- ===== 单选 / 多选 ===== -->
+          <div
+            v-if="question.type === 'SINGLE' || question.type === 'MULTIPLE'"
+            class="options-list"
+            role="group"
+            :aria-label="question.type === 'SINGLE' ? '单选选项' : '多选选项'"
+          >
+            <OptionItem
+              v-for="opt in question.options"
+              :key="opt.label"
+              :label="opt.label"
+              :content="opt.content"
+              :multiple="question.type === 'MULTIPLE'"
+              :selected="isChosen(opt.label)"
+              :disabled="answerState.submitted"
+              :state="optionState(opt.label)"
+              :pop="justCorrect && optionState(opt.label) === 'correct'"
+              @toggle="question.type === 'MULTIPLE' ? toggleMultiple(opt.label) : chooseSingle(opt.label)"
+            />
+          </div>
+
+          <!-- ===== 判断 ===== -->
+          <div v-else-if="question.type === 'JUDGE'" class="judge-row" role="group" aria-label="判断选项">
+            <button
+              v-for="judge in ([
+                { value: 'T', label: '正确' },
+                { value: 'F', label: '错误' },
+              ] as const)"
+              :key="judge.value"
+              type="button"
+              class="judge-btn"
+              :class="[
+                { 'is-selected': isChosen(judge.value) },
+                answerState.submitted && optionState(judge.value) !== 'idle' ? `is-${optionState(judge.value)}` : '',
+                { 'pop-correct': justCorrect && optionState(judge.value) === 'correct' },
+              ]"
+              :disabled="answerState.submitted"
+              :aria-pressed="isChosen(judge.value)"
+              @click="chooseJudge(judge.value)"
+            >
+              <Check v-if="judge.value === 'T'" :size="20" :stroke-width="2" aria-hidden="true" />
+              <X v-else :size="20" :stroke-width="2" aria-hidden="true" />
+              {{ judge.label }}
+            </button>
+          </div>
+
+          <!-- ===== 大题 ===== -->
+          <div v-else class="essay-area">
+            <div class="essay-toolbar" aria-hidden="true">
+              <span class="tool-btn"><Bold :size="15" :stroke-width="2" /></span>
+              <span class="tool-btn"><Italic :size="15" :stroke-width="2" /></span>
+              <span class="tool-btn"><Underline :size="15" :stroke-width="2" /></span>
+              <span class="tool-divider" />
+              <span class="tool-btn"><List :size="15" :stroke-width="2" /></span>
+            </div>
+            <label class="visually-hidden" for="essay-input">作答区</label>
+            <textarea
+              id="essay-input"
+              class="essay-input font-body"
+              :value="answerState.userAnswer"
+              :disabled="answerState.submitted"
+              rows="8"
+              placeholder="在此输入您的计算过程与最终答案（支持输入 LaTeX 公式，例如 $x^2 + y^2 = r^2$）…"
+              @input="onEssayInput"
+            />
+            <p class="essay-hint">草稿自动保存，刷新页面不丢失。</p>
+          </div>
+
+          <!-- ===== 提交 / 反馈 ===== -->
+          <div v-if="!answerState.submitted" class="submit-row">
+            <AppButton :loading="submitting" :disabled="!answerState.userAnswer" @click="submitCurrent">
+              <Send :size="16" :stroke-width="1.75" aria-hidden="true" />
+              提交本题
+            </AppButton>
+          </div>
+
+          <Transition name="reveal">
+            <section v-if="answerState.submitted" class="feedback" aria-live="polite">
+              <!-- 客观题判定 -->
+              <p
+                v-if="answerState.correct !== null"
+                class="verdict"
+                :class="answerState.correct ? 'is-correct' : 'is-wrong'"
+              >
+                <Check v-if="answerState.correct" :size="18" :stroke-width="2.5" aria-hidden="true" />
+                <X v-else :size="18" :stroke-width="2.5" aria-hidden="true" />
+                {{ answerState.correct ? '回答正确' : '回答错误' }}
+                <span v-if="answerState.answer" class="verdict-answer">
+                  正确答案：<strong class="font-mono">{{ answerState.answer === 'T' ? '正确' : answerState.answer === 'F' ? '错误' : answerState.answer }}</strong>
+                </span>
+              </p>
+
+              <!-- 大题参考答案 + 自评 -->
+              <div v-if="question.type === 'ESSAY'" class="reference-card">
+                <h3>参考答案</h3>
+                <p class="reference-text">{{ answerState.referenceAnswer || '暂无参考答案' }}</p>
+                <div v-if="!answerState.selfGraded && answerState.correct === null" class="self-grade">
+                  <p class="self-grade-label">请对照参考答案完成自评：</p>
+                  <div class="self-grade-actions">
+                    <button type="button" class="grade-btn is-right" :disabled="grading" @click="gradeSelf(true)">
+                      <Check :size="16" :stroke-width="2.5" aria-hidden="true" /> 我答对了
+                    </button>
+                    <button type="button" class="grade-btn is-wrong" :disabled="grading" @click="gradeSelf(false)">
+                      <X :size="16" :stroke-width="2.5" aria-hidden="true" /> 我答错了
+                    </button>
+                  </div>
+                </div>
+                <p v-else-if="answerState.selfGraded" class="self-graded-tip">
+                  已记录自评结果：{{ answerState.correct ? '答对' : '答错（已加入错题本）' }}
+                </p>
+              </div>
+
+              <!-- 解析 -->
+              <div v-if="answerState.analysis" class="analysis-card">
+                <h3>题目解析</h3>
+                <p>{{ answerState.analysis }}</p>
+              </div>
+            </section>
+          </Transition>
+        </article>
+
+        <!-- 底部操作行 -->
+        <div class="nav-row">
+          <AppButton variant="secondary" :disabled="currentIndex === 0" @click="go(-1)">
+            <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> 上一题
+          </AppButton>
+          <AppButton :disabled="currentIndex >= practiceStore.total - 1" @click="go(1)">
+            下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
+          </AppButton>
+        </div>
+      </main>
+
+      <!-- 右侧题目导航 -->
+      <div class="palette-col">
+        <div class="palette-sticky">
+          <QuestionPalette
+            :total="practiceStore.total"
+            :current-index="currentIndex"
+            :answered="session.answers.map((a) => a.submitted)"
+            :marked="session.answers.map((a) => a.marked)"
+            @jump="jumpTo"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- 交卷确认 -->
+    <ConfirmModal
+      :open="showSubmitConfirm"
+      title="确认交卷？"
+      confirm-text="确认交卷"
+      cancel-text="再检查一下"
+      :danger="practiceStore.unansweredCount > 0"
+      :loading="finishing"
+      @confirm="confirmFinish"
+      @cancel="showSubmitConfirm = false"
+    >
+      <p v-if="practiceStore.unansweredCount > 0">
+        还有 <strong class="unanswered-count">{{ practiceStore.unansweredCount }}</strong> 题未作答，
+        交卷后将记为未答。确定要交卷吗？
+      </p>
+      <p v-else>全部题目已作答完毕，交卷后可查看本次练习成绩单。</p>
+    </ConfirmModal>
+  </div>
+</template>
+
+<style scoped>
+.practice-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============ 顶栏 ============ */
+.exam-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 28px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-200);
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-900);
+  flex-shrink: 0;
+}
+
+.brand strong { font-size: 16px; font-weight: 900; }
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ink-900);
+  color: var(--accent-500);
+}
+
+.paper-name {
+  font-size: 13px;
+  color: var(--text-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+/* ============ 主体两栏 ============ */
+.exam-body {
+  flex: 1;
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+.question-area {
+  flex: 1;
+  min-width: 0;
+  max-width: 760px;
+}
+
+.group-heading {
+  font-size: 14px;
+  color: var(--text-500);
+  margin-bottom: 14px;
+}
+
+/* ---------- 题卡 ---------- */
+.question-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 28px;
+}
+
+.question-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.question-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.question-no {
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.mark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-200);
+  font-size: 13px;
+  color: var(--text-500);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.mark-btn:hover {
+  border-color: var(--accent-500);
+  color: var(--accent-500);
+}
+
+.mark-btn.is-marked {
+  background: var(--accent-100);
+  border-color: var(--accent-500);
+  color: #8A6519;
+  font-weight: 700;
+}
+
+.question-content {
+  font-size: 17px;
+  line-height: 30px;
+  color: var(--text-900);
+  white-space: pre-wrap;
+}
+
+.question-meta {
+  margin-top: 10px;
+  margin-bottom: 22px;
+  font-size: 13px;
+  color: var(--text-500);
+}
+
+/* ---------- 选项 ---------- */
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- 判断 ---------- */
+.judge-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.judge-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-200);
+  background: var(--bg-surface);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-700);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.judge-btn:hover:not(:disabled) {
+  background: var(--primary-50);
+  border-color: var(--primary-100);
+}
+
+.judge-btn.is-selected {
+  background: var(--primary-50);
+  border-color: var(--primary-600);
+  color: var(--primary-700);
+  font-weight: 700;
+}
+
+.judge-btn.is-correct {
+  background: #EDF6F1;
+  border-color: var(--success-600);
+  color: var(--success-600);
+  font-weight: 700;
+}
+
+.judge-btn.is-wrong {
+  background: #FBF0EF;
+  border-color: var(--danger-600);
+  color: var(--danger-600);
+  font-weight: 700;
+}
+
+.judge-btn:disabled { cursor: default; }
+
+/* ---------- 大题 ---------- */
+.essay-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-200);
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--text-500);
+}
+
+.tool-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border-200);
+}
+
+.essay-input {
+  width: 100%;
+  min-height: 200px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-200);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--bg-surface);
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--text-900);
+  resize: vertical;
+}
+
+.essay-input:focus {
+  outline: none;
+  border-color: var(--primary-600);
+  box-shadow: 0 0 0 3px var(--primary-100);
+}
+
+.essay-input:disabled {
+  background: var(--bg-page);
+  color: var(--text-700);
+}
+
+.essay-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-500);
+}
+
+/* ---------- 提交 / 反馈 ---------- */
+.submit-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.feedback { margin-top: 24px; }
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+}
+
+.verdict.is-correct {
+  background: #EDF6F1;
+  color: var(--success-600);
+}
+
+.verdict.is-wrong {
+  background: #FBF0EF;
+  color: var(--danger-600);
+}
+
+.verdict-answer {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-700);
+}
+
+.reference-card,
+.analysis-card {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px solid var(--border-200);
+}
+
+.reference-card h3,
+.analysis-card h3 {
+  font-size: 14px;
+  color: var(--primary-600);
+  margin-bottom: 10px;
+}
+
+.reference-text,
+.analysis-card p {
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--text-700);
+  white-space: pre-wrap;
+}
+
+.self-grade {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-200);
+}
+
+.self-grade-label {
+  font-size: 14px;
+  color: var(--text-700);
+  margin-bottom: 12px;
+}
+
+.self-grade-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.grade-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--border-200);
+  background: var(--bg-surface);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.grade-btn.is-right { color: var(--success-600); }
+.grade-btn.is-right:hover:not(:disabled) { background: #EDF6F1; border-color: var(--success-600); }
+
+.grade-btn.is-wrong { color: var(--danger-600); }
+.grade-btn.is-wrong:hover:not(:disabled) { background: #FBF0EF; border-color: var(--danger-600); }
+
+.grade-btn:disabled { opacity: 0.6; cursor: wait; }
+
+.self-graded-tip {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--text-500);
+}
+
+/* ---------- 底部导航 ---------- */
+.nav-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+
+/* ---------- 右栏 ---------- */
+.palette-col {
+  width: 300px;
+  flex-shrink: 0;
+}
+
+.palette-sticky {
+  position: sticky;
+  top: 92px;
+}
+
+.unanswered-count {
+  color: var(--danger-600);
+  font-size: 18px;
+  font-family: var(--font-mono);
+}
+
+/* ============ 响应式 ============ */
+@media (max-width: 1024px) {
+  .exam-body { flex-direction: column-reverse; }
+  .palette-col { width: 100%; }
+  .palette-sticky { position: static; }
+  .question-area { max-width: none; width: 100%; }
+}
+
+@media (max-width: 768px) {
+  .exam-topbar { padding: 0 16px; }
+  .paper-name { display: none; }
+  .question-card { padding: 20px; }
+  .judge-row { grid-template-columns: 1fr; }
+}
+</style>

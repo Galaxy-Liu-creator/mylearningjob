@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: Learning
+  devtools:
+    restart:
+      enabled: false  # 关闭热重启（与 Redis 缓存 JDK 序列化冲突），改用 JRebel 或手动重启
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:learning_platform}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+  cache:
+    type: redis
+    redis:
+      time-to-live: 10m
+      key-prefix: "learning:cache:"
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+server:
+  port: 8080
+
+# MyBatis：仅承载复杂统计聚合查询（实体 CRUD 仍走 JPA）
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  jwt:
+    # HS256 密钥（必须至少 32 字节）。生产环境通过环境变量 JWT_SECRET 注入。
+    secret: ${JWT_SECRET:learning-platform-dev-secret-key-2026-minimum-32-bytes-for-hs256}
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+  upload:
+    # 本地文件存储根目录（相对项目根）
+    dir: ./upload
+    url-prefix: /upload
+  ai:
+    # AI中转站配置
+    base-url: ${AI_BASE_URL:https://muyuan.do/v1}
+    api-key: ${AI_API_KEY:sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N}
+    model: ${AI_MODEL:gpt-4o}
+    timeout: ${AI_TIMEOUT:60000}
+  cors:
+    allowed-origins: http://localhost:5173
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.example.learning: debug

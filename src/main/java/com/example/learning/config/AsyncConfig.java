@@ -1,0 +1,54 @@
+package com.example.learning.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+import java.util.concurrent.ThreadPoolExecutor;
+
+/**
+ * 线程池与定时任务配置：
+ * <ul>
+ *   <li>streamConsumerExecutor —— 供 Redis Stream 监听容器轮询/分发消息使用；</li>
+ *   <li>statsExecutor —— 供统计类接口（如管理端 overview）并行执行多个独立查询。</li>
+ *   <li>@EnableScheduling —— 启用 @Scheduled 定时任务（如 Stream pending 恢复）。</li>
+ * </ul>
+ * 拒绝策略统一 CallerRuns（高峰期降级为调用线程执行，不丢任务）；
+ * 优雅关闭等待存量任务完成，避免停机时丢消息/半截统计。
+ */
+@Configuration
+@EnableAsync
+@EnableScheduling
+public class AsyncConfig {
+
+    public static final String STREAM_CONSUMER_EXECUTOR = "streamConsumerExecutor";
+    public static final String STATS_EXECUTOR = "statsExecutor";
+
+    @Bean(STREAM_CONSUMER_EXECUTOR)
+    public ThreadPoolTaskExecutor streamConsumerExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(200);
+        executor.setThreadNamePrefix("stream-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(10);
+        return executor;
+    }
+
+    @Bean(STATS_EXECUTOR)
+    public ThreadPoolTaskExecutor statsExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(8);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("stats-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(10);
+        return executor;
+    }
+}

@@ -1,0 +1,293 @@
+package com.example.learning.question.service;
+
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
+import com.example.learning.common.result.PageResult;
+import com.example.learning.common.util.TextUtils;
+import com.example.learning.config.CacheConfig;
+import com.example.learning.question.dto.OptionVO;
+import com.example.learning.question.dto.QuestionBriefVO;
+import com.example.learning.question.dto.QuestionDetailVO;
+import com.example.learning.question.dto.SubmitRequest;
+import com.example.learning.question.dto.SubmitResultVO;
+import com.example.learning.question.entity.AnswerRecord;
+import com.example.learning.question.entity.Category;
+import com.example.learning.question.entity.Question;
+import com.example.learning.question.entity.QuestionType;
+import com.example.learning.question.event.AnswerGradedEvent;
+import com.example.learning.question.repository.AnswerRecordRepository;
+import com.example.learning.question.repository.CategoryRepository;
+import com.example.learning.question.repository.QuestionOptionRepository;
+import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.question.service.grading.GradingService;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+public class QuestionService {
+
+    private final QuestionRepository questionRepository;
+    private final QuestionOptionRepository optionRepository;
+    private final CategoryRepository categoryRepository;
+    private final AnswerRecordRepository answerRecordRepository;
+    private final GradingService gradingService;
+    private final FavoriteQuery favoriteQuery;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public QuestionService(QuestionRepository questionRepository,
+                           QuestionOptionRepository optionRepository,
+                           CategoryRepository categoryRepository,
+                           AnswerRecordRepository answerRecordRepository,
+                           GradingService gradingService,
+                           FavoriteQuery favoriteQuery,
+                           ApplicationEventPublisher eventPublisher) {
+        this.questionRepository = questionRepository;
+        this.optionRepository = optionRepository;
+        this.categoryRepository = categoryRepository;
+        this.answerRecordRepository = answerRecordRepository;
+        this.gradingService = gradingService;
+        this.favoriteQuery = favoriteQuery;
+        this.eventPublisher = eventPublisher;
+    }
+
+    /** 3.2 题目列表（brief，不查选项） */
+    public PageResult<QuestionBriefVO> list(Long categoryId, QuestionType type, Integer difficulty,
+                                            String keyword, String sort, int page, int size) {
+        Set<Long> categoryIds = resolveCategoryIds(categoryId);
+        boolean hot = "hot".equalsIgnoreCase(sort);
+
+        Specification<Question> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), 1));
+            if (categoryIds != null) {
+                predicates.add(root.get("categoryId").in(categoryIds));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
+            }
+            if (difficulty != null) {
+                predicates.add(cb.equal(root.get("difficulty"), difficulty));
+            }
+            if (keyword != null && !keyword.isBlank()) {
+                predicates.add(cb.like(root.get("content"), "%" + keyword.trim() + "%"));
+            }
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                if (hot) {
+                    Subquery<Long> sub = query.subquery(Long.class);
+                    Root<AnswerRecord> record = sub.from(AnswerRecord.class);
+                    sub.select(cb.count(record)).where(cb.equal(record.get("questionId"), root.get("id")));
+                    query.orderBy(cb.desc(sub), cb.desc(root.get("id")));
+                } else {
+                    query.orderBy(cb.desc(root.get("createdAt")), cb.desc(root.get("id")));
+                }
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<Question> result = questionRepository.findAll(spec, PageRequest.of(Math.max(page - 1, 0), size));
+        List<Question> questions = result.getContent();
+
+        List<Long> ids = questions.stream().map(Question::getId).toList();
+        Map<Long, Long> answerCounts = answerCounts(ids);
+        Map<Long, String> categoryNames = categoryNames(
+                questions.stream().map(Question::getCategoryId).collect(Collectors.toSet()));
+
+        List<QuestionBriefVO> records = questions.stream()
+                .map(q -> new QuestionBriefVO(q.getId(), q.getCategoryId(),
+                        categoryNames.getOrDefault(q.getCategoryId(), ""),
+                        q.getType(), TextUtils.brief(q.getContent()), q.getDifficulty(),
+                        answerCounts.getOrDefault(q.getId(), 0L), q.getCreatedAt()))
+                .toList();
+        return PageResult.of(records, result.getTotalElements(), page, size);
+    }
+
+    /** 3.3 题目详情（mode=practice 时 answer/referenceAnswer/analysis 置 null） */
+    public QuestionDetailVO detail(Long userId, Long questionId, String mode) {
+        Question question = getActiveQuestion(questionId);
+        boolean view = "view".equalsIgnoreCase(mode);
+        List<OptionVO> options = loadOptions(question);
+        boolean favorite = favoriteQuery.isFavorite(userId, questionId);
+        String categoryName = categoryNames(Set.of(question.getCategoryId()))
+                .getOrDefault(question.getCategoryId(), "");
+        return new QuestionDetailVO(question.getId(), question.getCategoryId(), categoryName,
+                question.getType(), question.getContent(), options, question.getDifficulty(), favorite,
+                view ? question.getAnswer() : null,
+                view ? question.getReferenceAnswer() : null,
+                view ? question.getAnalysis() : null);
+    }
+
+    /** 3.4 提交作答：保存 answer_record → 发事件 → 清理统计缓存 → 返回结果（同一事务） */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_STUDY_STATS, key = "#userId")
+    public SubmitResultVO submit(Long userId, Long questionId, SubmitRequest request) {
+        Question question = getActiveQuestion(questionId);
+        Boolean correct = gradingService.grade(question.getType(), question.getAnswer(), request.userAnswer());
+
+        AnswerRecord record = new AnswerRecord();
+        record.setUserId(userId);
+        record.setQuestionId(questionId);
+        record.setUserAnswer(request.userAnswer());
+        record.setCorrect(correct);
+        record.setTimeSpent(request.timeSpent());
+        answerRecordRepository.save(record);
+
+        if (correct != null) {
+            eventPublisher.publishEvent(new AnswerGradedEvent(userId, questionId, record.getId(), correct));
+        }
+        return new SubmitResultVO(record.getId(), correct, question.getAnswer(),
+                question.getReferenceAnswer(), question.getAnalysis(), request.userAnswer());
+    }
+
+    /** 3.5 大题自评：回写记录并通过事件联动错题本（同一事务）；清理统计缓存 */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_STUDY_STATS, key = "#userId")
+    public void selfGrade(Long userId, Long recordId, boolean correct) {
+        AnswerRecord record = answerRecordRepository.findById(recordId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "答题记录不存在"));
+        if (!record.getUserId().equals(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作他人答题记录");
+        }
+        Question question = questionRepository.findById(record.getQuestionId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "题目不存在"));
+        if (question.getType() != QuestionType.ESSAY) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅大题支持自评");
+        }
+        record.setCorrect(correct);
+        answerRecordRepository.save(record);
+        eventPublisher.publishEvent(new AnswerGradedEvent(userId, record.getQuestionId(), recordId, correct));
+    }
+
+    /** 3.6 随机抽题：先查 id 列表 → 内存 shuffle → findAllById + 批量查选项（practice 模式） */
+    public List<QuestionDetailVO> random(Long userId, Long categoryId, String typesCsv, int count) {
+        int limit = Math.min(Math.max(count, 1), 50);
+        Collection<QuestionType> types = parseTypes(typesCsv);
+        Set<Long> categoryIds = resolveCategoryIds(categoryId);
+
+        List<Long> ids = categoryIds == null
+                ? questionRepository.findIdsByTypes(types)
+                : questionRepository.findIdsByTypesAndCategories(types, categoryIds);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> shuffled = new ArrayList<>(ids);
+        Collections.shuffle(shuffled);
+        List<Long> picked = shuffled.subList(0, Math.min(limit, shuffled.size()));
+
+        Map<Long, Question> questionMap = questionRepository.findAllById(picked).stream()
+                .collect(Collectors.toMap(Question::getId, Function.identity()));
+        Map<Long, List<OptionVO>> optionMap = optionRepository.findByQuestionIdInOrderByLabelAsc(picked).stream()
+                .collect(Collectors.groupingBy(o -> o.getQuestionId(),
+                        Collectors.mapping(OptionVO::from, Collectors.toList())));
+        Set<Long> favorites = favoriteQuery.favoriteQuestionIds(userId, picked);
+        Map<Long, String> categoryNames = categoryNames(questionMap.values().stream()
+                .map(Question::getCategoryId).collect(Collectors.toSet()));
+
+        List<QuestionDetailVO> result = new ArrayList<>();
+        for (Long id : picked) {
+            Question q = questionMap.get(id);
+            if (q == null) {
+                continue;
+            }
+            List<OptionVO> options = isChoice(q.getType())
+                    ? optionMap.getOrDefault(id, List.of()) : List.of();
+            result.add(new QuestionDetailVO(q.getId(), q.getCategoryId(),
+                    categoryNames.getOrDefault(q.getCategoryId(), ""),
+                    q.getType(), q.getContent(), options, q.getDifficulty(),
+                    favorites.contains(id), null, null, null));
+        }
+        return result;
+    }
+
+    // ===== helpers =====
+
+    private Question getActiveQuestion(Long questionId) {
+        return questionRepository.findById(questionId)
+                .filter(q -> q.getStatus() != null && q.getStatus() == 1)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "题目不存在"));
+    }
+
+    private List<OptionVO> loadOptions(Question question) {
+        if (!isChoice(question.getType())) {
+            return List.of();
+        }
+        return optionRepository.findByQuestionIdOrderByLabelAsc(question.getId()).stream()
+                .map(OptionVO::from)
+                .toList();
+    }
+
+    private boolean isChoice(QuestionType type) {
+        return type == QuestionType.SINGLE || type == QuestionType.MULTIPLE;
+    }
+
+    /** categoryId 为 null → 不过滤；否则返回自身 + 子分类 id 集合 */
+    private Set<Long> resolveCategoryIds(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        ids.add(categoryId);
+        for (Category child : categoryRepository.findByParentId(categoryId)) {
+            ids.add(child.getId());
+        }
+        return ids;
+    }
+
+    private Collection<QuestionType> parseTypes(String typesCsv) {
+        if (typesCsv == null || typesCsv.isBlank()) {
+            return EnumSet.allOf(QuestionType.class);
+        }
+        Set<QuestionType> types = EnumSet.noneOf(QuestionType.class);
+        for (String token : typesCsv.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                types.add(QuestionType.valueOf(trimmed.toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "非法题型: " + trimmed);
+            }
+        }
+        return types.isEmpty() ? EnumSet.allOf(QuestionType.class) : types;
+    }
+
+    private Map<Long, Long> answerCounts(Collection<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : answerRecordRepository.countGroupByQuestionIds(new HashSet<>(questionIds))) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
+
+    private Map<Long, String> categoryNames(Set<Long> categoryIds) {
+        if (categoryIds.isEmpty()) {
+            return Map.of();
+        }
+        return categoryRepository.findAllById(categoryIds).stream()
+                .collect(Collectors.toMap(Category::getId, Category::getName));
+    }
+}
