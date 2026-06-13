@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { CircleAlert, Eye, EyeOff, GraduationCap } from 'lucide-vue-next'
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
 import * as authApi from '@/api/auth'
-import AppButton from '@/components/AppButton.vue'
 import AuthAside from '@/components/AuthAside.vue'
+import AuthTabs from '@/components/AuthTabs.vue'
 import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/utils/request'
 
@@ -64,23 +64,23 @@ async function handleSubmit() {
 
 <template>
   <div class="auth-page">
-    <!-- 左：深色品牌面板（共享组件） -->
+    <!-- 左：深色品牌面板（共享组件，占 50%） -->
     <AuthAside
       :quote-lines="['“学问之道无他，', '求其放心而已矣。”']"
       source="《孟子 · 告子上》"
       tone="teal"
     />
 
-    <!-- 右：表单 -->
+    <!-- 右：表单（占 50%） -->
     <main class="auth-panel">
       <div class="auth-form-wrap">
-        <RouterLink to="/" class="auth-brand" aria-label="返回首页">
-          <span class="brand-mark"><GraduationCap :size="20" :stroke-width="1.75" aria-hidden="true" /></span>
-          <span class="brand-text font-display">精英学院</span>
-        </RouterLink>
+        <div class="auth-topbar">
+          <AuthTabs active="login" />
+          <RouterLink to="/" class="auth-home-link">返回首页</RouterLink>
+        </div>
 
         <h1 class="auth-title font-display">欢迎回来</h1>
-        <p class="auth-sub">登录以继续您的学习旅程。</p>
+        <p class="auth-sub">输入您的账号信息，继续您的学习旅程。</p>
 
         <p v-if="formError" class="auth-alert" role="alert">
           <CircleAlert :size="16" :stroke-width="2" aria-hidden="true" />
@@ -88,13 +88,14 @@ async function handleSubmit() {
         </p>
 
         <form novalidate @submit.prevent="handleSubmit">
-          <div class="ea-field">
-            <label class="ea-label" for="login-username">用户名</label>
+          <div class="auth-field">
+            <label class="auth-label" for="login-username">用户名</label>
             <input
               id="login-username"
               v-model="form.username"
-              class="ea-input"
+              class="auth-input"
               type="text"
+              placeholder="请输入用户名"
               autocomplete="username"
               :aria-invalid="fieldErrors.username ? 'true' : 'false'"
               @blur="validateUsername"
@@ -102,14 +103,15 @@ async function handleSubmit() {
             <p v-if="fieldErrors.username" class="ea-error-text" role="alert">{{ fieldErrors.username }}</p>
           </div>
 
-          <div class="ea-field">
-            <label class="ea-label" for="login-password">密码</label>
+          <div class="auth-field">
+            <label class="auth-label" for="login-password">登录密码</label>
             <div class="password-wrap">
               <input
                 id="login-password"
                 v-model="form.password"
-                class="ea-input"
+                class="auth-input"
                 :type="showPassword ? 'text' : 'password'"
+                placeholder="请输入密码"
                 autocomplete="current-password"
                 :aria-invalid="fieldErrors.password ? 'true' : 'false'"
                 @blur="validatePassword"
@@ -127,12 +129,16 @@ async function handleSubmit() {
             <p v-if="fieldErrors.password" class="ea-error-text" role="alert">{{ fieldErrors.password }}</p>
           </div>
 
-          <AppButton type="submit" block :loading="loading">登 录</AppButton>
+          <button type="submit" class="auth-submit" :disabled="loading">
+            <LoaderCircle v-if="loading" class="submit-spinner" :size="18" aria-hidden="true" />
+            <span>立即登录</span>
+            <ArrowRight v-if="!loading" :size="18" :stroke-width="2" aria-hidden="true" class="submit-arrow" />
+          </button>
         </form>
 
         <p class="auth-switch">
           还没有账号？
-          <RouterLink to="/register">免费注册</RouterLink>
+          <RouterLink to="/register">立即注册</RouterLink>
         </p>
       </div>
     </main>
@@ -145,55 +151,50 @@ async function handleSubmit() {
   min-height: 100vh;
 }
 
-/* ---------- 右侧表单 ---------- */
+/* ---------- 右侧表单：与左侧品牌面板各占 50% ---------- */
 .auth-panel {
-  flex: 1;
+  flex: 1 1 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-surface);
-  padding: 48px 24px;
+  background:
+    radial-gradient(640px 320px at 88% -60px, var(--primary-50), transparent 72%),
+    var(--bg-surface);
+  padding: 48px 32px;
 }
 
 .auth-form-wrap {
   width: 100%;
-  max-width: 380px;
+  max-width: 420px;
 }
 
-.auth-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 40px;
-  color: var(--text-900);
-}
-
-.brand-mark {
+.auth-topbar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--ink-900);
-  color: var(--accent-500);
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 44px;
 }
 
-.brand-text {
-  font-size: 18px;
-  font-weight: 900;
+.auth-home-link {
+  font-size: 13px;
+  color: var(--text-500);
+  transition: color var(--dur-fast) var(--ease-out);
 }
+
+.auth-home-link:hover { color: var(--primary-600); }
 
 .auth-title {
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 900;
-  margin-bottom: 8px;
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
 }
 
 .auth-sub {
   font-size: 14px;
   color: var(--text-500);
-  margin-bottom: 28px;
+  margin-bottom: 32px;
 }
 
 .auth-alert {
@@ -209,36 +210,118 @@ async function handleSubmit() {
   font-size: 14px;
 }
 
-.password-wrap {
-  position: relative;
+/* ---------- 大圆角输入（参考稿风格：柔和底 + 大圆角） ---------- */
+.auth-field { margin-bottom: 22px; }
+
+.auth-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-700);
 }
 
-.password-wrap .ea-input {
-  padding-right: 46px;
+.auth-input {
+  width: 100%;
+  height: 52px;
+  padding: 0 18px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-200);
+  border-radius: 14px;
+  font-size: 15px;
+  color: var(--text-900);
+  transition: border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
+
+.auth-input::placeholder { color: var(--text-500); }
+
+.auth-input:focus {
+  outline: none;
+  background: var(--bg-surface);
+  border-color: var(--primary-600);
+  box-shadow: 0 0 0 3px var(--primary-100);
+}
+
+.auth-input[aria-invalid='true'] { border-color: var(--danger-600); }
+
+.password-wrap { position: relative; }
+.password-wrap .auth-input { padding-right: 52px; }
 
 .password-toggle {
   position: absolute;
-  right: 6px;
+  right: 9px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   color: var(--text-500);
 }
 
 .password-toggle:hover { color: var(--primary-600); }
 
+/* ---------- 渐变主按钮（参考稿右侧 CTA 风格） ---------- */
+.auth-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  margin-top: 30px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--ink-800) 0%, var(--primary-600) 55%, var(--primary-500) 100%);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  box-shadow: 0 10px 24px rgba(16, 56, 52, 0.28);
+  transition: transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out);
+}
+
+.auth-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 30px rgba(16, 56, 52, 0.34);
+}
+
+.auth-submit:active:not(:disabled) { transform: scale(0.985); }
+
+.auth-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.submit-arrow {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.auth-submit:hover:not(:disabled) .submit-arrow { transform: translateX(4px); }
+
+.submit-spinner { animation: auth-spin 0.9s linear infinite; }
+
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+
 .auth-switch {
-  margin-top: 24px;
+  margin-top: 26px;
   text-align: center;
   font-size: 14px;
   color: var(--text-500);
 }
 
 .auth-switch a { font-weight: 500; }
+
+@media (max-width: 768px) {
+  .auth-panel { padding: 40px 20px; }
+  .auth-topbar { margin-bottom: 36px; }
+}
 </style>

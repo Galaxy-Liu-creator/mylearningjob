@@ -77,7 +77,8 @@ const features = [
 <style scoped>
 .auth-aside {
   position: relative;
-  width: 55%;
+  flex: 0 0 50%;
+  width: 50%;
   color: var(--on-dark);
   overflow: hidden;
 }

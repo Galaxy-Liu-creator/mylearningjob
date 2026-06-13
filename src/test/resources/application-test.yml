@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: learning-test
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/learning_test?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+# AI服务配置（用于集成测试）
+app:
+  ai:
+    base-url: ${AI_BASE_URL:https://muyuan.do/v1}
+    api-key: ${AI_API_KEY:sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N}
+    model: ${AI_MODEL:gpt-5.5}
+
+# 日志配置
+logging:
+  level:
+    com.example.learning: DEBUG
+    org.springframework.web: INFO

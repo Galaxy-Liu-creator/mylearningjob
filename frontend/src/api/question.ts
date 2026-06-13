@@ -8,6 +8,7 @@ import type {
   RandomPracticeParams,
   SubmitAnswerDTO,
   SubmitResultVO,
+  AiExplanationVO,
 } from '@/types/api'
 
 /** 3.1 分类树（公开） */
@@ -41,4 +42,12 @@ export function selfGrade(recordId: number, correct: boolean): Promise<null> {
 /** 3.6 随机抽题（章节练习） */
 export function getRandomPractice(params: RandomPracticeParams): Promise<QuestionDetailVO[]> {
   return get<QuestionDetailVO[]>('/api/practice/random', params)
+}
+
+/** 3.7 AI答案解析 */
+export function getAiExplanation(questionId: number, data: {
+  userAnswer: string
+  recordId?: number
+}): Promise<AiExplanationVO> {
+  return post<AiExplanationVO>(`/api/questions/${questionId}/ai-explanation`, data)
 }

@@ -5,6 +5,7 @@ import com.example.learning.document.dto.CreateImportTaskRequest;
 import com.example.learning.document.dto.ImportTaskVO;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.service.DocumentImportService;
+import com.example.learning.document.service.PublishImportService;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ import java.util.List;
 public class DocumentImportController {
 
     private final DocumentImportService importService;
+    private final PublishImportService publishImportService;
     private final SubjectRepository subjectRepository;
 
     @Value("${app.upload.dir}")
@@ -86,11 +88,11 @@ public class DocumentImportController {
     }
 
     /**
-     * 标记任务为已发布
+     * 发布任务（将AI抽取结果发布为正式题目或学习资源）
      */
     @PostMapping("/{id}/publish")
     public Result<Void> publishTask(@PathVariable Long id) {
-        importService.markAsPublished(id);
+        publishImportService.publishTask(id);
         return Result.ok(null);
     }
 

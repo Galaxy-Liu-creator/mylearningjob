@@ -3,12 +3,16 @@ package com.example.learning.question.controller;
 import com.example.learning.common.dto.PageQuery;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.common.result.Result;
+import com.example.learning.question.dto.ExplainAnswerRequest;
+import com.example.learning.question.dto.ExplanationVO;
 import com.example.learning.question.dto.QuestionBriefVO;
 import com.example.learning.question.dto.QuestionDetailVO;
 import com.example.learning.question.dto.SelfGradeRequest;
 import com.example.learning.question.dto.SubmitRequest;
 import com.example.learning.question.dto.SubmitResultVO;
+import com.example.learning.question.entity.QuestionAiExplanation;
 import com.example.learning.question.entity.QuestionType;
+import com.example.learning.question.service.QuestionAiExplanationService;
 import com.example.learning.question.service.QuestionService;
 import com.example.learning.security.SecurityUtils;
 import jakarta.validation.Valid;
@@ -29,9 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class QuestionController {
 
     private final QuestionService questionService;
+    private final QuestionAiExplanationService aiExplanationService;
 
-    public QuestionController(QuestionService questionService) {
+    public QuestionController(QuestionService questionService,
+                              QuestionAiExplanationService aiExplanationService) {
         this.questionService = questionService;
+        this.aiExplanationService = aiExplanationService;
     }
 
     /** 3.2 题目列表（brief 分页） */
@@ -64,5 +71,22 @@ public class QuestionController {
     public Result<Void> selfGrade(@PathVariable Long recordId, @Valid @RequestBody SelfGradeRequest request) {
         questionService.selfGrade(SecurityUtils.currentUserId(), recordId, request.correct());
         return Result.ok();
+    }
+
+    /** AI答案解析 */
+    @PostMapping("/questions/{id}/ai-explanation")
+    public Result<ExplanationVO> getAiExplanation(@PathVariable Long id,
+                                                    @Valid @RequestBody ExplainAnswerRequest request) {
+        QuestionAiExplanation explanation = aiExplanationService.getExplanation(id, request.userAnswer());
+
+        ExplanationVO vo = new ExplanationVO(
+                explanation.getId(),
+                explanation.getQuestionId(),
+                explanation.getUserAnswer(),
+                explanation.getCorrectAnswer(),
+                aiExplanationService.parseExplanation(explanation)
+        );
+
+        return Result.ok(vo);
     }
 }

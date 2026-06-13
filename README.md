@@ -1,0 +1,238 @@
+# 题库与学习资源智能导入系统 - 启动指南
+
+## 📋 系统要求
+
+- **JDK**: 17+
+- **Node.js**: 18+
+- **MySQL**: 8.0+
+- **Redis**: 7.0+（可选）
+
+---
+
+## 🚀 快速启动
+
+### Windows PowerShell 启动
+
+#### 方式一：使用启动脚本（推荐）
+```powershell
+# 进入项目目录
+cd D:\MyLearningProgram\Learning
+
+# 运行启动脚本（使用bash）
+bash start.sh
+```
+
+#### 方式二：手动启动
+
+**1. 启动后端**
+```powershell
+# 设置环境变量
+$env:AI_BASE_URL="https://muyuan.do/v1"
+$env:AI_API_KEY="sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N"
+$env:AI_MODEL="gpt-5.5"
+
+# 启动后端
+.\gradlew.bat bootRun
+```
+
+**2. 启动前端（新开PowerShell窗口）**
+```powershell
+# 进入前端目录
+cd D:\MyLearningProgram\Learning\frontend
+
+# 安装依赖（首次运行）
+npm install
+
+# 启动开发服务器
+npm run dev
+```
+
+---
+
+### Linux/Mac 启动
+
+#### 方式一：使用启动脚本（推荐）
+```bash
+./start.sh
+```
+
+#### 方式二：手动启动
+
+**1. 启动后端**
+```bash
+export AI_BASE_URL=https://muyuan.do/v1
+export AI_API_KEY=sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+export AI_MODEL=gpt-5.5
+
+./gradlew bootRun
+```
+
+**2. 启动前端**
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+---
+
+## 🌐 访问地址
+
+启动成功后访问：
+
+- **前端应用**: http://localhost:5174
+- **后端API**: http://localhost:8080
+- **API文档**: http://localhost:8080/swagger-ui.html
+
+---
+
+## 🧪 运行测试
+
+### Windows PowerShell
+```powershell
+# 单元测试（快速）
+.\gradlew.bat test --tests QuestionAiExplanationServiceTest
+
+# 集成测试（真实API，2分钟超时）
+.\gradlew.bat test --tests QuestionAiExplanationServiceIntegrationTest
+
+# 或使用测试脚本
+bash test-ai-explanation.sh
+```
+
+### Linux/Mac
+```bash
+# 单元测试
+./gradlew test --tests QuestionAiExplanationServiceTest
+
+# 集成测试
+./gradlew test --tests QuestionAiExplanationServiceIntegrationTest
+
+# 或使用测试脚本
+./test-ai-explanation.sh
+```
+
+---
+
+## ⚙️ 配置说明
+
+### 数据库配置
+
+默认配置（`application.yml`）：
+```yaml
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/learning_platform?createDatabaseIfNotExist=true
+    username: root
+    password: 
+```
+
+### AI服务配置
+
+默认配置（`application.yml`）：
+```yaml
+app:
+  ai:
+    base-url: https://muyuan.do/v1
+    api-key: sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+    model: gpt-5.5
+    timeout: 60000
+```
+
+可通过环境变量覆盖：
+- `AI_BASE_URL`
+- `AI_API_KEY`
+- `AI_MODEL`
+
+---
+
+## 📚 文档导航
+
+项目文档位于 `docs/` 目录：
+
+| 文档 | 说明 |
+|------|------|
+| **题库与学习资源智能导入改造方案.md** | 完整的技术设计方案 |
+| **智能导入功能使用指南.md** | 功能使用说明 |
+| **AI答案解析测试指南.md** | 测试运行指南 |
+| **API契约.md** | REST API接口文档 |
+| **UI设计规范.md** | 前端设计规范 |
+| **设计文档.md** | 系统设计文档 |
+| **AI模型配置更新说明.md** | AI配置说明 |
+
+---
+
+## 🛠️ 常见问题
+
+### 1. PowerShell 无法运行 start.sh？
+
+**解决方案**：
+```powershell
+# 安装 Git Bash（如果还没有）
+# 使用 bash 运行脚本
+bash start.sh
+```
+
+或者使用手动启动方式。
+
+### 2. 后端启动失败 - 数据库连接错误？
+
+**检查**：
+- MySQL 是否已启动
+- 数据库名称、用户名、密码是否正确
+- 端口是否为 3306
+
+**修改配置**：
+编辑 `src/main/resources/application.yml`
+
+### 3. 前端启动失败 - npm install 报错？
+
+**解决方案**：
+```powershell
+# 清理缓存
+npm cache clean --force
+
+# 删除 node_modules
+Remove-Item -Recurse -Force node_modules
+
+# 重新安装
+npm install
+```
+
+### 4. AI API 调用失败？
+
+**检查**：
+- 网络连接是否正常
+- API密钥是否正确
+- 中转站服务是否可用
+
+### 5. 编译错误？
+
+**解决方案**：
+```powershell
+# 清理并重新编译
+.\gradlew.bat clean compileJava
+```
+
+---
+
+## 📞 技术支持
+
+如遇到问题，请查看：
+1. 项目文档（`docs/` 目录）
+2. 日志输出（控制台）
+3. API文档（Swagger UI）
+
+---
+
+## 🎯 核心功能
+
+- ✅ PDF/Word/PPT 智能导入
+- ✅ AI 自动识别题目和知识点
+- ✅ 学科管理和资源组织
+- ✅ AI 答案解析（2分钟超时）
+- ✅ 完整的练习和错题系统
+
+---
+
+**祝您使用愉快！** 🎉

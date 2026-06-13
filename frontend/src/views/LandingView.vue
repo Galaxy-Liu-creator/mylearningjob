@@ -41,19 +41,19 @@ const chain = [
 const featured = [
   {
     tag: '题库',
-    title: '高级企业估值实务',
-    desc: '从现金流折现到可比交易，构建完整估值框架。',
+    title: '计算机网络原理精练',
+    desc: '从概述到物理层层层递进，配套答案与解析逐题吃透。',
     theme: 'theme-a',
   },
   {
     tag: '专题',
-    title: '高管财务决策分析',
-    desc: '以真实案例驱动，训练管理层级的判断力。',
+    title: '网络分层模型专题',
+    desc: 'OSI 七层与 TCP/IP 体系结构对照拆解，构建全局视野。',
     theme: 'theme-b',
   },
   {
     tag: '冲刺',
-    title: '计算及综合题特训',
+    title: '章节习题混合特训',
     desc: '四种题型混合编排，仿真考场节奏。',
     theme: 'theme-c',
   },

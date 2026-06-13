@@ -122,6 +122,81 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // 题库共建：全体登录用户均可上传资料（管理员显示后台布局，用户显示学习布局）
+    path: '/import',
+    component: () => import('@/layouts/ImportLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', redirect: '/import/upload' },
+      {
+        path: 'upload',
+        name: 'import-upload',
+        component: () => import('@/views/import/ImportUploadView.vue'),
+        meta: { title: '上传资料' },
+      },
+      {
+        path: ':taskId/preview',
+        name: 'import-preview',
+        component: () => import('@/views/import/ImportPreviewView.vue'),
+        meta: { title: '导入预览' },
+      },
+    ],
+  },
+  {
+    path: '/subjects',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      {
+        path: '',
+        name: 'subjects',
+        component: () => import('@/views/subject/SubjectHomeView.vue'),
+        meta: { title: '学科中心' },
+      },
+      {
+        path: ':subjectId',
+        component: () => import('@/views/subject/SubjectDetailView.vue'),
+        meta: { title: '学科详情' },
+        children: [
+          {
+            path: '',
+            redirect: (to) => `/subjects/${to.params.subjectId}/resources`,
+          },
+          {
+            path: 'resources',
+            name: 'subject-resources',
+            component: () => import('@/views/subject/SubjectResourcesView.vue'),
+            meta: { title: '学习资源' },
+          },
+          {
+            path: 'questions',
+            name: 'subject-questions',
+            component: () => import('@/views/subject/SubjectQuestionsView.vue'),
+            meta: { title: '题库' },
+          },
+          {
+            path: 'practice',
+            name: 'subject-practice',
+            component: () => import('@/views/subject/SubjectPracticeView.vue'),
+            meta: { title: '随机练习' },
+          },
+          {
+            path: 'wrong-book',
+            name: 'subject-wrong-book',
+            component: () => import('@/views/subject/SubjectWrongBookView.vue'),
+            meta: { title: '错题本' },
+          },
+          {
+            path: 'records',
+            name: 'subject-records',
+            component: () => import('@/views/subject/SubjectRecordsView.vue'),
+            meta: { title: '学习记录' },
+          },
+        ],
+      },
+    ],
+  },
+  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/NotFoundView.vue'),

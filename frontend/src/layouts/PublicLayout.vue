@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
-import { GraduationCap, LogOut } from 'lucide-vue-next'
+import { GraduationCap, LogOut, Grid } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
@@ -41,6 +41,7 @@ async function handleLogout() {
 
         <nav class="main-nav" aria-label="主导航">
           <RouterLink to="/" class="nav-link">首页</RouterLink>
+          <RouterLink to="/subjects" class="nav-link">学科中心</RouterLink>
           <RouterLink to="/bank" class="nav-link">题库</RouterLink>
           <RouterLink to="/study/dashboard" class="nav-link">学习中心</RouterLink>
         </nav>
@@ -79,6 +80,7 @@ async function handleLogout() {
         </div>
         <nav class="footer-col" aria-label="产品">
           <h4>产品</h4>
+          <RouterLink to="/subjects">学科中心</RouterLink>
           <RouterLink to="/bank">题库浏览</RouterLink>
           <RouterLink to="/study/dashboard">学习中心</RouterLink>
           <RouterLink to="/study/wrong-book">错题本</RouterLink>

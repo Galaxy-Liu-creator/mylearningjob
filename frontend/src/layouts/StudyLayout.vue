@@ -4,11 +4,13 @@ import {
   BookMarked,
   CircleX,
   GraduationCap,
+  Grid,
   History,
   LayoutDashboard,
   Library,
   LogOut,
   Settings,
+  Upload,
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 
@@ -20,6 +22,7 @@ const menus = [
   { to: '/study/favorites', label: '我的收藏', icon: BookMarked },
   { to: '/study/wrong-book', label: '错题本', icon: CircleX },
   { to: '/study/records', label: '学习记录', icon: History },
+  { to: '/import/upload', label: '上传题库', icon: Upload },
   { to: '/study/profile', label: '个人设置', icon: Settings },
 ]
 
@@ -39,6 +42,10 @@ async function handleLogout() {
         </RouterLink>
 
         <nav class="topbar-nav" aria-label="顶部导航">
+          <RouterLink to="/subjects" class="topbar-link">
+            <Grid :size="16" :stroke-width="1.75" aria-hidden="true" />
+            学科中心
+          </RouterLink>
           <RouterLink to="/bank" class="topbar-link">
             <Library :size="16" :stroke-width="1.75" aria-hidden="true" />
             题库
@@ -79,11 +86,13 @@ async function handleLogout() {
       </aside>
 
       <main class="study-content">
-        <RouterView v-slot="{ Component }">
-          <Transition name="page" mode="out-in">
-            <component :is="Component" />
-          </Transition>
-        </RouterView>
+        <div class="content-inner">
+          <RouterView v-slot="{ Component }">
+            <Transition name="page" mode="out-in">
+              <component :is="Component" />
+            </Transition>
+          </RouterView>
+        </div>
       </main>
     </div>
   </div>
@@ -273,6 +282,15 @@ async function handleLogout() {
   flex: 1;
   min-width: 0;
   padding: 32px;
+  /* 主体与卡片同色，弱化卡片感，整体一体化 */
+  background: var(--bg-surface);
+}
+
+/* 主体内容在剩余空间内居中，避免大屏下整体偏左 */
+.content-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
 }
 
 @media (max-width: 1024px) {

@@ -24,7 +24,22 @@ public enum ErrorCode {
     /** 冲突（用户名已存在等） */
     CONFLICT(40900, 409, "资源冲突"),
     /** 服务器内部错误 */
-    INTERNAL_ERROR(50000, 500, "服务器内部错误");
+    INTERNAL_ERROR(50000, 500, "服务器内部错误"),
+
+    /** 导入相关错误 */
+    TASK_NOT_FOUND(40401, 404, "导入任务不存在"),
+    PARSE_FAILED(50001, 500, "文档解析失败"),
+    AI_EXTRACT_FAILED(50002, 500, "AI抽取失败"),
+    PUBLISH_FAILED(50003, 500, "发布失败"),
+
+    /** 资源相关错误 */
+    RESOURCE_NOT_FOUND(40402, 404, "学习资源不存在"),
+    SUBJECT_NOT_FOUND(40403, 404, "学科不存在"),
+    QUESTION_NOT_FOUND(40404, 404, "题目不存在"),
+
+    /** 业务逻辑错误 */
+    INVALID_OPERATION(40001, 400, "操作无效"),
+    DATA_NOT_READY(40002, 400, "数据未就绪");
 
     private final int code;
     private final int httpStatus;

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Upload,
   Users,
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
@@ -19,6 +20,7 @@ const menus = [
   { to: '/admin/dashboard', label: '数据看板', icon: LayoutDashboard },
   { to: '/admin/questions', label: '题目管理', icon: ListChecks },
   { to: '/admin/categories', label: '分类管理', icon: FolderTree },
+  { to: '/import/upload', label: '资料导入', icon: Upload },
   { to: '/admin/users', label: '用户管理', icon: Users },
 ]
 
@@ -71,11 +73,13 @@ async function handleLogout() {
       </header>
 
       <main class="admin-content">
-        <RouterView v-slot="{ Component }">
-          <Transition name="page" mode="out-in">
-            <component :is="Component" />
-          </Transition>
-        </RouterView>
+        <div class="content-inner">
+          <RouterView v-slot="{ Component }">
+            <Transition name="page" mode="out-in">
+              <component :is="Component" />
+            </Transition>
+          </RouterView>
+        </div>
       </main>
     </div>
   </div>
@@ -294,6 +298,15 @@ async function handleLogout() {
   flex: 1;
   padding: 28px;
   min-width: 0;
+  /* 主体与卡片同色，弱化卡片感，整体一体化 */
+  background: var(--bg-surface);
+}
+
+/* 主体内容在剩余空间内居中，避免大屏下整体偏左 */
+.content-inner {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
 }
 
 @media (max-width: 1024px) {

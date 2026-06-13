@@ -14,6 +14,7 @@ import {
   Send,
   Underline,
   X,
+  Sparkles,
 } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
@@ -23,7 +24,8 @@ import QuestionPalette from '@/components/QuestionPalette.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { cnIndex, questionTypeLabel } from '@/utils/format'
-import type { QuestionType } from '@/types/api'
+import { getAiExplanation } from '@/api/question'
+import type { QuestionType, AiExplanationVO } from '@/types/api'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
@@ -40,6 +42,11 @@ const finishing = ref(false)
 /** 刚答对时触发选项轻弹 */
 const justCorrect = ref(false)
 
+/* ---------- AI解析 ---------- */
+const explanations = ref<Map<number, AiExplanationVO>>(new Map())
+const loadingExplanations = ref<Set<number>>(new Set())
+const showExplanations = ref<Set<number>>(new Set())
+
 /* ---------- 计时 ---------- */
 let timerId: ReturnType<typeof setInterval> | null = null
 let enteredAt = Date.now()
@@ -48,6 +55,44 @@ watch(currentIndex, () => {
   enteredAt = Date.now()
   justCorrect.value = false
 })
+
+/* ---------- AI解析功能 ---------- */
+async function fetchExplanation(questionId: number, userAnswer: string) {
+  if (explanations.value.has(questionId)) {
+    // 已有缓存，切换显示状态
+    const newSet = new Set(showExplanations.value)
+    if (newSet.has(questionId)) {
+      newSet.delete(questionId)
+    } else {
+      newSet.add(questionId)
+    }
+    showExplanations.value = newSet
+    return
+  }
+
+  loadingExplanations.value.add(questionId)
+  try {
+    const result = await getAiExplanation(questionId, {
+      userAnswer,
+      recordId: answerState.value?.recordId ?? undefined,
+    })
+    explanations.value.set(questionId, result)
+    showExplanations.value.add(questionId)
+    ElMessage.success('AI解析生成成功')
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取AI解析失败')
+  } finally {
+    loadingExplanations.value.delete(questionId)
+  }
+}
+
+function isExplanationShown(questionId: number): boolean {
+  return showExplanations.value.has(questionId)
+}
+
+function isExplanationLoading(questionId: number): boolean {
+  return loadingExplanations.value.has(questionId)
+}
 
 /* ---------- 题型分组标题 ---------- */
 const TYPE_ORDER: QuestionType[] = ['SINGLE', 'MULTIPLE', 'JUDGE', 'ESSAY']
@@ -342,6 +387,82 @@ onBeforeUnmount(() => {
                 <h3>题目解析</h3>
                 <p>{{ answerState.analysis }}</p>
               </div>
+
+              <!-- AI答案解析按钮 -->
+              <div v-if="answerState.submitted" class="ai-explanation-btn">
+                <AppButton
+                  variant="secondary"
+                  size="sm"
+                  :loading="isExplanationLoading(question.id)"
+                  @click="fetchExplanation(question.id, answerState.userAnswer)"
+                >
+                  <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  {{ isExplanationShown(question.id) ? '收起AI解析' : 'AI答案解析' }}
+                </AppButton>
+              </div>
+
+              <!-- AI解析内容展示 -->
+              <Transition name="reveal">
+                <div v-if="isExplanationShown(question.id) && explanations.get(question.id)" class="explanation-panel">
+                  <div class="explanation-section">
+                    <div class="explanation-section-title">
+                      <span class="explanation-icon">📚</span>
+                      本题考点
+                    </div>
+                    <div class="explanation-content">
+                      <ul class="knowledge-list">
+                        <li v-for="(point, idx) in explanations.get(question.id)!.explanation.knowledgePoints" :key="idx">
+                          {{ point }}
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="explanation-section">
+                    <div class="explanation-section-title">
+                      <span class="explanation-icon">📝</span>
+                      解题步骤
+                    </div>
+                    <div class="explanation-content">
+                      <ol class="steps-list">
+                        <li v-for="(step, idx) in explanations.get(question.id)!.explanation.solutionSteps" :key="idx">
+                          {{ step }}
+                        </li>
+                      </ol>
+                    </div>
+                  </div>
+
+                  <div v-if="explanations.get(question.id)!.explanation.whyWrong && !answerState.correct" class="explanation-section">
+                    <div class="explanation-section-title">
+                      <span class="explanation-icon">❌</span>
+                      错因分析
+                    </div>
+                    <div class="explanation-content explanation-wrong">
+                      {{ explanations.get(question.id)!.explanation.whyWrong }}
+                    </div>
+                  </div>
+
+                  <div class="explanation-section">
+                    <div class="explanation-section-title">
+                      <span class="explanation-icon">✅</span>
+                      正确答案
+                    </div>
+                    <div class="explanation-content explanation-answer">
+                      <strong>{{ explanations.get(question.id)!.explanation.correctAnswer }}</strong>
+                    </div>
+                  </div>
+
+                  <div v-if="explanations.get(question.id)!.explanation.similarTip" class="explanation-section">
+                    <div class="explanation-section-title">
+                      <span class="explanation-icon">💡</span>
+                      类似题提醒
+                    </div>
+                    <div class="explanation-content explanation-tip">
+                      {{ explanations.get(question.id)!.explanation.similarTip }}
+                    </div>
+                  </div>
+                </div>
+              </Transition>
             </section>
           </Transition>
         </article>
@@ -768,6 +889,106 @@ onBeforeUnmount(() => {
   color: var(--text-500);
 }
 
+/* ---------- AI解析 ---------- */
+.ai-explanation-btn {
+  margin-top: 12px;
+}
+
+.explanation-panel {
+  margin-top: 16px;
+  padding: 20px;
+  background: #F9FAFB;
+  border-left: 4px solid #4F46E5;
+  border-radius: 8px;
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.explanation-section {
+  margin-bottom: 20px;
+}
+
+.explanation-section:last-child {
+  margin-bottom: 0;
+}
+
+.explanation-section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1F2937;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.explanation-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.explanation-content {
+  color: #4B5563;
+  line-height: 1.8;
+  font-size: 14px;
+}
+
+.knowledge-list,
+.steps-list {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.knowledge-list li,
+.steps-list li {
+  margin-bottom: 8px;
+}
+
+.knowledge-list li:last-child,
+.steps-list li:last-child {
+  margin-bottom: 0;
+}
+
+.explanation-wrong {
+  padding: 12px 16px;
+  background: #FEF2F2;
+  border-radius: 6px;
+  color: #991B1B;
+  border-left: 3px solid #EF4444;
+}
+
+.explanation-answer {
+  padding: 12px 16px;
+  background: #F0FDF4;
+  border-radius: 6px;
+  color: #15803D;
+  border-left: 3px solid #22C55E;
+  font-size: 15px;
+}
+
+.explanation-answer strong {
+  font-size: 16px;
+  font-family: var(--font-mono);
+}
+
+.explanation-tip {
+  padding: 12px 16px;
+  background: #FEF3C7;
+  border-radius: 6px;
+  color: #92400E;
+  border-left: 3px solid #F59E0B;
+}
+
 /* ---------- 底部导航 ---------- */
 .nav-row {
   display: flex;
@@ -805,5 +1026,33 @@ onBeforeUnmount(() => {
   .paper-name { display: none; }
   .question-card { padding: 20px; }
   .judge-row { grid-template-columns: 1fr; }
+
+  .explanation-panel {
+    padding: 16px;
+  }
+
+  .explanation-section-title {
+    font-size: 15px;
+  }
+
+  .explanation-content {
+    font-size: 13px;
+  }
+}
+
+/* ============ 动画 ============ */
+.reveal-enter-active,
+.reveal-leave-active {
+  transition: all 0.3s ease;
+}
+
+.reveal-enter-from {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.reveal-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
 }
 </style>

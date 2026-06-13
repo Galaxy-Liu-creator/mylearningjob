@@ -4,6 +4,7 @@ import com.example.learning.ai.dto.LearningResourceExtractionResult;
 import com.example.learning.ai.dto.QuestionBankExtractionResult;
 import com.example.learning.ai.service.AiExtractionService;
 import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
@@ -49,12 +50,13 @@ public class DocumentImportService {
     }
 
     /**
-     * 解析文档
+     * 解析文档。
+     * 注意：不加 @Transactional —— 失败时需要把 FAILED 状态落库，
+     * 若整个方法在一个事务里，抛异常会连同状态更新一起回滚。
      */
-    @Transactional
     public void parseDocument(Long taskId, String uploadDir) {
         DocumentImportTask task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException("任务不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
 
         try {
             // 更新状态为解析中
@@ -78,20 +80,20 @@ public class DocumentImportService {
             task.setStatus(TaskStatus.FAILED);
             task.setErrorMessage(e.getMessage());
             taskRepository.save(task);
-            throw new BusinessException("文档解析失败: " + e.getMessage());
+            throw new BusinessException(ErrorCode.PARSE_FAILED, e.getMessage());
         }
     }
 
     /**
-     * AI抽取
+     * AI抽取。
+     * 注意：不加 @Transactional，原因同 parseDocument —— 保证失败状态能落库。
      */
-    @Transactional
     public void aiExtract(Long taskId, String subjectName) {
         DocumentImportTask task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException("任务不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
 
         if (task.getExtractedText() == null || task.getExtractedText().isEmpty()) {
-            throw new BusinessException("文档尚未解析");
+            throw new BusinessException(ErrorCode.DATA_NOT_READY, "文档尚未解析");
         }
 
         try {
@@ -120,13 +122,13 @@ public class DocumentImportService {
             task.setStatus(TaskStatus.FAILED);
             task.setErrorMessage("序列化AI结果失败");
             taskRepository.save(task);
-            throw new BusinessException("序列化AI结果失败");
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "序列化AI结果失败");
         } catch (Exception e) {
             log.error("AI抽取失败, taskId={}", taskId, e);
             task.setStatus(TaskStatus.FAILED);
             task.setErrorMessage(e.getMessage());
             taskRepository.save(task);
-            throw new BusinessException("AI抽取失败: " + e.getMessage());
+            throw new BusinessException(ErrorCode.AI_EXTRACT_FAILED, e.getMessage());
         }
     }
 
@@ -135,7 +137,7 @@ public class DocumentImportService {
      */
     public DocumentImportTask getTask(Long taskId) {
         return taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException("任务不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
     }
 
     /**
@@ -151,7 +153,7 @@ public class DocumentImportService {
     @Transactional
     public void markAsPublished(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException("任务不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
 
         task.setStatus(TaskStatus.PUBLISHED);
         taskRepository.save(task);

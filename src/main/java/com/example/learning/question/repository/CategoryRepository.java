@@ -17,4 +17,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findFirstByName(String name);
 
     Optional<Category> findFirstByNameAndParentIdIsNull(String name);
+
+    Optional<Category> findFirstByNameAndParentId(String name, Long parentId);
 }

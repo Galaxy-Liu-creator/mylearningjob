@@ -195,6 +195,26 @@ export interface StudyStatsVO {
   daily: DailyStatVO[]
 }
 
+/* ---------- AI解析 ---------- */
+
+export interface AiExplanationVO {
+  id: number
+  questionId: number
+  userAnswer: string
+  correctAnswer: string
+  explanation: {
+    knowledgePoints: string[]
+    solutionSteps: string[]
+    whyWrong: string
+    correctAnswer: string
+    similarTip: string
+  }
+}
+
+/* ---------- 导入类型 ---------- */
+
+export type ImportType = 'QUESTION_BANK' | 'LEARNING_RESOURCE'
+
 /* ---------- 5. 管理后台 ---------- */
 
 export interface AdminQuestionVO {

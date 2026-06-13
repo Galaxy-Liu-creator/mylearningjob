@@ -40,3 +40,7 @@ export function clearAuthStorage(): void {
   localStorage.removeItem(REFRESH_KEY)
   localStorage.removeItem(USER_KEY)
 }
+
+export function getToken(): string {
+  return getAccessToken()
+}
