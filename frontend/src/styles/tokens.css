@@ -154,6 +154,75 @@ ul, ol {
   overflow: hidden;
 }
 
+/* =========================================================
+   去卡片化：分区与列表原语（C 方案共享层）
+   ========================================================= */
+.ea-section { margin-bottom: 44px; }
+.ea-section:last-child { margin-bottom: 0; }
+
+/* 分区标题：青色 overline + 标题(+副标题) + 可选操作，底部通栏横线 */
+.ea-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-200);
+}
+.ea-section-head__titles { min-width: 0; }
+.ea-section-head__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary-500);
+}
+.ea-section-head__title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--text-900);
+}
+.ea-section-head__sub { margin-top: 6px; font-size: 14px; color: var(--text-500); }
+.ea-section-head__action { flex-shrink: 0; }
+
+/* 行列表：子项以横线分隔，末项收尾 */
+.ea-row-list > * { border-bottom: 1px solid var(--border-200); }
+.ea-row-list > *:last-child { border-bottom: none; }
+
+/* 统计条：横向排布，项间细竖线分隔 */
+.ea-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-200);
+  border-bottom: 1px solid var(--border-200);
+}
+.ea-stat-strip__item {
+  flex: 1 1 0;
+  min-width: 140px;
+  padding: 20px 24px;
+  border-left: 1px solid var(--border-200);
+}
+.ea-stat-strip__item:first-child { border-left: none; padding-left: 0; }
+.ea-stat-strip__label { font-size: 13px; color: var(--text-500); margin-bottom: 6px; }
+.ea-stat-strip__value {
+  font-family: var(--font-display);
+  font-size: 30px; line-height: 36px; font-weight: 700; color: var(--text-900);
+}
+.ea-stat-strip__sub { margin-top: 4px; font-size: 13px; color: var(--text-500); }
+@media (max-width: 640px) {
+  .ea-stat-strip__item {
+    flex-basis: 100%; border-left: none; padding-left: 0;
+    border-top: 1px solid var(--border-200);
+  }
+  .ea-stat-strip__item:first-child { border-top: none; }
+}
+
 /* ---- 表单基础件（用户端自定义表单统一外观）---- */
 .ea-field { margin-bottom: 20px; }
 
