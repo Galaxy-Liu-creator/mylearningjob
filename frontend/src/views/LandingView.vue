@@ -283,17 +283,16 @@ function startJourney() {
   border-radius: 50%;
   background: var(--bg-surface);
   border: 1px solid var(--border-200);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   color: var(--primary-500);
   transition:
     border-color var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out);
 }
 
-/* 圆圈本体不位移，仅 hover 描边变主色 + 抬升阴影 */
+/* 圆圈本体不位移，仅 hover 描边变主色 */
 .chain-node:hover .chain-circle {
   border-color: var(--primary-600);
-  box-shadow: var(--shadow-lift);
 }
 
 .chain-title {
@@ -472,11 +471,12 @@ function startJourney() {
 }
 
 .advantage-item {
-  padding: 28px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  padding: 28px 28px 28px 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 2px solid var(--primary-600);
 }
 
 .advantage-icon {
