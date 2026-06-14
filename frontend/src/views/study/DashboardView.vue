@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CheckCheck, Flame, Play, Target } from 'lucide-vue-next'
+import { Play } from 'lucide-vue-next'
 import type { EChartsCoreOption } from 'echarts/core'
 import * as questionApi from '@/api/question'
 import * as studyApi from '@/api/study'
@@ -10,7 +10,6 @@ import ActivityTimeline, { type TimelineItem } from '@/components/ActivityTimeli
 import AppButton from '@/components/AppButton.vue'
 import EChart from '@/components/EChart.vue'
 import PathStepper, { type StepItem } from '@/components/PathStepper.vue'
-import StatCard from '@/components/StatCard.vue'
 import SkeletonList from '@/components/SkeletonList.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { useUserStore } from '@/stores/user'
@@ -136,43 +135,55 @@ onMounted(load)
     <template v-else>
       <div class="dash-grid">
         <div class="dash-main">
-          <!-- 统计卡 -->
-          <div class="stat-row">
-            <StatCard label="今日已答" :value="stats?.todayAnswered ?? 0" sub="保持节奏，稳步推进">
-              <template #icon><CheckCheck :size="20" :stroke-width="1.75" /></template>
-            </StatCard>
-            <StatCard
-              label="总正确率"
-              :value="`${stats?.accuracy ?? 0}%`"
-              :sub="`累计作答 ${stats?.totalAnswered ?? 0} 题`"
-            >
-              <template #icon><Target :size="20" :stroke-width="1.75" /></template>
-            </StatCard>
-            <StatCard
-              label="连续打卡"
-              :value="`${stats?.streakDays ?? 0} 天`"
-              sub="坚持是最朴素的天赋"
-              dark
-            >
-              <template #icon><Flame :size="20" :stroke-width="1.75" /></template>
-            </StatCard>
+          <!-- 统计条 -->
+          <div class="ea-stat-strip dash-stats">
+            <div class="ea-stat-strip__item">
+              <p class="ea-stat-strip__label">今日已答</p>
+              <p class="ea-stat-strip__value">{{ stats?.todayAnswered ?? 0 }}</p>
+              <p class="ea-stat-strip__sub">保持节奏，稳步推进</p>
+            </div>
+            <div class="ea-stat-strip__item">
+              <p class="ea-stat-strip__label">总正确率</p>
+              <p class="ea-stat-strip__value">{{ stats?.accuracy ?? 0 }}%</p>
+              <p class="ea-stat-strip__sub">累计作答 {{ stats?.totalAnswered ?? 0 }} 题</p>
+            </div>
+            <div class="ea-stat-strip__item">
+              <p class="ea-stat-strip__label">连续打卡</p>
+              <p class="ea-stat-strip__value">{{ stats?.streakDays ?? 0 }} 天</p>
+              <p class="ea-stat-strip__sub">坚持是最朴素的天赋</p>
+            </div>
           </div>
 
           <!-- 认证路径 -->
-          <section class="dash-card" aria-label="高级认证路径">
-            <h2 class="card-heading">高级认证路径</h2>
+          <section class="dash-block" aria-label="高级认证路径">
+            <header class="ea-section-head">
+              <div class="ea-section-head__titles">
+                <span class="ea-section-head__label">PATH</span>
+                <h2 class="ea-section-head__title">高级认证路径</h2>
+              </div>
+            </header>
             <PathStepper :steps="steps" />
           </section>
 
           <!-- 近30天趋势 -->
-          <section class="dash-card" aria-label="近30天答题趋势">
-            <h2 class="card-heading">近 30 天答题趋势</h2>
+          <section class="dash-block" aria-label="近30天答题趋势">
+            <header class="ea-section-head">
+              <div class="ea-section-head__titles">
+                <span class="ea-section-head__label">TREND</span>
+                <h2 class="ea-section-head__title">近 30 天答题趋势</h2>
+              </div>
+            </header>
             <EChart :option="dailyOption" height="180px" />
           </section>
 
           <!-- 推荐练习 -->
-          <section aria-label="推荐练习">
-            <h2 class="section-heading">推荐练习</h2>
+          <section class="dash-block" aria-label="推荐练习">
+            <header class="ea-section-head">
+              <div class="ea-section-head__titles">
+                <span class="ea-section-head__label">PRACTICE</span>
+                <h2 class="ea-section-head__title">推荐练习</h2>
+              </div>
+            </header>
             <div class="recommend-grid">
               <article
                 v-for="(rec, i) in recommendations"
@@ -201,8 +212,13 @@ onMounted(load)
 
         <!-- 右侧栏 -->
         <aside class="dash-side" aria-label="最近动态">
-          <section class="dash-card">
-            <h2 class="card-heading">最近动态</h2>
+          <section class="dash-block">
+            <header class="ea-section-head">
+              <div class="ea-section-head__titles">
+                <span class="ea-section-head__label">ACTIVITY</span>
+                <h2 class="ea-section-head__title">最近动态</h2>
+              </div>
+            </header>
             <ActivityTimeline v-if="timelineItems.length" :items="timelineItems" />
             <p v-else class="side-empty">还没有学习动态，去题库开始第一题吧。</p>
           </section>
@@ -246,35 +262,13 @@ onMounted(load)
 .dash-main {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 36px;
   min-width: 0;
 }
 
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
+.dash-stats { margin-bottom: 8px; }
 
-.dash-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 24px;
-}
-
-.card-heading {
-  font-size: 16px;
-  font-weight: 700;
-  margin-bottom: 20px;
-}
-
-.section-heading {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 16px;
-}
+.dash-block { min-width: 0; }
 
 /* ---------- 推荐练习深色卡 ---------- */
 .recommend-grid {
@@ -366,7 +360,7 @@ onMounted(load)
 .dash-side {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 36px;
 }
 
 .side-empty {
@@ -403,7 +397,6 @@ onMounted(load)
 }
 
 @media (max-width: 768px) {
-  .stat-row,
   .recommend-grid { grid-template-columns: 1fr; }
   .greeting-title { font-size: 26px; }
 }
