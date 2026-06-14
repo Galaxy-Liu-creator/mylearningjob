@@ -103,11 +103,11 @@ const activeMenu = computed(() => route.path)
 
 // 渐变色组
 const gradients = [
-  'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-  'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-  'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-  'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-  'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+  'linear-gradient(135deg, #19685F 0%, #0B2422 100%)',
+  'linear-gradient(135deg, #2A8074 0%, #103834 100%)',
+  'linear-gradient(135deg, #14554E 0%, #0B2422 100%)',
+  'linear-gradient(135deg, #1F6F5C 0%, #0E2F2B 100%)',
+  'linear-gradient(135deg, #2A8074 0%, #123F39 100%)',
 ]
 
 const bannerStyle = computed(() => {
@@ -161,7 +161,7 @@ onMounted(() => {
 <style scoped>
 .subject-detail-view {
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--bg-page);
 }
 
 /* ---------- 学科横幅 ---------- */
@@ -255,8 +255,8 @@ onMounted(() => {
 
 /* ---------- 侧边栏 ---------- */
 .sidebar {
-  background: white;
-  border-right: 1px solid #e5e7eb;
+  background: transparent;
+  border-right: 1px solid var(--border-200);
   padding: 24px 0;
   min-height: calc(100vh - 200px);
 }
@@ -274,12 +274,12 @@ onMounted(() => {
 }
 
 .sidebar-menu .el-menu-item:hover {
-  background: #f3f4f6;
+  background: var(--primary-50);
 }
 
 .sidebar-menu .el-menu-item.is-active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--primary-100);
+  color: var(--primary-700);
   font-weight: 600;
 }
 
@@ -291,7 +291,7 @@ onMounted(() => {
 /* ---------- 内容区 ---------- */
 .content-area {
   padding: 24px;
-  background: #f9fafb;
+  background: transparent;
   min-height: calc(100vh - 200px);
 }
 
@@ -328,7 +328,7 @@ onMounted(() => {
   .sidebar {
     width: 100% !important;
     border-right: none;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--border-200);
     padding: 16px 0;
     min-height: auto;
   }
