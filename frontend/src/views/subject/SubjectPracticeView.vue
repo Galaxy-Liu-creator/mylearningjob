@@ -23,26 +23,28 @@ const subjectId = computed(() => Number(route.params.subjectId))
 
 <style scoped>
 .subject-practice-view {
-  background: white;
-  border-radius: 12px;
-  padding: 32px;
+  background: transparent;
+  padding: 8px 0 0;
   min-height: 400px;
 }
 
 .view-header {
-  margin-bottom: 32px;
+  padding-bottom: 16px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border-200);
 }
 
 .view-title {
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 700;
-  color: #1f2937;
-  margin: 0 0 8px 0;
+  color: var(--text-900);
+  margin: 0 0 6px 0;
 }
 
 .view-desc {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
   margin: 0;
 }
 </style>
