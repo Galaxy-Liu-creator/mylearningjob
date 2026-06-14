@@ -54,7 +54,7 @@
         <div class="card-content">
           <!-- 左侧图标 -->
           <div class="card-icon">
-            <el-icon :size="32" color="#4F46E5">
+            <el-icon :size="32">
               <Document />
             </el-icon>
           </div>
@@ -180,29 +180,31 @@ const formatDate = (dateStr: string) => {
 
 <style scoped>
 .subject-resources-view {
-  background: white;
-  border-radius: 12px;
-  padding: 32px;
+  background: transparent;
+  padding: 8px 0 0;
   min-height: 400px;
 }
 
 .view-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 32px;
+  align-items: flex-end;
+  padding-bottom: 16px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--border-200);
 }
 
 .view-title {
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 700;
-  color: #1f2937;
-  margin: 0 0 8px 0;
+  color: var(--text-900);
+  margin: 0 0 6px 0;
 }
 
 .view-desc {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
   margin: 0;
 }
 
@@ -214,15 +216,19 @@ const formatDate = (dateStr: string) => {
 }
 
 .resource-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
+  border: none;
+  border-bottom: 1px solid var(--border-200);
+  border-radius: 0;
   transition: all 0.3s ease;
   cursor: pointer;
+  background: transparent;
+}
+
+.resource-card:last-child {
+  border-bottom: none;
 }
 
 .resource-card:hover {
-  border-color: #4f46e5;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.1);
   transform: translateY(-2px);
 }
 
@@ -244,9 +250,8 @@ const formatDate = (dateStr: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--primary-500), var(--ink-800));
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
 }
 
 .card-icon .el-icon {
@@ -262,7 +267,7 @@ const formatDate = (dateStr: string) => {
 .card-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-900);
   margin: 0 0 8px 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -271,7 +276,7 @@ const formatDate = (dateStr: string) => {
 
 .card-summary {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
   line-height: 1.6;
   margin: 0 0 12px 0;
   display: -webkit-box;
@@ -293,7 +298,7 @@ const formatDate = (dateStr: string) => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--text-500);
 }
 
 .meta-item .el-icon {
@@ -311,10 +316,9 @@ const formatDate = (dateStr: string) => {
 
 /* 骨架屏 */
 .resource-skeleton {
-  padding: 24px;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: white;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border-200);
+  background: transparent;
 }
 
 .skeleton-card {
@@ -338,18 +342,15 @@ const formatDate = (dateStr: string) => {
 /* 空状态 */
 .empty-text {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
   margin: 8px 0 16px 0;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
-  .subject-resources-view {
-    padding: 20px;
-  }
-
   .view-header {
     flex-direction: column;
+    align-items: flex-start;
     gap: 16px;
   }
 
@@ -391,11 +392,6 @@ const formatDate = (dateStr: string) => {
 }
 
 @media (max-width: 480px) {
-  .subject-resources-view {
-    padding: 16px;
-    border-radius: 8px;
-  }
-
   .view-title {
     font-size: 20px;
   }
