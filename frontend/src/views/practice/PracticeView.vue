@@ -11,10 +11,9 @@ import {
   GraduationCap,
   Italic,
   List,
-  Send,
+  Sparkles,
   Underline,
   X,
-  Sparkles,
 } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
@@ -23,9 +22,9 @@ import OptionItem from '@/components/OptionItem.vue'
 import QuestionPalette from '@/components/QuestionPalette.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import { usePracticeStore } from '@/stores/practice'
-import { cnIndex, questionTypeLabel } from '@/utils/format'
 import { getAiExplanation } from '@/api/question'
-import type { QuestionType, AiExplanationVO } from '@/types/api'
+import { cnIndex, questionTypeLabel } from '@/utils/format'
+import type { AiExplanationVO, QuestionType } from '@/types/api'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
@@ -35,17 +34,21 @@ const question = computed(() => practiceStore.currentQuestion)
 const answerState = computed(() => practiceStore.currentAnswer)
 const currentIndex = computed(() => session.value?.currentIndex ?? 0)
 
-const submitting = ref(false)
+const saving = ref(false)
 const grading = ref(false)
 const showSubmitConfirm = ref(false)
 const finishing = ref(false)
 /** 刚答对时触发选项轻弹 */
 const justCorrect = ref(false)
 
-/* ---------- AI解析 ---------- */
-const explanations = ref<Map<number, AiExplanationVO>>(new Map())
-const loadingExplanations = ref<Set<number>>(new Set())
-const showExplanations = ref<Set<number>>(new Set())
+const isLast = computed(() => currentIndex.value >= practiceStore.total - 1)
+/** 每题是否"已作答未保存"（有草稿、未提交），供调色板高亮 */
+const draftedFlags = computed(
+  () => session.value?.answers.map((a) => !a.submitted && a.userAnswer.trim() !== '') ?? [],
+)
+const hasPending = computed(
+  () => practiceStore.blankCount > 0 || practiceStore.unsavedCount > 0,
+)
 
 /* ---------- 计时 ---------- */
 let timerId: ReturnType<typeof setInterval> | null = null
@@ -55,44 +58,6 @@ watch(currentIndex, () => {
   enteredAt = Date.now()
   justCorrect.value = false
 })
-
-/* ---------- AI解析功能 ---------- */
-async function fetchExplanation(questionId: number, userAnswer: string) {
-  if (explanations.value.has(questionId)) {
-    // 已有缓存，切换显示状态
-    const newSet = new Set(showExplanations.value)
-    if (newSet.has(questionId)) {
-      newSet.delete(questionId)
-    } else {
-      newSet.add(questionId)
-    }
-    showExplanations.value = newSet
-    return
-  }
-
-  loadingExplanations.value.add(questionId)
-  try {
-    const result = await getAiExplanation(questionId, {
-      userAnswer,
-      recordId: answerState.value?.recordId ?? undefined,
-    })
-    explanations.value.set(questionId, result)
-    showExplanations.value.add(questionId)
-    ElMessage.success('AI解析生成成功')
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取AI解析失败')
-  } finally {
-    loadingExplanations.value.delete(questionId)
-  }
-}
-
-function isExplanationShown(questionId: number): boolean {
-  return showExplanations.value.has(questionId)
-}
-
-function isExplanationLoading(questionId: number): boolean {
-  return loadingExplanations.value.has(questionId)
-}
 
 /* ---------- 题型分组标题 ---------- */
 const TYPE_ORDER: QuestionType[] = ['SINGLE', 'MULTIPLE', 'JUDGE', 'ESSAY']
@@ -153,24 +118,66 @@ function isChosen(label: string): boolean {
   return a.userAnswer === label
 }
 
-/* ---------- 提交本题 ---------- */
-async function submitCurrent() {
-  if (!answerState.value?.userAnswer) {
-    ElMessage.warning('请先作答再提交')
+/* ---------- AI 答案解析 ---------- */
+/** 按题缓存解析结果、加载态与展开态（Map/Set 经 ref 包裹后具备响应式） */
+const explanations = ref(new Map<number, AiExplanationVO>())
+const explanationLoading = ref(new Set<number>())
+const explanationShown = ref(new Set<number>())
+
+function isExplanationLoading(questionId: number): boolean {
+  return explanationLoading.value.has(questionId)
+}
+
+function isExplanationShown(questionId: number): boolean {
+  return explanationShown.value.has(questionId)
+}
+
+/** 点击：已展开则收起；已缓存则直接展开；否则拉取后展开 */
+async function fetchExplanation(questionId: number, userAnswer: string): Promise<void> {
+  if (explanationShown.value.has(questionId)) {
+    explanationShown.value.delete(questionId)
     return
   }
-  submitting.value = true
+  if (explanations.value.has(questionId)) {
+    explanationShown.value.add(questionId)
+    return
+  }
+  explanationLoading.value.add(questionId)
+  try {
+    const result = await getAiExplanation(questionId, {
+      userAnswer,
+      recordId: answerState.value?.recordId ?? undefined,
+    })
+    explanations.value.set(questionId, result)
+    explanationShown.value.add(questionId)
+  } catch {
+    // 请求拦截器已 Toast
+  } finally {
+    explanationLoading.value.delete(questionId)
+  }
+}
+
+/* ---------- 保存 / 导航 ---------- */
+/** 保存当前题（即提交判分）；无草稿或已保存则跳过 */
+async function saveCurrent(): Promise<void> {
+  const a = answerState.value
+  if (!a || a.submitted || !a.userAnswer.trim()) return
+  saving.value = true
   try {
     const timeSpent = Math.max(1, Math.round((Date.now() - enteredAt) / 1000))
-    const result = await practiceStore.submitCurrent(timeSpent)
-    if (result?.correct === true) {
-      justCorrect.value = true
-    }
+    const result = await practiceStore.submitAt(currentIndex.value, timeSpent)
+    if (result?.correct === true) justCorrect.value = true
   } catch {
     // 拦截器已 Toast
   } finally {
-    submitting.value = false
+    saving.value = false
   }
+}
+
+/** 下一题：先保存当前草稿，再前进 */
+async function saveAndNext() {
+  await saveCurrent()
+  go(1)
 }
 
 async function gradeSelf(correct: boolean) {
@@ -198,12 +205,19 @@ function requestFinish() {
   showSubmitConfirm.value = true
 }
 
-function confirmFinish() {
+async function confirmFinish() {
   finishing.value = true
-  practiceStore.finish()
-  showSubmitConfirm.value = false
-  finishing.value = false
-  router.replace('/practice/result')
+  try {
+    // 未保存的草稿在交卷时统一保存并计分；完全未作答的题保持未提交（按 0 分）
+    await practiceStore.submitAllDrafts()
+  } catch {
+    // 单题失败不阻塞交卷
+  } finally {
+    practiceStore.finish()
+    showSubmitConfirm.value = false
+    finishing.value = false
+    router.replace('/practice/result')
+  }
 }
 
 /* ---------- 生命周期 ---------- */
@@ -246,9 +260,9 @@ onBeforeUnmount(() => {
     <!-- ============ 主体 ============ -->
     <div class="exam-body">
       <main class="question-area">
-        <p class="group-heading">{{ groupHeading }}</p>
-
         <article class="question-card">
+          <p class="group-heading">{{ groupHeading }}</p>
+
           <div class="question-head">
             <div class="question-head-left">
               <QuestionTypeBadge :type="question.type" />
@@ -338,14 +352,7 @@ onBeforeUnmount(() => {
             <p class="essay-hint">草稿自动保存，刷新页面不丢失。</p>
           </div>
 
-          <!-- ===== 提交 / 反馈 ===== -->
-          <div v-if="!answerState.submitted" class="submit-row">
-            <AppButton :loading="submitting" :disabled="!answerState.userAnswer" @click="submitCurrent">
-              <Send :size="16" :stroke-width="1.75" aria-hidden="true" />
-              提交本题
-            </AppButton>
-          </div>
-
+          <!-- ===== 作答反馈（保存后展示判定与解析） ===== -->
           <Transition name="reveal">
             <section v-if="answerState.submitted" class="feedback" aria-live="polite">
               <!-- 客观题判定 -->
@@ -387,107 +394,118 @@ onBeforeUnmount(() => {
                 <h3>题目解析</h3>
                 <p>{{ answerState.analysis }}</p>
               </div>
-
-              <!-- AI答案解析按钮 -->
-              <div v-if="answerState.submitted" class="ai-explanation-btn">
-                <AppButton
-                  variant="secondary"
-                  size="sm"
-                  :loading="isExplanationLoading(question.id)"
-                  @click="fetchExplanation(question.id, answerState.userAnswer)"
-                >
-                  <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
-                  {{ isExplanationShown(question.id) ? '收起AI解析' : 'AI答案解析' }}
-                </AppButton>
-              </div>
-
-              <!-- AI解析内容展示 -->
-              <Transition name="reveal">
-                <div v-if="isExplanationShown(question.id) && explanations.get(question.id)" class="explanation-panel">
-                  <div class="explanation-section">
-                    <div class="explanation-section-title">
-                      <span class="explanation-icon">📚</span>
-                      本题考点
-                    </div>
-                    <div class="explanation-content">
-                      <ul class="knowledge-list">
-                        <li v-for="(point, idx) in explanations.get(question.id)!.explanation.knowledgePoints" :key="idx">
-                          {{ point }}
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div class="explanation-section">
-                    <div class="explanation-section-title">
-                      <span class="explanation-icon">📝</span>
-                      解题步骤
-                    </div>
-                    <div class="explanation-content">
-                      <ol class="steps-list">
-                        <li v-for="(step, idx) in explanations.get(question.id)!.explanation.solutionSteps" :key="idx">
-                          {{ step }}
-                        </li>
-                      </ol>
-                    </div>
-                  </div>
-
-                  <div v-if="explanations.get(question.id)!.explanation.whyWrong && !answerState.correct" class="explanation-section">
-                    <div class="explanation-section-title">
-                      <span class="explanation-icon">❌</span>
-                      错因分析
-                    </div>
-                    <div class="explanation-content explanation-wrong">
-                      {{ explanations.get(question.id)!.explanation.whyWrong }}
-                    </div>
-                  </div>
-
-                  <div class="explanation-section">
-                    <div class="explanation-section-title">
-                      <span class="explanation-icon">✅</span>
-                      正确答案
-                    </div>
-                    <div class="explanation-content explanation-answer">
-                      <strong>{{ explanations.get(question.id)!.explanation.correctAnswer }}</strong>
-                    </div>
-                  </div>
-
-                  <div v-if="explanations.get(question.id)!.explanation.similarTip" class="explanation-section">
-                    <div class="explanation-section-title">
-                      <span class="explanation-icon">💡</span>
-                      类似题提醒
-                    </div>
-                    <div class="explanation-content explanation-tip">
-                      {{ explanations.get(question.id)!.explanation.similarTip }}
-                    </div>
-                  </div>
-                </div>
-              </Transition>
             </section>
           </Transition>
         </article>
 
-        <!-- 底部操作行 -->
+        <!-- 底部操作行：保留"下一题"（兼具保存）；最后一题为"保存" -->
         <div class="nav-row">
           <AppButton variant="secondary" :disabled="currentIndex === 0" @click="go(-1)">
             <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> 上一题
           </AppButton>
-          <AppButton :disabled="currentIndex >= practiceStore.total - 1" @click="go(1)">
+          <AppButton v-if="!isLast" :loading="saving" @click="saveAndNext">
             下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
+          </AppButton>
+          <AppButton
+            v-else
+            variant="gold"
+            :loading="saving"
+            :disabled="answerState.submitted || !answerState.userAnswer.trim()"
+            @click="saveCurrent"
+          >
+            <Check :size="16" :stroke-width="2" aria-hidden="true" />
+            {{ answerState.submitted ? '已保存' : '保存' }}
           </AppButton>
         </div>
       </main>
 
-      <!-- 右侧题目导航 -->
+      <!-- 右侧题目导航 + AI解析 -->
       <div class="palette-col">
         <div class="palette-sticky">
           <QuestionPalette
             :total="practiceStore.total"
             :current-index="currentIndex"
             :answered="session.answers.map((a) => a.submitted)"
+            :drafted="draftedFlags"
             :marked="session.answers.map((a) => a.marked)"
             @jump="jumpTo"
           />
+
+          <!-- AI解析：移到题目导航下方，仅当前题已保存后可用 -->
+          <section v-if="answerState.submitted" class="ai-side" aria-label="AI 答案解析">
+            <AppButton
+              variant="secondary"
+              size="sm"
+              block
+              :loading="isExplanationLoading(question.id)"
+              @click="fetchExplanation(question.id, answerState.userAnswer)"
+            >
+              <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
+              {{ isExplanationShown(question.id) ? '收起 AI 解析' : 'AI 答案解析' }}
+            </AppButton>
+
+            <Transition name="reveal">
+              <div v-if="isExplanationShown(question.id) && explanations.get(question.id)" class="explanation-panel">
+                <div class="explanation-section">
+                  <div class="explanation-section-title">
+                    <span class="explanation-icon">📚</span>
+                    本题考点
+                  </div>
+                  <div class="explanation-content">
+                    <ul class="knowledge-list">
+                      <li v-for="(point, idx) in explanations.get(question.id)!.explanation.knowledgePoints" :key="idx">
+                        {{ point }}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="explanation-section">
+                  <div class="explanation-section-title">
+                    <span class="explanation-icon">📝</span>
+                    解题步骤
+                  </div>
+                  <div class="explanation-content">
+                    <ol class="steps-list">
+                      <li v-for="(step, idx) in explanations.get(question.id)!.explanation.solutionSteps" :key="idx">
+                        {{ step }}
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div v-if="explanations.get(question.id)!.explanation.whyWrong && !answerState.correct" class="explanation-section">
+                  <div class="explanation-section-title">
+                    <span class="explanation-icon">❌</span>
+                    错因分析
+                  </div>
+                  <div class="explanation-content explanation-wrong">
+                    {{ explanations.get(question.id)!.explanation.whyWrong }}
+                  </div>
+                </div>
+
+                <div class="explanation-section">
+                  <div class="explanation-section-title">
+                    <span class="explanation-icon">✅</span>
+                    正确答案
+                  </div>
+                  <div class="explanation-content explanation-answer">
+                    <strong>{{ explanations.get(question.id)!.explanation.correctAnswer }}</strong>
+                  </div>
+                </div>
+
+                <div v-if="explanations.get(question.id)!.explanation.similarTip" class="explanation-section">
+                  <div class="explanation-section-title">
+                    <span class="explanation-icon">💡</span>
+                    类似题提醒
+                  </div>
+                  <div class="explanation-content explanation-tip">
+                    {{ explanations.get(question.id)!.explanation.similarTip }}
+                  </div>
+                </div>
+              </div>
+            </Transition>
+          </section>
         </div>
       </div>
     </div>
@@ -497,17 +515,28 @@ onBeforeUnmount(() => {
       :open="showSubmitConfirm"
       title="确认交卷？"
       confirm-text="确认交卷"
-      cancel-text="再检查一下"
-      :danger="practiceStore.unansweredCount > 0"
+      cancel-text="返回检查"
+      :danger="hasPending"
       :loading="finishing"
       @confirm="confirmFinish"
       @cancel="showSubmitConfirm = false"
     >
-      <p v-if="practiceStore.unansweredCount > 0">
-        还有 <strong class="unanswered-count">{{ practiceStore.unansweredCount }}</strong> 题未作答，
-        交卷后将记为未答。确定要交卷吗？
-      </p>
-      <p v-else>全部题目已作答完毕，交卷后可查看本次练习成绩单。</p>
+      <template v-if="hasPending">
+        <p class="pending-tip">
+          还有<template v-if="practiceStore.blankCount > 0">
+            <strong class="unanswered-count">{{ practiceStore.blankCount }}</strong> 题未作答</template><template
+            v-if="practiceStore.blankCount > 0 && practiceStore.unsavedCount > 0"
+          >、</template><template v-if="practiceStore.unsavedCount > 0">
+            <strong class="unanswered-count">{{ practiceStore.unsavedCount }}</strong> 题已作答未保存</template>。
+        </p>
+        <p class="pending-hint">
+          建议返回<template v-if="practiceStore.blankCount > 0">作答</template><template
+            v-if="practiceStore.blankCount > 0 && practiceStore.unsavedCount > 0"
+          >、</template><template v-if="practiceStore.unsavedCount > 0">保存</template>。
+          若直接交卷，未保存的将自动保存并计分，未作答的按 0 分处理。
+        </p>
+      </template>
+      <p v-else>全部题目已保存完毕，交卷后即可查看本次成绩单。</p>
     </ConfirmModal>
   </div>
 </template>
@@ -598,15 +627,15 @@ onBeforeUnmount(() => {
 .group-heading {
   font-size: 14px;
   color: var(--text-500);
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 /* ---------- 题卡 ---------- */
 .question-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
+  background: transparent;
+  border: none;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: 28px;
 }
 
@@ -784,13 +813,7 @@ onBeforeUnmount(() => {
   color: var(--text-500);
 }
 
-/* ---------- 提交 / 反馈 ---------- */
-.submit-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 24px;
-}
-
+/* ---------- 反馈 ---------- */
 .feedback { margin-top: 24px; }
 
 .verdict {
@@ -825,8 +848,8 @@ onBeforeUnmount(() => {
   margin-top: 16px;
   padding: 18px 20px;
   border-radius: var(--radius-md);
-  background: var(--bg-page);
-  border: 1px solid var(--border-200);
+  background: transparent;
+  border: none;
 }
 
 .reference-card h3,
@@ -889,17 +912,19 @@ onBeforeUnmount(() => {
   color: var(--text-500);
 }
 
-/* ---------- AI解析 ---------- */
-.ai-explanation-btn {
-  margin-top: 12px;
+/* ---------- AI解析（右栏，置于题目导航下方） ---------- */
+.ai-side {
+  margin-top: 16px;
 }
 
 .explanation-panel {
-  margin-top: 16px;
-  padding: 20px;
-  background: #F9FAFB;
-  border-left: 4px solid #4F46E5;
-  border-radius: 8px;
+  margin-top: 12px;
+  padding: 16px;
+  background: transparent;
+  border: none;
+  border-left: 3px solid var(--primary-600);
+  border-radius: 0;
+  box-shadow: none;
   animation: slideIn 0.3s ease-out;
 }
 
@@ -1011,6 +1036,19 @@ onBeforeUnmount(() => {
   color: var(--danger-600);
   font-size: 18px;
   font-family: var(--font-mono);
+}
+
+.pending-tip {
+  font-size: 15px;
+  color: var(--text-900);
+  line-height: 26px;
+}
+
+.pending-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-500);
+  line-height: 22px;
 }
 
 /* ============ 响应式 ============ */
