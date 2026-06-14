@@ -913,8 +913,8 @@ const goBack = () => {
 }
 
 .chapter-knowledge-section {
-  background: #F3F4F6;
-  border-left: 4px solid #4F46E5;
+  background: var(--primary-50);
+  border-left: 4px solid var(--primary-600);
   padding: 16px 20px;
   margin-bottom: 24px;
   border-radius: 8px;
@@ -1003,15 +1003,15 @@ const goBack = () => {
 
 .block-card {
   height: 100%;
-  border-radius: 12px;
-  transition: all 0.3s ease;
-  border: 1px solid #E5E7EB;
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) var(--ease-out);
+  border: 1px solid var(--border-200) !important;
+  box-shadow: none !important;
+  background: transparent;
 }
 
 .block-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.15);
-  border-color: #4F46E5;
+  border-color: var(--primary-600);
 }
 
 .block-card-header {
@@ -1024,7 +1024,7 @@ const goBack = () => {
 .block-card-title {
   font-size: 16px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-900);
   margin: 0;
   flex: 1;
   line-height: 1.5;
@@ -1036,7 +1036,7 @@ const goBack = () => {
 
 .block-card-body {
   font-size: 14px;
-  color: #374151;
+  color: var(--text-700);
 }
 
 .block-section {
@@ -1050,7 +1050,7 @@ const goBack = () => {
 .block-section-title {
   font-size: 13px;
   font-weight: 600;
-  color: #4F46E5;
+  color: var(--primary-700);
   margin: 0 0 8px 0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1059,7 +1059,7 @@ const goBack = () => {
 .block-summary {
   margin: 0;
   line-height: 1.6;
-  color: #6B7280;
+  color: var(--text-500);
 }
 
 .key-points-list,
@@ -1075,14 +1075,14 @@ const goBack = () => {
   margin-bottom: 8px;
   padding-left: 12px;
   line-height: 1.6;
-  color: #6B7280;
+  color: var(--text-500);
 }
 
 .key-point-item::before {
   content: '●';
   position: absolute;
   left: 0;
-  color: #10B981;
+  color: var(--primary-500);
   font-size: 12px;
 }
 
@@ -1090,7 +1090,7 @@ const goBack = () => {
   content: '▸';
   position: absolute;
   left: 0;
-  color: #F59E0B;
+  color: var(--accent-500);
   font-size: 12px;
 }
 
@@ -1100,9 +1100,9 @@ const goBack = () => {
   gap: 6px;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid #E5E7EB;
+  border-top: 1px solid var(--border-200);
   font-size: 13px;
-  color: #9CA3AF;
+  color: var(--text-500);
 }
 
 .page-icon {
@@ -1123,7 +1123,7 @@ const goBack = () => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+  border-top: 1px solid var(--border-200);
   z-index: 100;
 }
 
