@@ -219,21 +219,39 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 </script>
 
 <style scoped>
+/* 去卡片化：移除两个 el-card 的浮层外观，改用统一背景 + 细线分隔 */
+.resource-detail :deep(.el-card) {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+}
+
+.resource-detail :deep(.el-card__header) {
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--border-200);
+}
+
+.resource-detail :deep(.el-card__body) {
+  padding: 24px 0 0;
+}
+
+.header-card,
+.blocks-card {
+  margin-bottom: 44px;
+}
+
 .resource-detail {
   max-width: 1000px;
   margin: 0 auto;
   padding: 24px;
-  background: #F9FAFB;
+  background: var(--bg-page);
   min-height: 100vh;
 }
 
 /* 顶部卡片 */
-.header-card {
-  margin-bottom: 24px;
-}
-
 .header-card :deep(.el-card__body) {
-  padding: 32px;
+  padding: 24px 0 0;
 }
 
 .header-content {
@@ -250,7 +268,8 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 .title {
   font-size: 24px;
   font-weight: 600;
-  color: #1F2937;
+  color: var(--text-900);
+  font-family: var(--font-display);
   margin: 0 0 16px 0;
   line-height: 1.4;
 }
@@ -273,8 +292,8 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 
 /* 摘要框 */
 .summary-box {
-  background: #F3F4F6;
-  border-left: 4px solid #4F46E5;
+  background: var(--primary-50);
+  border-left: 4px solid var(--primary-600);
   padding: 16px;
   margin-top: 24px;
   border-radius: 4px;
@@ -285,23 +304,19 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #4F46E5;
+  color: var(--primary-700);
   margin-bottom: 12px;
   font-size: 14px;
 }
 
 .summary-content {
-  color: #4B5563;
+  color: var(--text-700);
   line-height: 1.7;
   margin: 0;
   font-size: 16px;
 }
 
 /* 知识板块卡片 */
-.blocks-card {
-  margin-bottom: 24px;
-}
-
 .blocks-header {
   display: flex;
   justify-content: space-between;
@@ -311,7 +326,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 .blocks-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1F2937;
+  color: var(--text-900);
   margin: 0;
   display: flex;
   align-items: center;
@@ -325,7 +340,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 
 .block-item {
   margin-bottom: 16px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--border-200);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -335,7 +350,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 }
 
 .block-item :deep(.el-collapse-item__header) {
-  background: #FAFAFA;
+  background: var(--primary-50);
   padding: 16px 20px;
   border: none;
   font-size: 16px;
@@ -347,7 +362,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 
 .block-item :deep(.el-collapse-item__content) {
   padding: 20px;
-  background: #FFFFFF;
+  background: transparent;
 }
 
 .block-title-wrapper {
@@ -361,18 +376,18 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 .block-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1F2937;
+  color: var(--text-900);
 }
 
 .page-tag {
-  background: #EFF6FF !important;
-  color: #3B82F6 !important;
-  border: 1px solid #BFDBFE;
+  background: var(--primary-100) !important;
+  color: var(--primary-700) !important;
+  border: 1px solid var(--primary-100);
 }
 
 /* 板块摘要 */
 .block-summary {
-  background: #F9FAFB;
+  background: var(--primary-50);
   padding: 16px;
   border-radius: 6px;
   margin-bottom: 20px;
@@ -383,13 +398,13 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  color: #374151;
+  color: var(--text-700);
   margin-bottom: 12px;
   font-size: 14px;
 }
 
 .summary-text {
-  color: #6B7280;
+  color: var(--text-500);
   line-height: 1.7;
   margin: 0;
 }
@@ -418,7 +433,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 .key-point-dot {
   width: 8px;
   height: 8px;
-  background: #10B981;
+  background: var(--primary-500);
   border-radius: 50%;
   margin-right: 12px;
   margin-top: 6px;
@@ -427,7 +442,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 
 .key-point-text {
   flex: 1;
-  color: #1F2937;
+  color: var(--text-900);
   line-height: 1.6;
   font-size: 15px;
 }
@@ -443,13 +458,13 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
   display: flex;
   align-items: flex-start;
   padding: 12px;
-  background: #FEF3C7;
+  background: var(--accent-100);
   border-radius: 6px;
-  border-left: 3px solid #F59E0B;
+  border-left: 3px solid var(--accent-500);
 }
 
 .example-arrow {
-  color: #F59E0B;
+  color: var(--accent-500);
   margin-right: 8px;
   font-weight: bold;
   font-size: 16px;
@@ -458,7 +473,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
 
 .example-text {
   flex: 1;
-  color: #92400E;
+  color: #7A5618;
   line-height: 1.6;
   font-size: 14px;
 }
@@ -470,7 +485,7 @@ const getStatusType = (status: string): 'success' | 'warning' | 'info' | 'danger
   }
 
   .header-card :deep(.el-card__body) {
-    padding: 20px;
+    padding: 24px 0 0;
   }
 
   .header-content {
