@@ -99,7 +99,12 @@ const subject = ref<SubjectVO | null>(null)
 const loading = ref(false)
 
 const subjectId = computed(() => Number(route.params.subjectId))
-const activeMenu = computed(() => route.path)
+// 资源详情页（resources/:resourceId）归属「学习资源」菜单项，保持其高亮
+const activeMenu = computed(() =>
+  route.name === 'subject-resource-detail'
+    ? `/subjects/${subjectId.value}/resources`
+    : route.path,
+)
 
 // 渐变色组
 const gradients = [

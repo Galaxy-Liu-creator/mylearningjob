@@ -169,6 +169,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: '学习资源' },
           },
           {
+            path: 'resources/:resourceId',
+            name: 'subject-resource-detail',
+            component: () => import('@/views/resource/ResourceDetailView.vue'),
+            meta: { title: '资源详情' },
+          },
+          {
             path: 'questions',
             name: 'subject-questions',
             component: () => import('@/views/subject/SubjectQuestionsView.vue'),
