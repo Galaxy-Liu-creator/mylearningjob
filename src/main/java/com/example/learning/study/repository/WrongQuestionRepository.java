@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface WrongQuestionRepository extends JpaRepository<WrongQuestion, Long> {
@@ -18,6 +19,12 @@ public interface WrongQuestionRepository extends JpaRepository<WrongQuestion, Lo
     Page<WrongQuestion> findByUserId(Long userId, Pageable pageable);
 
     Page<WrongQuestion> findByUserIdAndResolved(Long userId, Integer resolved, Pageable pageable);
+
+    /** 学科维度错题本：按 questionId 集合过滤 */
+    Page<WrongQuestion> findByUserIdAndQuestionIdIn(Long userId, Collection<Long> questionIds, Pageable pageable);
+
+    Page<WrongQuestion> findByUserIdAndResolvedAndQuestionIdIn(
+            Long userId, Integer resolved, Collection<Long> questionIds, Pageable pageable);
 
     long countByUserIdAndResolved(Long userId, Integer resolved);
 

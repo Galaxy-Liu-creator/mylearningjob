@@ -57,8 +57,10 @@ public class StudyController {
     public Result<PageResult<WrongQuestionItemVO>> wrongQuestions(
             @Valid @ModelAttribute PageQuery pageQuery,
             @RequestParam(required = false, defaultValue = "recent") String sort,
-            @RequestParam(required = false) Integer resolved) {
-        return Result.ok(studyService.wrongQuestions(SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize(), sort, resolved));
+            @RequestParam(required = false) Integer resolved,
+            @RequestParam(required = false) Long subjectId) {
+        return Result.ok(studyService.wrongQuestions(SecurityUtils.currentUserId(),
+                pageQuery.getPage(), pageQuery.getSize(), sort, resolved, subjectId));
     }
 
     /** 4.5 移出错题本 */
@@ -70,8 +72,11 @@ public class StudyController {
 
     /** 4.6 答题历史 */
     @GetMapping("/records")
-    public Result<PageResult<AnswerRecordItemVO>> records(@Valid @ModelAttribute PageQuery pageQuery) {
-        return Result.ok(studyService.records(SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize()));
+    public Result<PageResult<AnswerRecordItemVO>> records(
+            @Valid @ModelAttribute PageQuery pageQuery,
+            @RequestParam(required = false) Long subjectId) {
+        return Result.ok(studyService.records(SecurityUtils.currentUserId(),
+                pageQuery.getPage(), pageQuery.getSize(), subjectId));
     }
 
     /** 4.7 个人统计 */

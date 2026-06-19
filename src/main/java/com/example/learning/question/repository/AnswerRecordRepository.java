@@ -18,6 +18,10 @@ public interface AnswerRecordRepository extends JpaRepository<AnswerRecord, Long
 
     Page<AnswerRecord> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
+    /** 学科维度答题历史：按 questionId 集合过滤 */
+    Page<AnswerRecord> findByUserIdAndQuestionIdInOrderByCreatedAtDesc(
+            Long userId, Collection<Long> questionIds, Pageable pageable);
+
     /** 题目列表 answerCount：按题目批量聚合已答人次 */
     @Query("select r.questionId, count(r) from AnswerRecord r where r.questionId in :questionIds group by r.questionId")
     List<Object[]> countGroupByQuestionIds(@Param("questionIds") Collection<Long> questionIds);

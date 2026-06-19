@@ -21,6 +21,7 @@ import com.example.learning.study.entity.WrongQuestion;
 import com.example.learning.study.mapper.StudyStatsMapper;
 import com.example.learning.study.repository.UserFavoriteRepository;
 import com.example.learning.study.repository.WrongQuestionRepository;
+import com.example.learning.subject.service.SubjectService;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -48,19 +49,22 @@ public class StudyService {
     private final QuestionRepository questionRepository;
     private final CategoryRepository categoryRepository;
     private final StudyStatsMapper studyStatsMapper;
+    private final SubjectService subjectService;
 
     public StudyService(UserFavoriteRepository favoriteRepository,
                         WrongQuestionRepository wrongQuestionRepository,
                         AnswerRecordRepository answerRecordRepository,
                         QuestionRepository questionRepository,
                         CategoryRepository categoryRepository,
-                        StudyStatsMapper studyStatsMapper) {
+                        StudyStatsMapper studyStatsMapper,
+                        SubjectService subjectService) {
         this.favoriteRepository = favoriteRepository;
         this.wrongQuestionRepository = wrongQuestionRepository;
         this.answerRecordRepository = answerRecordRepository;
         this.questionRepository = questionRepository;
         this.categoryRepository = categoryRepository;
         this.studyStatsMapper = studyStatsMapper;
+        this.subjectService = subjectService;
     }
 
     /** 4.1 收藏（幂等）；变更收藏数触发个人统计缓存失效 */
@@ -106,16 +110,31 @@ public class StudyService {
         return PageResult.of(records, result.getTotalElements(), page, size);
     }
 
-    /** 4.4 错题本（分页，sort=recent|most，resolved 过滤） */
+    /** 4.4 错题本（分页，sort=recent|most，resolved 过滤，subjectId 学科维度过滤） */
     public PageResult<WrongQuestionItemVO> wrongQuestions(Long userId, int page, int size,
-                                                          String sort, Integer resolved) {
+                                                          String sort, Integer resolved, Long subjectId) {
+        Collection<Long> questionIds = null;
+        if (subjectId != null) {
+            questionIds = subjectQuestionIds(subjectId);
+            if (questionIds == null) {
+                return PageResult.of(List.of(), 0L, page, size);
+            }
+        }
         Sort order = "most".equalsIgnoreCase(sort)
                 ? Sort.by(Sort.Direction.DESC, "wrongCount").and(Sort.by(Sort.Direction.DESC, "lastWrongAt"))
                 : Sort.by(Sort.Direction.DESC, "lastWrongAt");
         PageRequest pageRequest = PageRequest.of(Math.max(page - 1, 0), size, order);
-        Page<WrongQuestion> result = resolved == null
-                ? wrongQuestionRepository.findByUserId(userId, pageRequest)
-                : wrongQuestionRepository.findByUserIdAndResolved(userId, resolved, pageRequest);
+
+        Page<WrongQuestion> result;
+        if (questionIds == null) {
+            result = resolved == null
+                    ? wrongQuestionRepository.findByUserId(userId, pageRequest)
+                    : wrongQuestionRepository.findByUserIdAndResolved(userId, resolved, pageRequest);
+        } else {
+            result = resolved == null
+                    ? wrongQuestionRepository.findByUserIdAndQuestionIdIn(userId, questionIds, pageRequest)
+                    : wrongQuestionRepository.findByUserIdAndResolvedAndQuestionIdIn(userId, resolved, questionIds, pageRequest);
+        }
 
         Map<Long, Question> questions = questionMap(result.getContent().stream()
                 .map(WrongQuestion::getQuestionId).toList());
@@ -138,10 +157,20 @@ public class StudyService {
         wrongQuestionRepository.deleteByUserIdAndQuestionId(userId, questionId);
     }
 
-    /** 4.6 答题历史（分页） */
-    public PageResult<AnswerRecordItemVO> records(Long userId, int page, int size) {
-        Page<AnswerRecord> result = answerRecordRepository.findByUserIdOrderByCreatedAtDesc(
-                userId, PageRequest.of(Math.max(page - 1, 0), size));
+    /** 4.6 答题历史（分页，subjectId 学科维度过滤） */
+    public PageResult<AnswerRecordItemVO> records(Long userId, int page, int size, Long subjectId) {
+        Collection<Long> questionIds = null;
+        if (subjectId != null) {
+            questionIds = subjectQuestionIds(subjectId);
+            if (questionIds == null) {
+                return PageResult.of(List.of(), 0L, page, size);
+            }
+        }
+        PageRequest pageRequest = PageRequest.of(Math.max(page - 1, 0), size);
+        Page<AnswerRecord> result = questionIds == null
+                ? answerRecordRepository.findByUserIdOrderByCreatedAtDesc(userId, pageRequest)
+                : answerRecordRepository.findByUserIdAndQuestionIdInOrderByCreatedAtDesc(userId, questionIds, pageRequest);
+
         Map<Long, Question> questions = questionMap(result.getContent().stream()
                 .map(AnswerRecord::getQuestionId).toList());
 
@@ -192,6 +221,16 @@ public class StudyService {
     }
 
     // ===== helpers =====
+
+    /** 学科维度过滤的 questionId 集合；学科无题库返回 null（调用方据此返回空页） */
+    private Collection<Long> subjectQuestionIds(Long subjectId) {
+        Set<Long> categoryIds = subjectService.subjectCategoryIds(subjectId);
+        if (categoryIds.isEmpty()) {
+            return null;
+        }
+        List<Long> ids = questionRepository.findIdsByCategoryIds(categoryIds);
+        return ids.isEmpty() ? null : ids;
+    }
 
     private Map<Long, Question> questionMap(Collection<Long> questionIds) {
         if (questionIds.isEmpty()) {
