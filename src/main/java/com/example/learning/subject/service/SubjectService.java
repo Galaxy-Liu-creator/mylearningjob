@@ -2,7 +2,11 @@ package com.example.learning.subject.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.question.dto.QuestionDetailVO;
+import com.example.learning.question.entity.Category;
+import com.example.learning.question.repository.CategoryRepository;
 import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.question.service.QuestionService;
 import com.example.learning.resource.entity.ResourceStatus;
 import com.example.learning.resource.repository.LearningResourceRepository;
 import com.example.learning.subject.dto.CreateSubjectRequest;
@@ -14,7 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 学科服务
@@ -26,6 +32,8 @@ public class SubjectService {
 
     private final SubjectRepository subjectRepository;
     private final QuestionRepository questionRepository;
+    private final CategoryRepository categoryRepository;
+    private final QuestionService questionService;
     private final LearningResourceRepository resourceRepository;
 
     /**
@@ -87,7 +95,9 @@ public class SubjectService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
         // 检查是否有关联数据
-        long questionCount = 0; // 简化检查，实际应该按学科统计
+        Set<Long> categoryIds = resolveSubjectCategoryIds(subject);
+        long questionCount = categoryIds.isEmpty() ? 0
+                : questionRepository.countByStatusAndCategoryIdIn(1, categoryIds);
         long resourceCount = resourceRepository.countBySubjectIdAndStatus(id, ResourceStatus.PUBLISHED);
 
         if (questionCount > 0 || resourceCount > 0) {
@@ -111,7 +121,11 @@ public class SubjectService {
 
     private SubjectVO toVO(Subject subject) {
         // 统计题目数和资源数
-        long questionCount = 0; // 需要扩展QuestionRepository添加按学科统计的方法
+        // 题目数：学科与题库（category）按名称关联——学科名对应顶级分类，统计其自身 + 子分类下的启用题目。
+        // 与导入发布（PublishImportService 按学科名 find-or-create 顶级分类）保持一致。
+        Set<Long> categoryIds = resolveSubjectCategoryIds(subject);
+        long questionCount = categoryIds.isEmpty() ? 0
+                : questionRepository.countByStatusAndCategoryIdIn(1, categoryIds);
         long resourceCount = resourceRepository.countBySubjectIdAndStatus(
                 subject.getId(), ResourceStatus.PUBLISHED);
 
@@ -127,5 +141,51 @@ public class SubjectService {
                 subject.getCreatedAt(),
                 subject.getUpdatedAt()
         );
+    }
+
+    /**
+     * 学科题库：返回该学科下全部题目的详情（view 模式，含答案/解析），供「学科中心 → 题库」整页展示。
+     */
+    public List<QuestionDetailVO> getSubjectQuestions(Long subjectId, Long userId) {
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
+        Set<Long> categoryIds = resolveSubjectCategoryIds(subject);
+        return questionService.detailsByCategories(userId, categoryIds);
+    }
+
+    /** 学科随机练习：解析学科分类集合后随机抽题（practice 模式） */
+    public List<QuestionDetailVO> subjectRandom(Long subjectId, Long userId, String typesCsv, int count) {
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
+        Set<Long> categoryIds = resolveSubjectCategoryIds(subject);
+        if (categoryIds.isEmpty()) {
+            return List.of();
+        }
+        return questionService.randomByCategories(userId, categoryIds, typesCsv, count);
+    }
+
+    /** 学科分类集合（顶级 + 子分类）；空表示该学科尚无题库 */
+    public Set<Long> subjectCategoryIds(Long subjectId) {
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
+        return resolveSubjectCategoryIds(subject);
+    }
+
+    /**
+     * 解析学科归属的分类集合：按学科名匹配顶级分类，返回该顶级分类自身 + 其全部子分类 id。
+     * 学科名无对应顶级分类时返回空集合（该学科尚无题库）。
+     */
+    public Set<Long> resolveSubjectCategoryIds(Subject subject) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (subject.getName() == null || subject.getName().isBlank()) {
+            return ids;
+        }
+        categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName()).ifPresent(root -> {
+            ids.add(root.getId());
+            for (Category child : categoryRepository.findByParentId(root.getId())) {
+                ids.add(child.getId());
+            }
+        });
+        return ids;
     }
 }

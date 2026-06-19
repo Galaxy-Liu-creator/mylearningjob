@@ -1,6 +1,8 @@
 package com.example.learning.subject.controller;
 
 import com.example.learning.common.result.Result;
+import com.example.learning.question.dto.QuestionDetailVO;
+import com.example.learning.security.SecurityUtils;
 import com.example.learning.subject.dto.CreateSubjectRequest;
 import com.example.learning.subject.dto.SubjectVO;
 import com.example.learning.subject.entity.Subject;
@@ -56,6 +58,25 @@ public class SubjectController {
     public Result<SubjectVO> getSubjectDetail(@PathVariable Long id) {
         SubjectVO subject = subjectService.getSubjectDetail(id);
         return Result.ok(subject);
+    }
+
+    /**
+     * 查询学科题库：返回该学科下全部题目（含答案/解析），供「学科中心 → 题库」整页展示。
+     */
+    @GetMapping("/{id}/questions")
+    public Result<List<QuestionDetailVO>> getSubjectQuestions(@PathVariable Long id) {
+        return Result.ok(subjectService.getSubjectQuestions(id, SecurityUtils.currentUserId()));
+    }
+
+    /**
+     * 学科随机练习：本学科随机抽题（practice 模式，不含答案）。
+     */
+    @GetMapping("/{id}/random")
+    public Result<List<QuestionDetailVO>> subjectRandom(
+            @PathVariable Long id,
+            @RequestParam(required = false) String types,
+            @RequestParam(required = false, defaultValue = "10") Integer count) {
+        return Result.ok(subjectService.subjectRandom(id, SecurityUtils.currentUserId(), types, count));
     }
 
     /**
