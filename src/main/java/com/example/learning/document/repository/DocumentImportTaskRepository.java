@@ -1,6 +1,7 @@
 package com.example.learning.document.repository;
 
 import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -22,4 +23,12 @@ public interface DocumentImportTaskRepository extends JpaRepository<DocumentImpo
      * 根据学科ID查询任务列表
      */
     List<DocumentImportTask> findBySubjectIdOrderByCreatedAtDesc(Long subjectId);
+
+    /** 套题列表：某学科下已发布的题库导入任务（一个任务=一套题），按创建时间倒序 */
+    List<DocumentImportTask> findBySubjectIdAndImportTypeAndStatusOrderByCreatedAtDesc(
+            Long subjectId, ImportType importType, TaskStatus status);
+
+    /** admin 套题选择器：全部已发布题库导入任务 */
+    List<DocumentImportTask> findByImportTypeAndStatusOrderByCreatedAtDesc(
+            ImportType importType, TaskStatus status);
 }
