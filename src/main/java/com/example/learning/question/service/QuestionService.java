@@ -178,9 +178,8 @@ public class QuestionService {
         eventPublisher.publishEvent(new AnswerGradedEvent(userId, record.getQuestionId(), recordId, correct));
     }
 
-    /** 3.6 随机抽题：先查 id 列表 → 内存 shuffle → findAllById + 批量查选项（practice 模式） */
+    /** 3.6 随机抽题：count=0 返回全部，否则限制数量并打乱 */
     public List<QuestionDetailVO> random(Long userId, Long categoryId, String typesCsv, int count) {
-        int limit = Math.min(Math.max(count, 1), 50);
         Collection<QuestionType> types = parseTypes(typesCsv);
         Set<Long> categoryIds = resolveCategoryIds(categoryId);
 
@@ -190,9 +189,18 @@ public class QuestionService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        List<Long> shuffled = new ArrayList<>(ids);
-        Collections.shuffle(shuffled);
-        List<Long> picked = shuffled.subList(0, Math.min(limit, shuffled.size()));
+
+        List<Long> picked;
+        if (count == 0) {
+            // count=0：返回全部题目，不打乱顺序
+            picked = ids;
+        } else {
+            // count>0：打乱后取指定数量，最多50题
+            int limit = Math.min(Math.max(count, 1), 50);
+            List<Long> shuffled = new ArrayList<>(ids);
+            Collections.shuffle(shuffled);
+            picked = shuffled.subList(0, Math.min(limit, shuffled.size()));
+        }
 
         Map<Long, Question> questionMap = questionRepository.findAllById(picked).stream()
                 .collect(Collectors.toMap(Question::getId, Function.identity()));
@@ -220,6 +228,58 @@ public class QuestionService {
     }
 
     // ===== helpers =====
+
+    /**
+     * 学科题库：按分类集合（学科顶级分类 + 其子分类）返回全部启用题目的详情（view 模式，含答案/解析）。
+     * 用于「学科中心 → 题库」一次性展示全部题目 + 解析。
+     */
+    public List<QuestionDetailVO> detailsByCategories(Long userId, Set<Long> categoryIds) {
+        if (categoryIds == null || categoryIds.isEmpty()) {
+            return List.of();
+        }
+        List<Question> questions = questionRepository.findByStatusAndCategoryIdInOrderByIdAsc(1, categoryIds);
+        return buildDetails(userId, questions, true);
+    }
+
+    /**
+     * 套题题目：按来源文件 URL 返回该套题全部启用题目。
+     * @param includeAnswers true=view(含答案/解析)；false=practice(不含)
+     */
+    public List<QuestionDetailVO> detailsBySourceFileUrl(Long userId, String sourceFileUrl, boolean includeAnswers) {
+        if (sourceFileUrl == null || sourceFileUrl.isBlank()) {
+            return List.of();
+        }
+        List<Question> questions = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, sourceFileUrl);
+        return buildDetails(userId, questions, includeAnswers);
+    }
+
+    /** 把题目列表组装为 QuestionDetailVO（批量查选项/收藏/分类名，避免 N+1） */
+    private List<QuestionDetailVO> buildDetails(Long userId, List<Question> questions, boolean includeAnswers) {
+        if (questions.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = questions.stream().map(Question::getId).toList();
+        Map<Long, List<OptionVO>> optionMap = optionRepository.findByQuestionIdInOrderByLabelAsc(ids).stream()
+                .collect(Collectors.groupingBy(o -> o.getQuestionId(),
+                        Collectors.mapping(OptionVO::from, Collectors.toList())));
+        Set<Long> favorites = favoriteQuery.favoriteQuestionIds(userId, ids);
+        Map<Long, String> categoryNames = categoryNames(
+                questions.stream().map(Question::getCategoryId).collect(Collectors.toSet()));
+
+        List<QuestionDetailVO> result = new ArrayList<>();
+        for (Question q : questions) {
+            List<OptionVO> options = isChoice(q.getType())
+                    ? optionMap.getOrDefault(q.getId(), List.of()) : List.of();
+            result.add(new QuestionDetailVO(q.getId(), q.getCategoryId(),
+                    categoryNames.getOrDefault(q.getCategoryId(), ""),
+                    q.getType(), q.getContent(), options, q.getDifficulty(),
+                    favorites.contains(q.getId()),
+                    includeAnswers ? q.getAnswer() : null,
+                    includeAnswers ? q.getReferenceAnswer() : null,
+                    includeAnswers ? q.getAnalysis() : null));
+        }
+        return result;
+    }
 
     private Question getActiveQuestion(Long questionId) {
         return questionRepository.findById(questionId)
