@@ -1,0 +1,81 @@
+package com.example.learning.questionset.service;
+
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
+import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.question.dto.QuestionDetailVO;
+import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.question.service.QuestionService;
+import com.example.learning.questionset.dto.AdminQuestionSetVO;
+import com.example.learning.questionset.dto.QuestionSetVO;
+import com.example.learning.subject.entity.Subject;
+import com.example.learning.subject.repository.SubjectRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class QuestionSetService {
+
+    private final DocumentImportTaskRepository taskRepository;
+    private final QuestionRepository questionRepository;
+    private final QuestionService questionService;
+    private final SubjectRepository subjectRepository;
+
+    /** 学科下的套题列表（过滤 0 题套题，供学习者展示） */
+    public List<QuestionSetVO> listBySubject(Long subjectId) {
+        List<DocumentImportTask> tasks = taskRepository
+                .findBySubjectIdAndImportTypeAndStatusOrderByCreatedAtDesc(
+                        subjectId, ImportType.QUESTION_BANK, TaskStatus.PUBLISHED);
+        List<QuestionSetVO> sets = new ArrayList<>();
+        for (DocumentImportTask t : tasks) {
+            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getFileUrl());
+            if (count > 0) {
+                sets.add(new QuestionSetVO(t.getId(), t.getFileName(), count, t.getCreatedAt()));
+            }
+        }
+        return sets;
+    }
+
+    /** 套题题目（mode=practice|view） */
+    public List<QuestionDetailVO> setQuestions(Long taskId, String mode, Long userId) {
+        DocumentImportTask task = requirePublishedQuestionBank(taskId);
+        boolean includeAnswers = "view".equalsIgnoreCase(mode);
+        return questionService.detailsBySourceFileUrl(userId, task.getFileUrl(), includeAnswers);
+    }
+
+    /** admin 套题选择器：全部已发布题库套题（含 0 题），带学科名 */
+    public List<AdminQuestionSetVO> listForAdmin() {
+        List<DocumentImportTask> tasks = taskRepository
+                .findByImportTypeAndStatusOrderByCreatedAtDesc(ImportType.QUESTION_BANK, TaskStatus.PUBLISHED);
+        Map<Long, String> subjectNames = subjectRepository.findAllById(
+                        tasks.stream().map(DocumentImportTask::getSubjectId).filter(Objects::nonNull).toList())
+                .stream().collect(Collectors.toMap(Subject::getId, Subject::getName));
+        List<AdminQuestionSetVO> result = new ArrayList<>();
+        for (DocumentImportTask t : tasks) {
+            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getFileUrl());
+            result.add(new AdminQuestionSetVO(t.getId(), t.getFileName(), t.getSubjectId(),
+                    t.getSubjectId() == null ? "" : subjectNames.getOrDefault(t.getSubjectId(), ""), count));
+        }
+        return result;
+    }
+
+    /** 校验任务存在且为已发布题库套题，返回任务 */
+    public DocumentImportTask requirePublishedQuestionBank(Long taskId) {
+        DocumentImportTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "套题不存在"));
+        if (task.getImportType() != ImportType.QUESTION_BANK || task.getStatus() != TaskStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "套题不存在或未发布");
+        }
+        return task;
+    }
+}
