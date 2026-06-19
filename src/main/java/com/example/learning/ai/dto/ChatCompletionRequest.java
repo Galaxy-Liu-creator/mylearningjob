@@ -1,5 +1,6 @@
 package com.example.learning.ai.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,6 +16,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ChatCompletionRequest {
 
     private String model;
@@ -23,8 +25,13 @@ public class ChatCompletionRequest {
 
     private Double temperature;
 
+    /** 旧字段，保留兼容；gpt-5 系列改用 max_completion_tokens。不赋值即不发送。 */
     @JsonProperty("max_tokens")
     private Integer maxTokens;
+
+    /** gpt-5 系列要求用 max_completion_tokens 限制输出 token */
+    @JsonProperty("max_completion_tokens")
+    private Integer maxCompletionTokens;
 
     /** 流式输出（SSE）。中转站网关对非流式长请求会 504，统一走流式 */
     private Boolean stream;
