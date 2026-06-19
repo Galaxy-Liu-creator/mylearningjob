@@ -26,4 +26,20 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     List<Object[]> countGroupByCategory();
 
     long countByCategoryId(Long categoryId);
+
+    /** 学科题库：按分类集合查启用题目（自身 + 子分类），按 id 升序保证展示稳定 */
+    List<Question> findByStatusAndCategoryIdInOrderByIdAsc(Integer status, Collection<Long> categoryIds);
+
+    /** 学科题库：统计分类集合下的启用题目数（供学科「题目数」统计） */
+    long countByStatusAndCategoryIdIn(Integer status, Collection<Long> categoryIds);
+
+    /** 套题题目：按来源文件 URL 查启用题目（同一 PDF 共享 sourceFileUrl），按 id 升序保证展示稳定 */
+    List<Question> findByStatusAndSourceFileUrlOrderByIdAsc(Integer status, String sourceFileUrl);
+
+    /** 套题题目数：统计某来源文件下的启用题目数 */
+    long countByStatusAndSourceFileUrl(Integer status, String sourceFileUrl);
+
+    /** 学科维度过滤：取分类集合下全部题目 id（含软删，用于错题/记录回溯） */
+    @Query("select q.id from Question q where q.categoryId in :categoryIds")
+    List<Long> findIdsByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
 }
