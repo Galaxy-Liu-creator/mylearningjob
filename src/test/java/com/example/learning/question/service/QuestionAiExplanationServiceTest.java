@@ -1,5 +1,6 @@
 package com.example.learning.question.service;
 
+import com.example.learning.ai.config.AiProperties;
 import com.example.learning.ai.dto.AnswerExplanationResult;
 import com.example.learning.ai.service.AiExtractionService;
 import com.example.learning.common.exception.BusinessException;
@@ -52,6 +53,9 @@ class QuestionAiExplanationServiceTest {
     @Mock
     private ObjectMapper objectMapper;
 
+    @Mock
+    private AiProperties aiProperties;
+
     @InjectMocks
     private QuestionAiExplanationService explanationService;
 
@@ -78,6 +82,8 @@ class QuestionAiExplanationServiceTest {
                 "\"why_wrong\":\"选项A不是Java的访问修饰符\",\"correct_answer\":\"C\"," +
                 "\"similar_tip\":\"注意区分访问修饰符和其他关键字\"}");
         testExplanation.setModelName("gpt-5.5");
+
+        lenient().when(aiProperties.getModel()).thenReturn("gpt-5.5");
 
     }
 
