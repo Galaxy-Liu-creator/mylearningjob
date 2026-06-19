@@ -76,8 +76,9 @@ public class AdminQuestionController {
 
     /** 5.1.6 Excel 导入 */
     @PostMapping("/import")
-    public Result<ImportResultVO> importExcel(@RequestPart("file") MultipartFile file) {
-        return Result.ok(adminQuestionService.importExcel(file));
+    public Result<ImportResultVO> importExcel(@RequestPart("file") MultipartFile file,
+                                              @RequestParam(required = false) Long setId) {
+        return Result.ok(adminQuestionService.importExcel(file, setId));
     }
 
     /** 5.1.7 Excel 导出 */

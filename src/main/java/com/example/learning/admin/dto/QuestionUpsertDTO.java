@@ -25,5 +25,7 @@ public record QuestionUpsertDTO(
         Integer difficulty,
         @NotNull(message = "status不能为空")
         @Min(value = 0, message = "status须为0或1") @Max(value = 1, message = "status须为0或1")
-        Integer status) {
+        Integer status,
+        /** 套题（导入任务）id；新增/修改时把题目归入该套题。手工/Excel 题必填（前端强制） */
+        Long setId) {
 }

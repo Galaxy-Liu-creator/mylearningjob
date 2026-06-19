@@ -9,6 +9,10 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.config.CacheConfig;
+import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.dto.OptionVO;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
@@ -17,6 +21,7 @@ import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.CategoryRepository;
 import com.example.learning.question.repository.QuestionOptionRepository;
 import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.subject.repository.SubjectRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.cache.annotation.CacheEvict;
@@ -45,13 +50,19 @@ public class AdminQuestionService {
     private final QuestionRepository questionRepository;
     private final QuestionOptionRepository optionRepository;
     private final CategoryRepository categoryRepository;
+    private final DocumentImportTaskRepository taskRepository;
+    private final SubjectRepository subjectRepository;
 
     public AdminQuestionService(QuestionRepository questionRepository,
                                 QuestionOptionRepository optionRepository,
-                                CategoryRepository categoryRepository) {
+                                CategoryRepository categoryRepository,
+                                DocumentImportTaskRepository taskRepository,
+                                SubjectRepository subjectRepository) {
         this.questionRepository = questionRepository;
         this.optionRepository = optionRepository;
         this.categoryRepository = categoryRepository;
+        this.taskRepository = taskRepository;
+        this.subjectRepository = subjectRepository;
     }
 
     /** 5.1.1 题目列表（管理端，含答案与选项） */
@@ -106,6 +117,9 @@ public class AdminQuestionService {
         validateUpsert(dto);
         Question question = new Question();
         applyUpsert(question, dto);
+        if (dto.setId() != null) {
+            applySetAssignment(question, dto.setId());
+        }
         questionRepository.save(question);
         saveOptions(question, dto);
         return question.getId();
@@ -119,6 +133,9 @@ public class AdminQuestionService {
         Question question = questionRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "题目不存在"));
         applyUpsert(question, dto);
+        if (dto.setId() != null) {
+            applySetAssignment(question, dto.setId());
+        }
         questionRepository.save(question);
         optionRepository.deleteByQuestionId(id);
         saveOptions(question, dto);
@@ -137,7 +154,7 @@ public class AdminQuestionService {
     /** 5.1.6 Excel 导入：逐行校验，分类不存在自动创建到默认科目下 */
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.CACHE_CATEGORIES, allEntries = true)
-    public ImportResultVO importExcel(MultipartFile file) {
+    public ImportResultVO importExcel(MultipartFile file, Long setId) {
         List<QuestionExcelRow> rows;
         try {
             rows = FastExcel.read(file.getInputStream())
@@ -147,12 +164,17 @@ public class AdminQuestionService {
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "Excel 文件读取失败");
         }
+        // 选了套题：预校验任务，整批归入该套题
+        DocumentImportTask set = setId == null ? null : taskRepository.findById(setId)
+                .filter(t -> t.getImportType() == ImportType.QUESTION_BANK && t.getStatus() == TaskStatus.PUBLISHED)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PARAM_ERROR, "套题不存在或未发布"));
+
         int successCount = 0;
         List<ImportResultVO.RowError> errors = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             int rowNumber = i + 2; // 第1行为表头
             try {
-                importRow(rows.get(i));
+                importRow(rows.get(i), set);
                 successCount++;
             } catch (BusinessException e) {
                 errors.add(new ImportResultVO.RowError(rowNumber, e.getMessage()));
@@ -193,7 +215,7 @@ public class AdminQuestionService {
 
     // ===== 内部方法 =====
 
-    private void importRow(QuestionExcelRow row) {
+    private void importRow(QuestionExcelRow row, DocumentImportTask set) {
         QuestionType type = QuestionType.fromLabel(row.getType());
         if (type == null) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "题型无效（须为 单选/多选/判断/大题）");
@@ -227,10 +249,14 @@ public class AdminQuestionService {
                 row.getReferenceAnswer(),
                 row.getAnalysis(),
                 difficulty,
-                1);
+                1,
+                set == null ? null : set.getId());
         validateUpsert(dto);
         Question question = new Question();
         applyUpsert(question, dto);
+        if (set != null) {
+            applySetAssignment(question, set.getId());
+        }
         questionRepository.save(question);
         saveOptions(question, dto);
     }
@@ -298,6 +324,21 @@ public class AdminQuestionService {
         question.setAnalysis(dto.analysis());
         question.setDifficulty(dto.difficulty());
         question.setStatus(dto.status());
+    }
+
+    /** 把题目归入指定套题：设置 sourceFileUrl，并把分类对齐到套题所属学科的顶级分类 */
+    private void applySetAssignment(Question question, Long setId) {
+        DocumentImportTask task = taskRepository.findById(setId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "套题不存在"));
+        if (task.getImportType() != ImportType.QUESTION_BANK || task.getStatus() != TaskStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "套题未发布，无法加入");
+        }
+        question.setSourceFileUrl(task.getFileUrl());
+        if (task.getSubjectId() != null) {
+            subjectRepository.findById(task.getSubjectId()).ifPresent(subject ->
+                    categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName())
+                            .ifPresent(root -> question.setCategoryId(root.getId())));
+        }
     }
 
     /** 多选答案升序字母逗号连接（"C,A" → "A,C"） */
