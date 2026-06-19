@@ -180,8 +180,14 @@ public class QuestionService {
 
     /** 3.6 随机抽题：count=0 返回全部，否则限制数量并打乱 */
     public List<QuestionDetailVO> random(Long userId, Long categoryId, String typesCsv, int count) {
+        return randomByCategories(userId, resolveCategoryIds(categoryId), typesCsv, count);
+    }
+
+    /**
+     * 随机抽题（分类集合版）：categoryIds=null 表示全库；空集合表示无范围（返回空）。
+     */
+    public List<QuestionDetailVO> randomByCategories(Long userId, Set<Long> categoryIds, String typesCsv, int count) {
         Collection<QuestionType> types = parseTypes(typesCsv);
-        Set<Long> categoryIds = resolveCategoryIds(categoryId);
 
         List<Long> ids = categoryIds == null
                 ? questionRepository.findIdsByTypes(types)
