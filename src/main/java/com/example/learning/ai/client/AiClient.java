@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.time.Duration;
 import java.util.List;
@@ -39,9 +40,10 @@ public class AiClient {
     public String chatCompletion(String systemPrompt, String userPrompt, boolean jsonMode) {
         ChatCompletionRequest.ChatCompletionRequestBuilder requestBuilder = ChatCompletionRequest.builder()
                 .model(aiProperties.getModel())
-                .temperature(0.3)
-                // 题库抽取的 JSON 输出可能很长，给足输出空间避免截断
-                .maxTokens(16384)
+                // gpt-5 系列仅支持默认 temperature=1
+                .temperature(1.0)
+                // gpt-5 系列用 max_completion_tokens；JSON 输出可能很长，给足空间避免截断
+                .maxCompletionTokens(16384)
                 .stream(true)
                 .messages(List.of(
                         ChatCompletionRequest.Message.builder()
@@ -68,7 +70,7 @@ public class AiClient {
             StringBuilder content = new StringBuilder();
 
             aiWebClient.post()
-                    .uri("/chat/completions")
+                    .uri("/v1/chat/completions")
                     .accept(MediaType.TEXT_EVENT_STREAM)
                     .bodyValue(request)
                     .retrieve()
@@ -84,6 +86,10 @@ public class AiClient {
 
             log.debug("AI返回内容长度: {}", content.length());
             return content.toString();
+        } catch (WebClientResponseException e) {
+            // 中转站错误（如 403 客户端限制、余额不足）会把原因放在响应体里，单独记录便于排查
+            log.error("调用AI API失败: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString(), e);
+            throw new RuntimeException("AI服务调用失败: " + e.getStatusCode() + " " + e.getResponseBodyAsString(), e);
         } catch (Exception e) {
             log.error("调用AI API失败", e);
             throw new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
