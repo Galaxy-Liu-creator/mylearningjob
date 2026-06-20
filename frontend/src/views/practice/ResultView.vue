@@ -77,12 +77,26 @@ const chips = computed(() => {
 })
 
 async function restart() {
-  const source = session.value?.source
-  const title = session.value?.title ?? '随机练习'
-  if (!source) return
+  const s = session.value
+  if (!s || !s.source) return
   restarting.value = true
   try {
-    await practiceStore.start({ ...source, title })
+    if (s.source.setId) {
+      await practiceStore.startSet(s.source.setId, s.title)
+    } else if (s.source.subjectId) {
+      await practiceStore.startSubjectRandom(s.source.subjectId, {
+        count: s.source.count,
+        types: s.source.types,
+        title: s.title,
+      })
+    } else {
+      await practiceStore.start({
+        categoryId: s.source.categoryId,
+        types: s.source.types,
+        count: s.source.count,
+        title: s.title,
+      })
+    }
     router.replace('/practice')
   } finally {
     restarting.value = false
@@ -226,10 +240,10 @@ onMounted(() => {
 }
 
 .result-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
+  background: transparent;
+  border: none;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: 24px;
 }
 
@@ -256,7 +270,7 @@ onMounted(() => {
   text-align: center;
   padding: 14px 8px;
   border-radius: var(--radius-md);
-  background: var(--bg-page);
+  background: transparent;
 }
 
 .stat dt {

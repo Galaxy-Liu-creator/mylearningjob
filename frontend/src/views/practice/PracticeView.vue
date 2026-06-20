@@ -174,12 +174,6 @@ async function saveCurrent(): Promise<void> {
   }
 }
 
-/** 下一题：先保存当前草稿，再前进 */
-async function saveAndNext() {
-  await saveCurrent()
-  go(1)
-}
-
 async function gradeSelf(correct: boolean) {
   grading.value = true
   try {
@@ -223,7 +217,7 @@ async function confirmFinish() {
 /* ---------- 生命周期 ---------- */
 onMounted(() => {
   if (!session.value) {
-    router.replace('/bank')
+    router.replace('/subjects')
     return
   }
   if (session.value.finished) {
@@ -398,23 +392,22 @@ onBeforeUnmount(() => {
           </Transition>
         </article>
 
-        <!-- 底部操作行：保留"下一题"（兼具保存）；最后一题为"保存" -->
+        <!-- 底部操作行：上一题 / 保存答案 / 下一题（保存与翻页解耦） -->
         <div class="nav-row">
           <AppButton variant="secondary" :disabled="currentIndex === 0" @click="go(-1)">
             <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> 上一题
           </AppButton>
-          <AppButton v-if="!isLast" :loading="saving" @click="saveAndNext">
-            下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
-          </AppButton>
           <AppButton
-            v-else
             variant="gold"
             :loading="saving"
             :disabled="answerState.submitted || !answerState.userAnswer.trim()"
             @click="saveCurrent"
           >
             <Check :size="16" :stroke-width="2" aria-hidden="true" />
-            {{ answerState.submitted ? '已保存' : '保存' }}
+            {{ answerState.submitted ? '已保存' : '保存答案' }}
+          </AppButton>
+          <AppButton variant="secondary" :disabled="isLast" @click="go(1)">
+            下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
           </AppButton>
         </div>
       </main>
@@ -431,14 +424,14 @@ onBeforeUnmount(() => {
             @jump="jumpTo"
           />
 
-          <!-- AI解析：移到题目导航下方，仅当前题已保存后可用 -->
-          <section v-if="answerState.submitted" class="ai-side" aria-label="AI 答案解析">
+          <!-- AI解析：置于题目导航下方，随时可用（无需先保存） -->
+          <section class="ai-side" aria-label="AI 答案解析">
             <AppButton
               variant="secondary"
               size="sm"
               block
               :loading="isExplanationLoading(question.id)"
-              @click="fetchExplanation(question.id, answerState.userAnswer)"
+              @click="fetchExplanation(question.id, answerState.userAnswer.trim() || '查看解析')"
             >
               <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
               {{ isExplanationShown(question.id) ? '收起 AI 解析' : 'AI 答案解析' }}
