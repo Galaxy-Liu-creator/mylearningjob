@@ -2,21 +2,13 @@
   <div class="subject-detail-view">
     <!-- 学科横幅 -->
     <div v-if="subject" class="subject-banner" :style="bannerStyle">
-      <div class="banner-overlay"></div>
+      <!-- 有封面图时，学科名/简介已绘制在图内，不再叠加文字，避免与图中文案重叠 -->
+      <div v-if="!hasCover" class="banner-overlay"></div>
       <div class="banner-content">
-        <div class="banner-left">
+        <!-- 有封面图时学科名/简介已绘制在图内；无封面时展示文字。统计数据已移至内容区标题旁 -->
+        <div v-if="!hasCover" class="banner-left">
           <h1 class="subject-title">{{ subject.name }}</h1>
           <p v-if="subject.description" class="subject-desc">{{ subject.description }}</p>
-        </div>
-        <div class="banner-right">
-          <div class="stat-card">
-            <div class="stat-value">{{ subject.questionCount }}</div>
-            <div class="stat-label">题目数</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-value">{{ subject.resourceCount }}</div>
-            <div class="stat-label">资源数</div>
-          </div>
         </div>
       </div>
     </div>
@@ -27,18 +19,8 @@
         <div class="banner-left">
           <el-skeleton animated>
             <template #template>
-              <el-skeleton-item variant="h1" style="width: 200px; height: 36px;" />
-              <el-skeleton-item variant="text" style="width: 300px; height: 20px; margin-top: 12px;" />
-            </template>
-          </el-skeleton>
-        </div>
-        <div class="banner-right">
-          <el-skeleton animated>
-            <template #template>
-              <div style="display: flex; gap: 16px;">
-                <el-skeleton-item variant="rect" style="width: 100px; height: 80px; border-radius: 12px;" />
-                <el-skeleton-item variant="rect" style="width: 100px; height: 80px; border-radius: 12px;" />
-              </div>
+              <el-skeleton-item variant="h1" style="width: 280px; height: 40px;" />
+              <el-skeleton-item variant="text" style="width: 360px; height: 20px; margin-top: 12px;" />
             </template>
           </el-skeleton>
         </div>
@@ -86,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Reading, Document, Edit, Warning, Clock } from '@element-plus/icons-vue'
@@ -98,13 +80,20 @@ const route = useRoute()
 const subject = ref<SubjectVO | null>(null)
 const loading = ref(false)
 
+// 向子视图（学习资源/题库等）下发学科信息，供其在内容区标题旁展示题目数/资源数
+provide('subjectInfo', subject)
+
 const subjectId = computed(() => Number(route.params.subjectId))
-// 资源详情页（resources/:resourceId）归属「学习资源」菜单项，保持其高亮
-const activeMenu = computed(() =>
-  route.name === 'subject-resource-detail'
-    ? `/subjects/${subjectId.value}/resources`
-    : route.path,
-)
+// 资源详情页归「学习资源」菜单项；套题浏览页归「题库」菜单项，保持其高亮
+const activeMenu = computed(() => {
+  if (route.name === 'subject-resource-detail') {
+    return `/subjects/${subjectId.value}/resources`
+  }
+  if (route.name === 'subject-set-browse') {
+    return `/subjects/${subjectId.value}/questions`
+  }
+  return route.path
+})
 
 // 渐变色组
 const gradients = [
@@ -114,6 +103,9 @@ const gradients = [
   'linear-gradient(135deg, #1F6F5C 0%, #0E2F2B 100%)',
   'linear-gradient(135deg, #2A8074 0%, #123F39 100%)',
 ]
+
+// 是否有封面图：有则横幅以图为主、不再叠加学科名/简介（图内已含），无则回退渐变 + 文字
+const hasCover = computed(() => !!subject.value?.coverUrl)
 
 const bannerStyle = computed(() => {
   if (subject.value?.coverUrl) {
@@ -172,6 +164,11 @@ onMounted(() => {
 /* ---------- 学科横幅 ---------- */
 .subject-banner {
   position: relative;
+  /* 垂直居中横幅内容，配合 min-height 让封面图文字稳定落在可见的中段，不被裁切 */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 260px;
   padding: 48px 32px;
   color: white;
   overflow: hidden;
@@ -215,32 +212,6 @@ onMounted(() => {
   opacity: 0.95;
   line-height: 1.6;
   max-width: 600px;
-}
-
-.banner-right {
-  display: flex;
-  gap: 16px;
-}
-
-.stat-card {
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 12px;
-  padding: 20px 24px;
-  text-align: center;
-  min-width: 100px;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-.stat-label {
-  font-size: 14px;
-  opacity: 0.9;
 }
 
 .skeleton-banner {
@@ -307,11 +278,6 @@ onMounted(() => {
     align-items: flex-start;
   }
 
-  .banner-right {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .subject-title {
     font-size: 28px;
   }
@@ -323,6 +289,7 @@ onMounted(() => {
 
 @media (max-width: 768px) {
   .subject-banner {
+    min-height: auto;
     padding: 32px 16px;
   }
 
@@ -355,19 +322,6 @@ onMounted(() => {
 
   .subject-title {
     font-size: 24px;
-  }
-
-  .stat-card {
-    padding: 16px 20px;
-    min-width: 80px;
-  }
-
-  .stat-value {
-    font-size: 24px;
-  }
-
-  .stat-label {
-    font-size: 12px;
   }
 }
 </style>

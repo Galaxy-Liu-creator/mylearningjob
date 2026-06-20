@@ -15,8 +15,8 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'bank',
         name: 'bank',
-        component: () => import('@/views/bank/QuestionBankView.vue'),
-        meta: { title: '题库 — 探索卓越之路', requiresAuth: true },
+        // 题库已合并入「学科中心」：保留路径并重定向，避免旧链接 404
+        redirect: '/subjects',
       },
     ],
   },
@@ -181,6 +181,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: '题库' },
           },
           {
+            path: 'sets/:taskId',
+            name: 'subject-set-browse',
+            component: () => import('@/views/subject/SubjectSetBrowseView.vue'),
+            meta: { title: '套题详情' },
+          },
+          {
             path: 'practice',
             name: 'subject-practice',
             component: () => import('@/views/subject/SubjectPracticeView.vue'),
@@ -219,8 +225,14 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior(_to, _from, savedPosition) {
-    return savedPosition ?? { top: 0 }
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    // 学科中心：在同一学科的子标签（学习资源/题库/随机练习…）之间切换时保持滚动位置，
+    // 不回弹到页面顶部，提升浏览连续性。
+    if (to.params.subjectId && to.params.subjectId === from.params.subjectId) {
+      return false
+    }
+    return { top: 0 }
   },
 })
 
