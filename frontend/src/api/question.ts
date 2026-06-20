@@ -51,3 +51,11 @@ export function getAiExplanation(questionId: number, data: {
 }): Promise<AiExplanationVO> {
   return post<AiExplanationVO>(`/api/questions/${questionId}/ai-explanation`, data)
 }
+
+/** 套题题目（practice 不含答案；view 含答案/解析） */
+export function getSetQuestions(
+  taskId: number,
+  mode: 'practice' | 'view' = 'practice',
+): Promise<QuestionDetailVO[]> {
+  return get<QuestionDetailVO[]>(`/api/question-sets/${taskId}/questions`, { mode })
+}

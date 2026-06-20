@@ -144,6 +144,21 @@ export interface RandomPracticeParams {
   count?: number
 }
 
+export interface QuestionSetVO {
+  taskId: number
+  name: string
+  questionCount: number
+  createdAt: string
+}
+
+export interface AdminQuestionSetVO {
+  taskId: number
+  name: string
+  subjectId: number | null
+  subjectName: string
+  questionCount: number
+}
+
 /* ---------- 4. 学习 ---------- */
 
 export interface FavoriteItemVO {
@@ -243,6 +258,7 @@ export interface QuestionUpsertDTO {
   analysis?: string | null
   difficulty: number
   status: 0 | 1
+  setId?: number | null
 }
 
 export interface AdminQuestionQueryParams {

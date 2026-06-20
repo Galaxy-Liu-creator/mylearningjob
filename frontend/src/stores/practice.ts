@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import * as questionApi from '@/api/question'
+import * as subjectApi from '@/api/subject'
 import type { QuestionDetailVO, QuestionType } from '@/types/api'
 
 export interface AnswerState {
@@ -23,8 +24,10 @@ export interface PracticeSession {
   currentIndex: number
   elapsedSeconds: number
   finished: boolean
-  /** 重新练习时复用的抽题参数 */
-  source: { categoryId?: number; types?: string; count: number } | null
+  /** 重新练习时复用的来源参数（count=0表示全部题目） */
+  source:
+    | { categoryId?: number; types?: string; count?: number; setId?: number; subjectId?: number }
+    | null
 }
 
 const STORAGE_KEY = 'ea_practice_session'
@@ -78,6 +81,18 @@ export const usePracticeStore = defineStore('practice', {
     answeredCount: (state) =>
       state.session ? state.session.answers.filter((a) => a.submitted).length : 0,
 
+    /** 已作答但尚未保存（有草稿、未提交） */
+    unsavedCount: (state) =>
+      state.session
+        ? state.session.answers.filter((a) => !a.submitted && a.userAnswer.trim() !== '').length
+        : 0,
+
+    /** 完全未作答（无草稿且未提交） */
+    blankCount: (state) =>
+      state.session
+        ? state.session.answers.filter((a) => !a.submitted && a.userAnswer.trim() === '').length
+        : 0,
+
     unansweredCount(state): number {
       if (!state.session) return 0
       return state.session.questions.length - state.session.answers.filter((a) => a.submitted).length
@@ -106,7 +121,7 @@ export const usePracticeStore = defineStore('practice', {
 
     /** 按章节随机抽题开始练习（3.6） */
     async start(options: { categoryId?: number; types?: string; count?: number; title: string }) {
-      const count = options.count ?? 10
+      const count = options.count ?? 0  // 默认0=全量题目
       const questions = await questionApi.getRandomPractice({
         categoryId: options.categoryId,
         types: options.types,
@@ -138,6 +153,43 @@ export const usePracticeStore = defineStore('practice', {
         elapsedSeconds: 0,
         finished: false,
         source: null,
+      }
+      this.persist()
+    },
+
+    /** 开始一套题练习：加载该套题全部题目 */
+    async startSet(taskId: number, title: string) {
+      const questions = await questionApi.getSetQuestions(taskId, 'practice')
+      if (!questions.length) {
+        throw new Error('该套题暂无可练习的题目')
+      }
+      this.session = {
+        title,
+        questions,
+        answers: questions.map(() => blankAnswer()),
+        currentIndex: 0,
+        elapsedSeconds: 0,
+        finished: false,
+        source: { setId: taskId },
+      }
+      this.persist()
+    },
+
+    /** 学科随机练习 */
+    async startSubjectRandom(subjectId: number, options: { count?: number; types?: string; title: string }) {
+      const count = options.count ?? 10
+      const questions = await subjectApi.getSubjectRandom(subjectId, { count, types: options.types })
+      if (!questions.length) {
+        throw new Error('该学科暂无可练习的题目')
+      }
+      this.session = {
+        title: options.title,
+        questions,
+        answers: questions.map(() => blankAnswer()),
+        currentIndex: 0,
+        elapsedSeconds: 0,
+        finished: false,
+        source: { subjectId, types: options.types, count },
       }
       this.persist()
     },
@@ -176,11 +228,15 @@ export const usePracticeStore = defineStore('practice', {
 
     /** 提交当前题（3.4） */
     async submitCurrent(timeSpent?: number) {
+      return this.submitAt(this.session?.currentIndex ?? -1, timeSpent)
+    },
+
+    /** 提交指定序号的题目（保存即判分；已提交或无作答则跳过） */
+    async submitAt(index: number, timeSpent?: number) {
       if (!this.session) return null
-      const index = this.session.currentIndex
       const question = this.session.questions[index]
       const answer = this.session.answers[index]
-      if (!question || !answer || answer.submitted || !answer.userAnswer) return null
+      if (!question || !answer || answer.submitted || !answer.userAnswer.trim()) return null
 
       const result = await questionApi.submitAnswer(question.id, {
         userAnswer: answer.userAnswer,
@@ -195,6 +251,18 @@ export const usePracticeStore = defineStore('practice', {
       answer.userAnswer = result.userAnswer
       this.persist()
       return result
+    },
+
+    /** 交卷前批量提交所有"已作答未保存"的草稿，确保计入判分 */
+    async submitAllDrafts() {
+      if (!this.session) return
+      const tasks: Promise<unknown>[] = []
+      this.session.answers.forEach((a, i) => {
+        if (!a.submitted && a.userAnswer.trim() !== '') {
+          tasks.push(this.submitAt(i))
+        }
+      })
+      await Promise.allSettled(tasks)
     },
 
     /** 大题自评（3.5） */

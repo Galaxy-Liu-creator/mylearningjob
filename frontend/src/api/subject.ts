@@ -1,5 +1,5 @@
 import { get, post, put, del } from '@/utils/request'
-import type { CategoryVO } from '@/types/api'
+import type { CategoryVO, QuestionDetailVO, QuestionSetVO } from '@/types/api'
 
 /**
  * 学科相关接口
@@ -41,6 +41,12 @@ export const getSubjectDetail = (id: number) =>
   get<SubjectVO>(`/api/subjects/${id}`)
 
 /**
+ * 查询学科题库：该学科下全部题目（含答案/解析），供「学科中心 → 题库」整页展示
+ */
+export const getSubjectQuestions = (id: number) =>
+  get<QuestionDetailVO[]>(`/api/subjects/${id}/questions`)
+
+/**
  * 创建学科
  */
 export const createSubject = (data: CreateSubjectRequest) =>
@@ -63,3 +69,15 @@ export const deleteSubject = (id: number) =>
  */
 export const toggleSubjectStatus = (id: number) =>
   put<void>(`/api/subjects/${id}/toggle-status`)
+
+/**
+ * 学科套题列表
+ */
+export const getSubjectSets = (id: number) =>
+  get<QuestionSetVO[]>(`/api/subjects/${id}/question-sets`)
+
+/**
+ * 学科随机练习抽题（practice 模式）
+ */
+export const getSubjectRandom = (id: number, params: { count?: number; types?: string }) =>
+  get<QuestionDetailVO[]>(`/api/subjects/${id}/random`, params)
