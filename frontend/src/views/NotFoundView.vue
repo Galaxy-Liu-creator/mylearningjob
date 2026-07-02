@@ -37,7 +37,7 @@ function goHome() {
         <AppButton variant="gold" @click="goHome">
           <House :size="16" :stroke-width="1.75" aria-hidden="true" /> 回到首页
         </AppButton>
-        <AppButton variant="ghost" @click="router.push('/bank')">
+        <AppButton variant="ghost" @click="router.push('/subjects')">
           <Compass :size="16" :stroke-width="1.75" aria-hidden="true" /> 去题库逛逛
         </AppButton>
       </div>

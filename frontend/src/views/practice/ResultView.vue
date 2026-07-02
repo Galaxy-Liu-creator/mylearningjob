@@ -105,7 +105,7 @@ async function restart() {
 
 function backToBank() {
   practiceStore.clear()
-  router.push('/bank')
+  router.push('/subjects')
 }
 
 function goWrongBook() {
@@ -115,7 +115,7 @@ function goWrongBook() {
 
 onMounted(() => {
   if (!session.value) {
-    router.replace('/bank')
+    router.replace('/subjects')
   }
 })
 </script>

@@ -7,7 +7,6 @@ import {
   Grid,
   History,
   LayoutDashboard,
-  Library,
   LogOut,
   Settings,
   Upload,
@@ -45,10 +44,6 @@ async function handleLogout() {
           <RouterLink to="/subjects" class="topbar-link">
             <Grid :size="16" :stroke-width="1.75" aria-hidden="true" />
             学科中心
-          </RouterLink>
-          <RouterLink to="/bank" class="topbar-link">
-            <Library :size="16" :stroke-width="1.75" aria-hidden="true" />
-            题库
           </RouterLink>
         </nav>
 

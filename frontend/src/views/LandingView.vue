@@ -78,7 +78,7 @@ const advantages = [
 ]
 
 function startJourney() {
-  router.push(userStore.isLoggedIn ? '/bank' : '/register')
+  router.push(userStore.isLoggedIn ? '/subjects' : '/register')
 }
 </script>
 
@@ -100,7 +100,7 @@ function startJourney() {
             立即开始学习
             <ArrowRight :size="18" :stroke-width="2" aria-hidden="true" />
           </AppButton>
-          <RouterLink to="/bank">
+          <RouterLink to="/subjects">
             <AppButton variant="ghost" size="lg">浏览题库</AppButton>
           </RouterLink>
         </div>
@@ -147,7 +147,7 @@ function startJourney() {
           <RouterLink
             v-for="card in featured"
             :key="card.title"
-            to="/bank"
+            to="/subjects"
             class="featured-card"
             :class="card.theme"
           >
