@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,5 +78,48 @@ class QuestionSetServiceTest {
         service().setQuestions(1L, "view", 99L);
 
         verify(questionService).detailsBySourceFileUrl(99L, "/upload/a.pdf", true);
+    }
+
+    @Test
+    void renameSet_updatesFileName() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        service().renameSet(1L, " 期末模拟卷 ");
+
+        assertEquals("期末模拟卷", t.getFileName());
+        verify(taskRepository).save(t);
+    }
+
+    @Test
+    void renameSet_blankName_throws() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        assertThrows(BusinessException.class, () -> service().renameSet(1L, "  "));
+    }
+
+    @Test
+    void deleteSet_default_unlinksQuestionsAndDeletesTask() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        service().deleteSet(1L, false);
+
+        verify(questionRepository).clearSourceFileUrl("/upload/a.pdf");
+        verify(questionRepository, never()).softDeleteBySourceFileUrl(anyString());
+        verify(taskRepository).delete(t);
+    }
+
+    @Test
+    void deleteSet_withQuestions_softDeletesQuestions() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        service().deleteSet(1L, true);
+
+        verify(questionRepository).softDeleteBySourceFileUrl("/upload/a.pdf");
+        verify(questionRepository, never()).clearSourceFileUrl(anyString());
+        verify(taskRepository).delete(t);
     }
 }

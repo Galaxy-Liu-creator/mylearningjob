@@ -2,6 +2,7 @@ package com.example.learning.questionset.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.config.CacheConfig;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
@@ -14,7 +15,9 @@ import com.example.learning.questionset.dto.QuestionSetVO;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +70,33 @@ public class QuestionSetService {
                     t.getSubjectId() == null ? "" : subjectNames.getOrDefault(t.getSubjectId(), ""), count));
         }
         return result;
+    }
+
+    /** admin：重命名套题（展示名=任务 fileName；fileUrl 不变，题目关联不受影响） */
+    @Transactional
+    public void renameSet(Long taskId, String name) {
+        DocumentImportTask task = requirePublishedQuestionBank(taskId);
+        if (name == null || name.isBlank()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "套题名称不能为空");
+        }
+        task.setFileName(name.trim());
+        taskRepository.save(task);
+    }
+
+    /**
+     * admin：删除套题。deleteQuestions=false 仅解除关联（题目保留在分类题库）；
+     * true 连题目一起软删。任务行删除后套题从各列表消失。
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_CATEGORIES, allEntries = true)
+    public void deleteSet(Long taskId, boolean deleteQuestions) {
+        DocumentImportTask task = requirePublishedQuestionBank(taskId);
+        if (deleteQuestions) {
+            questionRepository.softDeleteBySourceFileUrl(task.getFileUrl());
+        } else {
+            questionRepository.clearSourceFileUrl(task.getFileUrl());
+        }
+        taskRepository.delete(task);
     }
 
     /** 校验任务存在且为已发布题库套题，返回任务 */

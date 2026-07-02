@@ -4,6 +4,7 @@ import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,4 +43,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     /** 学科维度过滤：取分类集合下全部题目 id（含软删，用于错题/记录回溯） */
     @Query("select q.id from Question q where q.categoryId in :categoryIds")
     List<Long> findIdsByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
+
+    /** 套题管理：删除套题时解除题目关联（题目保留在分类题库） */
+    @Modifying
+    @Query("update Question q set q.sourceFileUrl = null where q.sourceFileUrl = :url")
+    int clearSourceFileUrl(@Param("url") String url);
+
+    /** 套题管理：删除套题时连同题目软删（status 0） */
+    @Modifying
+    @Query("update Question q set q.status = 0 where q.sourceFileUrl = :url and q.status = 1")
+    int softDeleteBySourceFileUrl(@Param("url") String url);
 }
