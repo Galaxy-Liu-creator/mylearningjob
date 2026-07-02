@@ -2,6 +2,7 @@ import { del, download, get, post, put, saveBlobResponse, upload } from '@/utils
 import type {
   AdminOverviewVO,
   AdminQuestionQueryParams,
+  AdminQuestionSetVO,
   AdminQuestionVO,
   AdminUserQueryParams,
   AdminUserVO,
@@ -42,11 +43,17 @@ export function deleteQuestion(id: number): Promise<null> {
   return del<null>(`/api/admin/questions/${id}`)
 }
 
-/** 5.1.6 Excel 导入 */
-export function importQuestions(file: File): Promise<ImportResultVO> {
+/** 5.1.6 Excel 导入（可指定归入的套题 setId） */
+export function importQuestions(file: File, setId?: number): Promise<ImportResultVO> {
   const form = new FormData()
   form.append('file', file)
-  return upload<ImportResultVO>('/api/admin/questions/import', form)
+  const url = setId ? `/api/admin/questions/import?setId=${setId}` : '/api/admin/questions/import'
+  return upload<ImportResultVO>(url, form)
+}
+
+/** admin 套题选择器：全部已发布题库套题 */
+export function getAdminQuestionSets(): Promise<AdminQuestionSetVO[]> {
+  return get<AdminQuestionSetVO[]>('/api/admin/question-sets')
 }
 
 /** 5.1.7 Excel 导出（blob 触发下载） */

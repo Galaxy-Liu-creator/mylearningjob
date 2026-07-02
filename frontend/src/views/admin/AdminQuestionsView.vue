@@ -6,6 +6,7 @@ import * as adminApi from '@/api/admin'
 import * as questionApi from '@/api/question'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import type {
+  AdminQuestionSetVO,
   AdminQuestionVO,
   CategoryVO,
   ImportResultVO,
@@ -16,6 +17,7 @@ import type {
 
 /* ================= 筛选与列表 ================= */
 const categories = ref<CategoryVO[]>([])
+const sets = ref<AdminQuestionSetVO[]>([])
 const filterCategory = ref<number | null>(null)
 const filterType = ref<QuestionType | ''>('')
 const filterStatus = ref<'' | 0 | 1>('')
@@ -58,6 +60,18 @@ async function loadCategories() {
   } catch {
     // 拦截器已 Toast
   }
+}
+
+async function loadSets() {
+  try {
+    sets.value = await adminApi.getAdminQuestionSets()
+  } catch {
+    // 拦截器已 Toast
+  }
+}
+
+function setLabel(s: AdminQuestionSetVO): string {
+  return `${s.subjectName || '未分学科'} / ${s.name}（${s.questionCount}题）`
 }
 
 async function loadList() {
@@ -117,6 +131,7 @@ const form = reactive({
   analysis: '',
   difficulty: 3,
   status: 1,
+  setId: undefined as number | undefined,
 })
 
 const isChoice = computed(() => form.type === 'SINGLE' || form.type === 'MULTIPLE')
@@ -138,6 +153,7 @@ function resetForm() {
   form.analysis = ''
   form.difficulty = 3
   form.status = 1
+  form.setId = undefined
 }
 
 function relabel() {
@@ -189,6 +205,7 @@ async function openEdit(row: AdminQuestionVO) {
 }
 
 function validateForm(): string {
+  if (editingId.value === null && !form.setId) return '请选择所属套题'
   if (!form.categoryId) return '请选择所属分类'
   if (!form.content.trim()) return '请输入题干'
   if (isChoice.value) {
@@ -217,6 +234,7 @@ function buildDTO(): QuestionUpsertDTO {
     analysis: form.analysis.trim() || undefined,
     difficulty: form.difficulty,
     status: form.status === 1 ? 1 : 0,
+    setId: form.setId,
   }
 }
 
@@ -269,6 +287,13 @@ const importInput = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
 const importResult = ref<ImportResultVO | null>(null)
 const importDialogOpen = ref(false)
+const importConfigOpen = ref(false)
+const importSetId = ref<number | undefined>(undefined)
+
+function openImportConfig() {
+  importSetId.value = undefined
+  importConfigOpen.value = true
+}
 
 function pickImportFile() {
   importInput.value?.click()
@@ -285,7 +310,8 @@ async function onImportFile(event: Event) {
   }
   importing.value = true
   try {
-    importResult.value = await adminApi.importQuestions(file)
+    importResult.value = await adminApi.importQuestions(file, importSetId.value)
+    importConfigOpen.value = false
     importDialogOpen.value = true
     loadList()
   } catch {
@@ -311,6 +337,7 @@ async function exportExcel() {
 
 onMounted(() => {
   loadCategories()
+  loadSets()
   loadList()
 })
 </script>
@@ -350,7 +377,7 @@ onMounted(() => {
         <el-button type="primary" @click="openCreate">
           <Plus :size="15" :stroke-width="2" style="margin-right: 5px" /> 新增题目
         </el-button>
-        <el-button :loading="importing" @click="pickImportFile">
+        <el-button :loading="importing" @click="openImportConfig">
           <FileUp :size="15" :stroke-width="2" style="margin-right: 5px" /> 导入 Excel
         </el-button>
         <el-button :loading="exporting" @click="exportExcel">
@@ -425,6 +452,12 @@ onMounted(() => {
       destroy-on-close
     >
       <el-form label-position="top">
+        <el-form-item label="所属套题" required>
+          <el-select v-model="form.setId" placeholder="选择套题（题目将归入该套题）" filterable style="width: 100%">
+            <el-option v-for="s in sets" :key="s.taskId" :label="setLabel(s)" :value="s.taskId" />
+          </el-select>
+        </el-form-item>
+
         <el-form-item label="所属分类" required>
           <el-cascader
             v-model="form.categoryId"
@@ -525,6 +558,24 @@ onMounted(() => {
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-drawer>
+
+    <!-- 导入配置：选择套题 -->
+    <el-dialog v-model="importConfigOpen" title="导入题目到套题" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="所属套题" required>
+          <el-select v-model="importSetId" placeholder="选择套题" filterable style="width: 100%">
+            <el-option v-for="s in sets" :key="s.taskId" :label="setLabel(s)" :value="s.taskId" />
+          </el-select>
+        </el-form-item>
+        <p class="import-hint">导入的题目将归入所选套题；Excel 模板列保持不变。</p>
+      </el-form>
+      <template #footer>
+        <el-button @click="importConfigOpen = false">取消</el-button>
+        <el-button type="primary" :loading="importing" :disabled="!importSetId" @click="pickImportFile">
+          选择文件并导入
+        </el-button>
+      </template>
+    </el-dialog>
 
     <!-- 导入结果 -->
     <el-dialog v-model="importDialogOpen" title="Excel 导入结果" width="520px">
@@ -641,4 +692,6 @@ onMounted(() => {
 
 .import-summary .ok { color: var(--success-600); font-size: 18px; }
 .import-summary .fail { color: var(--danger-600); font-size: 18px; }
+
+.import-hint { font-size: 13px; color: var(--text-500); margin: 4px 0 0; }
 </style>
