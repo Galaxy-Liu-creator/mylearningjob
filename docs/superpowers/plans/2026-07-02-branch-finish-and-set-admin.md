@@ -151,7 +151,7 @@ git commit -m "chore(seed): 计算机网络真题种子脚本; 清理已导入�
 
 ```
 AI_BASE_URL=https://anyrouter.top
-AI_API_KEY=sk-ZPEl7gmU9bcOSIvHZPwz3dkqVnOcJrJdyzyPNK3llLfMeQUz
+AI_API_KEY=sk-***（见 .env）
 AI_MODEL=gpt-5.5
 ```
 

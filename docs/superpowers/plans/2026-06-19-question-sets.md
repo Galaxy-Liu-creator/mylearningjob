@@ -37,7 +37,7 @@
     # AI 中转站（OpenAI 兼容）。base-url 不含 /v1，由 AiClient 拼接 /v1/chat/completions，
     # 最终端点：https://anyrouter.top/v1/chat/completions
     base-url: ${AI_BASE_URL:https://anyrouter.top}
-    api-key: ${AI_API_KEY:sk-ZPEl7gmU9bcOSIvHZPwz3dkqVnOcJrJdyzyPNK3llLfMeQUz}
+    api-key: ${AI_API_KEY:sk-***（见 .env）}
     model: ${AI_MODEL:gpt-5.5}
     user-agent: ${AI_USER_AGENT:EliteAcademy/1.0}
     timeout: ${AI_TIMEOUT:300000}

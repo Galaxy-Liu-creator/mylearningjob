@@ -63,7 +63,7 @@
 
 ```bash
 export AI_BASE_URL=https://muyuan.do/v1
-export AI_API_KEY=sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+export AI_API_KEY=sk-***（见 .env）
 export AI_MODEL=gpt-4o
 ```
 

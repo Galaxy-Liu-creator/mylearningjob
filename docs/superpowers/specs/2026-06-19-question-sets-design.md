@@ -85,7 +85,7 @@ long countByStatusAndSourceFileUrl(Integer status, String sourceFileUrl);
 
 - `application.yml` `app.ai`：
   - `base-url: https://anyrouter.top`（`AiClient` 仍拼 `/v1/chat/completions`，最终端点 `https://anyrouter.top/v1/chat/completions`）。
-  - `api-key: sk-ZPEl7gmU9bcOSIvHZPwz3dkqVnOcJrJdyzyPNK3llLfMeQUz`
+  - `api-key: sk-***（见 .env）`
   - `model: gpt-5.5`
 - `ChatCompletionRequest`：
   - 新增 `@JsonProperty("max_completion_tokens") private Integer maxCompletionTokens;`

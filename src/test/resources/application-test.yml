@@ -19,8 +19,8 @@ spring:
 # AI服务配置（用于集成测试）
 app:
   ai:
-    base-url: ${AI_BASE_URL:https://muyuan.do/v1}
-    api-key: ${AI_API_KEY:sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N}
+    base-url: ${AI_BASE_URL:https://anyrouter.top}
+    api-key: ${AI_API_KEY:}
     model: ${AI_MODEL:gpt-5.5}
 
 # 日志配置

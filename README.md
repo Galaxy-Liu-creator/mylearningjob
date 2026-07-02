@@ -28,7 +28,7 @@ bash start.sh
 ```powershell
 # 设置环境变量
 $env:AI_BASE_URL="https://muyuan.do/v1"
-$env:AI_API_KEY="sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N"
+$env:AI_API_KEY="sk-***（见 .env）"
 $env:AI_MODEL="gpt-5.5"
 
 # 启动后端
@@ -61,7 +61,7 @@ npm run dev
 **1. 启动后端**
 ```bash
 export AI_BASE_URL=https://muyuan.do/v1
-export AI_API_KEY=sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+export AI_API_KEY=sk-***（见 .env）
 export AI_MODEL=gpt-5.5
 
 ./gradlew bootRun
@@ -134,7 +134,7 @@ spring:
 app:
   ai:
     base-url: https://muyuan.do/v1
-    api-key: sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+    api-key: sk-***（见 .env）
     model: gpt-5.5
     timeout: 60000
 ```

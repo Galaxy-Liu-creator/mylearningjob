@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * 环境变量配置：
  * export AI_BASE_URL=https://muyuan.do/v1
- * export AI_API_KEY=sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+ * export AI_API_KEY=sk-***（见 .env）
  * export AI_MODEL=gpt-5.5
  *
  * 默认禁用，需要测试时手动移除 @Disabled 注解

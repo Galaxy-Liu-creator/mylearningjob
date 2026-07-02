@@ -43,7 +43,7 @@
 app:
   ai:
     base-url: https://muyuan.do/v1
-    api-key: sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+    api-key: sk-***（见 .env）
     model: gpt-5.5  # ← 新默认值
     timeout: 60000
 ```
@@ -51,7 +51,7 @@ app:
 ### 环境变量覆盖（可选）
 ```bash
 export AI_BASE_URL=https://muyuan.do/v1
-export AI_API_KEY=sk-97GabZCsWJ8eizDjvk3aJt2FrJJaK5gjlQTy1idl3V5v3A8N
+export AI_API_KEY=sk-***（见 .env）
 export AI_MODEL=gpt-5.5
 ```
 
