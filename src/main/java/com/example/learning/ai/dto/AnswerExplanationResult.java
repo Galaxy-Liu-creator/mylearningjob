@@ -1,6 +1,6 @@
 package com.example.learning.ai.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -8,25 +8,27 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * AI答案解析结果结构
+ * AI答案解析结果结构。
+ * 字段以 camelCase 命名：序列化给前端用 camelCase（与前端约定一致）；
+ * 反序列化时通过 @JsonAlias 兼容 AI 按提示词输出的 snake_case。
  */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class AnswerExplanationResult {
 
-    @JsonProperty("knowledge_points")
+    @JsonAlias("knowledge_points")
     private List<String> knowledgePoints;
 
-    @JsonProperty("solution_steps")
+    @JsonAlias("solution_steps")
     private List<String> solutionSteps;
 
-    @JsonProperty("why_wrong")
+    @JsonAlias("why_wrong")
     private String whyWrong;
 
-    @JsonProperty("correct_answer")
+    @JsonAlias("correct_answer")
     private String correctAnswer;
 
-    @JsonProperty("similar_tip")
+    @JsonAlias("similar_tip")
     private String similarTip;
 }

@@ -20,6 +20,8 @@ public class AiClientConfig {
                 .baseUrl(aiProperties.getBaseUrl())
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + aiProperties.getApiKey())
+                // 固定 User-Agent，便于中转站「客户端白名单」放行（见 AiProperties.userAgent）
+                .defaultHeader(HttpHeaders.USER_AGENT, aiProperties.getUserAgent())
                 .build();
     }
 }

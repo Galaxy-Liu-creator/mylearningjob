@@ -30,6 +30,12 @@ public class AiProperties {
     private String model;
 
     /**
+     * 请求 User-Agent：部分中转站「渠道」按客户端 UA 做白名单限制。
+     * 设为固定值后，在中转站后台把该 UA 加入允许列表即可放行（或关闭客户端限制）。
+     */
+    private String userAgent = "EliteAcademy/1.0";
+
+    /**
      * 超时时间（毫秒），长文档AI抽取耗时较久，默认5分钟
      */
     private Integer timeout = 300000;
