@@ -4,8 +4,10 @@ import { computed } from 'vue'
 const props = defineProps<{
   total: number
   currentIndex: number
-  /** 每题是否已答 */
+  /** 每题是否已保存（已提交判分） */
   answered: boolean[]
+  /** 每题是否已作答但未保存（有草稿、未提交） */
+  drafted?: boolean[]
   /** 每题是否标记复查 */
   marked: boolean[]
 }>()
@@ -22,6 +24,7 @@ function cellClass(index: number): string[] {
   if (index === props.currentIndex) classes.push('is-current')
   else if (props.marked[index]) classes.push('is-marked')
   else if (props.answered[index]) classes.push('is-answered')
+  else if (props.drafted?.[index]) classes.push('is-drafted')
   return classes
 }
 
@@ -51,9 +54,9 @@ function onKeydown(event: KeyboardEvent, index: number) {
     <h3 class="palette-title">题目导航</h3>
 
     <ul class="palette-legend" aria-hidden="true">
-      <li><span class="dot is-answered" />已答</li>
-      <li><span class="dot is-blank" />未答</li>
-      <li><span class="dot is-current" />当前</li>
+      <li><span class="dot is-answered" />已保存</li>
+      <li><span class="dot is-drafted" />未保存</li>
+      <li><span class="dot is-blank" />未作答</li>
       <li><span class="dot is-marked" />标记</li>
     </ul>
 
@@ -64,7 +67,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
         type="button"
         class="palette-cell"
         :class="cellClass(i)"
-        :aria-label="`第 ${i + 1} 题${answered[i] ? '，已作答' : '，未作答'}${marked[i] ? '，已标记' : ''}`"
+        :aria-label="`第 ${i + 1} 题${answered[i] ? '，已保存' : drafted?.[i] ? '，已作答未保存' : '，未作答'}${marked[i] ? '，已标记' : ''}`"
         :aria-current="i === currentIndex ? 'true' : undefined"
         @click="emit('jump', i)"
         @keydown="onKeydown($event, i)"
@@ -126,6 +129,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 }
 
 .dot.is-answered { background: var(--primary-600); }
+.dot.is-drafted { background: var(--bg-surface); border: 1.5px solid var(--accent-500); }
 .dot.is-blank { background: var(--bg-surface); border: 1px solid var(--border-200); }
 .dot.is-current { background: var(--ink-800); }
 .dot.is-marked { background: var(--accent-500); }
@@ -163,6 +167,14 @@ function onKeydown(event: KeyboardEvent, index: number) {
   background: var(--primary-600);
   border-color: var(--primary-600);
   color: #fff;
+}
+
+/* 已作答未保存：金铜描边 + 浅底，区别于已保存的实心 */
+.palette-cell.is-drafted {
+  background: var(--accent-100);
+  border-color: var(--accent-500);
+  color: #8A6519;
+  font-weight: 700;
 }
 
 .palette-cell.is-marked {
