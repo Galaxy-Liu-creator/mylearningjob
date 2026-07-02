@@ -26,7 +26,7 @@ public class PracticeController {
     public Result<List<QuestionDetailVO>> random(
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String types,
-            @RequestParam(defaultValue = "10") int count) {
+            @RequestParam(defaultValue = "0") int count) {
         return Result.ok(questionService.random(SecurityUtils.currentUserId(), categoryId, types, count));
     }
 }
