@@ -1,5 +1,7 @@
 package com.example.learning.document.controller;
 
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.Result;
 import com.example.learning.document.dto.CreateImportTaskRequest;
 import com.example.learning.document.dto.ImportTaskVO;
@@ -62,7 +64,7 @@ public class DocumentImportController {
     public Result<ImportTaskVO> aiExtract(@PathVariable Long id) {
         DocumentImportTask task = importService.getTask(id);
         Subject subject = subjectRepository.findById(task.getSubjectId())
-                .orElseThrow(() -> new RuntimeException("学科不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
         importService.aiExtract(id, subject.getName());
         task = importService.getTask(id);
