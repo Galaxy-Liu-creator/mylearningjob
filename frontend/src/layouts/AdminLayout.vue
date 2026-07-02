@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   FolderTree,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -20,6 +21,7 @@ const menus = [
   { to: '/admin/dashboard', label: '数据看板', icon: LayoutDashboard },
   { to: '/admin/questions', label: '题目管理', icon: ListChecks },
   { to: '/admin/categories', label: '分类管理', icon: FolderTree },
+  { to: '/admin/question-sets', label: '套题管理', icon: Layers },
   { to: '/import/upload', label: '资料导入', icon: Upload },
   { to: '/admin/users', label: '用户管理', icon: Users },
 ]

@@ -114,6 +114,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '分类管理' },
       },
       {
+        path: 'question-sets',
+        name: 'admin-question-sets',
+        component: () => import('@/views/admin/AdminQuestionSetsView.vue'),
+        meta: { title: '套题管理' },
+      },
+      {
         path: 'users',
         name: 'admin-users',
         component: () => import('@/views/admin/AdminUsersView.vue'),

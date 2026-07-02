@@ -56,6 +56,16 @@ export function getAdminQuestionSets(): Promise<AdminQuestionSetVO[]> {
   return get<AdminQuestionSetVO[]>('/api/admin/question-sets')
 }
 
+/** admin 重命名套题 */
+export function renameQuestionSet(taskId: number, name: string): Promise<null> {
+  return put<null>(`/api/admin/question-sets/${taskId}`, { name })
+}
+
+/** admin 删除套题（deleteQuestions=true 连同题目一起软删） */
+export function deleteQuestionSet(taskId: number, deleteQuestions: boolean): Promise<null> {
+  return del<null>(`/api/admin/question-sets/${taskId}?deleteQuestions=${deleteQuestions}`)
+}
+
 /** 5.1.7 Excel 导出（blob 触发下载） */
 export async function exportQuestions(categoryId?: number): Promise<void> {
   const response = await download('/api/admin/questions/export', categoryId ? { categoryId } : undefined)
