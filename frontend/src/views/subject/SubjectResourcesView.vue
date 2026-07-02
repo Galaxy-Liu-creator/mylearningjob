@@ -1,17 +1,28 @@
 <template>
   <div class="subject-resources-view">
     <div class="view-header">
-      <div>
+      <div class="header-titles">
         <h2 class="view-title">学习资源</h2>
         <p class="view-desc">浏览和学习本学科的相关资源</p>
       </div>
-      <el-button
-        v-if="isAdmin"
-        type="primary"
-        @click="handleGoToImport"
-      >
-        导入资料
-      </el-button>
+      <div class="header-aside">
+        <dl v-if="subjectInfo" class="subject-stats">
+          <div class="stat">
+            <dt class="stat-label">题目数</dt>
+            <dd class="stat-value">{{ subjectInfo.questionCount }}</dd>
+          </div>
+          <div class="stat">
+            <dt class="stat-label">资源数</dt>
+            <dd class="stat-value">{{ subjectInfo.resourceCount }}</dd>
+          </div>
+        </dl>
+        <el-button
+          type="primary"
+          @click="handleGoToImport"
+        >
+          上传资料
+        </el-button>
+      </div>
     </div>
 
     <!-- 加载骨架屏 -->
@@ -100,31 +111,31 @@
         <p class="empty-text">该学科下还没有学习资源</p>
       </template>
       <el-button
-        v-if="isAdmin"
         type="primary"
         @click="handleGoToImport"
       >
-        去导入资料
+        去上传资料
       </el-button>
     </el-empty>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, inject, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Document, Clock, Grid } from '@element-plus/icons-vue'
 import { getResourcesBySubject } from '@/api/resource'
 import type { ResourceVO } from '@/api/resource'
-import { useUserStore } from '@/stores/user'
+import type { SubjectVO } from '@/api/subject'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
+
+// 由 SubjectDetailView 下发的学科信息（题目数/资源数），在标题旁展示
+const subjectInfo = inject<Ref<SubjectVO | null>>('subjectInfo', ref<SubjectVO | null>(null))
 
 const subjectId = computed(() => Number(route.params.subjectId))
-const isAdmin = computed(() => userStore.isAdmin)
 
 const loading = ref(false)
 const resources = ref<ResourceVO[]>([])
@@ -151,7 +162,10 @@ const handleViewDetail = (id: number) => {
 }
 
 const handleGoToImport = () => {
-  router.push('/import/upload')
+  router.push({
+    path: '/import/upload',
+    query: { subjectId: String(subjectId.value), importType: 'LEARNING_RESOURCE' },
+  })
 }
 
 const formatDate = (dateStr: string) => {
@@ -189,10 +203,14 @@ const formatDate = (dateStr: string) => {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
   padding-bottom: 16px;
   margin-bottom: 28px;
   border-bottom: 1px solid var(--border-200);
 }
+
+.header-titles { min-width: 0; }
 
 .view-title {
   font-family: var(--font-display);
@@ -206,6 +224,49 @@ const formatDate = (dateStr: string) => {
   font-size: 14px;
   color: var(--text-500);
   margin: 0;
+}
+
+/* 标题旁的学科统计（去卡片：衬线数字 + 细竖线分隔） */
+.header-aside {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.subject-stats {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  margin: 0;
+}
+
+.subject-stats .stat {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 2px;
+  padding-left: 24px;
+  border-left: 1px solid var(--border-200);
+}
+
+.subject-stats .stat:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.subject-stats .stat-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--text-900);
+  margin: 0;
+}
+
+.subject-stats .stat-label {
+  font-size: 12px;
+  color: var(--text-500);
 }
 
 /* 资源列表 */

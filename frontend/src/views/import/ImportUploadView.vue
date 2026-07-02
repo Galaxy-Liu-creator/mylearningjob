@@ -33,8 +33,8 @@
 
         <el-form-item label="导入类型" prop="importType">
           <el-radio-group v-model="form.importType">
-            <el-radio label="QUESTION_BANK">题库</el-radio>
-            <el-radio label="LEARNING_RESOURCE">学习资源</el-radio>
+            <el-radio value="QUESTION_BANK">题库</el-radio>
+            <el-radio value="LEARNING_RESOURCE">学习资源</el-radio>
           </el-radio-group>
           <div class="type-hint">
             <span v-if="form.importType === 'QUESTION_BANK'">
@@ -104,7 +104,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules, type UploadUserFile } from 'element-plus'
 import { getSubjects } from '@/api/subject'
 import { getCategories } from '@/api/question'
@@ -113,6 +113,7 @@ import type { SubjectVO, CategoryVO } from '@/api/subject'
 import type { ImportTaskVO, ImportType } from '@/api/import'
 import { getToken } from '@/utils/auth'
 
+const route = useRoute()
 const router = useRouter()
 
 const formRef = ref<FormInstance>()
@@ -157,7 +158,19 @@ const currentStep = computed(() => {
 onMounted(async () => {
   await loadSubjects()
   await loadCategories()
+  applyQueryPrefill()
 })
+
+// 从学科中心「上传题库/资料」入口跳转时，预填学科与导入类型
+const applyQueryPrefill = () => {
+  const { subjectId, importType } = route.query
+  if (subjectId && !isNaN(Number(subjectId))) {
+    form.subjectId = Number(subjectId)
+  }
+  if (importType === 'QUESTION_BANK' || importType === 'LEARNING_RESOURCE') {
+    form.importType = importType
+  }
+}
 
 const loadSubjects = async () => {
   try {
