@@ -209,10 +209,8 @@ async function handleLogout() {
 .page-sub { margin-top: 6px; font-size: 14px; color: var(--text-500); }
 
 .profile-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
+  background: transparent;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
   padding: 24px;
 }
 

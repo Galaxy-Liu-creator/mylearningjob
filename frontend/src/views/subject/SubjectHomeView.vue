@@ -196,10 +196,11 @@ onMounted(() => {
 .subject-card {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
-  background: white;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: transparent;
+  border-bottom: 1px solid var(--border-200);
+  padding-bottom: 24px;
   margin-bottom: 24px;
   height: 100%;
   display: flex;
@@ -207,8 +208,7 @@ onMounted(() => {
 }
 
 .subject-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+  transform: translateY(-4px);
 }
 
 .subject-cover {

@@ -50,7 +50,7 @@ onMounted(load)
       description="完成第一道题，就能在这里看到学习足迹。"
     >
       <template #action>
-        <button type="button" class="empty-cta" @click="router.push('/bank')">开始第一题</button>
+        <button type="button" class="empty-cta" @click="router.push('/subjects')">开始第一题</button>
       </template>
     </EmptyState>
 
@@ -103,11 +103,13 @@ onMounted(load)
 .record-row {
   display: flex;
   gap: 16px;
-  padding: 20px 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  padding: 20px 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-200);
+}
+
+.record-row:last-child {
+  border-bottom: none;
 }
 
 .result-icon {

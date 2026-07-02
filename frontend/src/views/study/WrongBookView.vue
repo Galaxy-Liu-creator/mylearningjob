@@ -130,7 +130,7 @@ async function remove(item: WrongQuestionVO) {
       :description="resolved === 0 ? '保持手感，去题库继续精进吧。' : '错题重做答对后会自动归入这里。'"
     >
       <template #action>
-        <button type="button" class="empty-cta" @click="router.push('/bank')">去题库练习</button>
+        <button type="button" class="empty-cta" @click="router.push('/subjects')">去题库练习</button>
       </template>
     </EmptyState>
 
@@ -234,17 +234,18 @@ async function remove(item: WrongQuestionVO) {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 20px 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  padding: 20px 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-200);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.item-row:last-child {
+  border-bottom: none;
 }
 
 .item-row:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
 }
 
 .row-main { flex: 1; min-width: 0; }

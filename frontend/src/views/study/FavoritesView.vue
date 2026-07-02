@@ -76,7 +76,7 @@ async function remove(item: FavoriteItemVO) {
       description="练习时点亮收藏，把值得回味的好题放进口袋。"
     >
       <template #action>
-        <button type="button" class="empty-cta" @click="router.push('/bank')">去题库逛逛</button>
+        <button type="button" class="empty-cta" @click="router.push('/subjects')">去题库逛逛</button>
       </template>
     </EmptyState>
 
@@ -124,17 +124,18 @@ async function remove(item: FavoriteItemVO) {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 20px 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  padding: 20px 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-200);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.item-row:last-child {
+  border-bottom: none;
 }
 
 .item-row:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
 }
 
 .row-main { flex: 1; min-width: 0; }
