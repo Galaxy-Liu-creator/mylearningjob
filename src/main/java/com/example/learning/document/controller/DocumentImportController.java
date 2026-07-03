@@ -58,7 +58,8 @@ public class DocumentImportController {
     }
 
     /**
-     * AI抽取
+     * AI抽取：校验并置为 AI_EXTRACTING 后立即返回，抽取在后台线程执行，
+     * 前端轮询 GET /{id}/preview 直到 REVIEWING / FAILED。
      */
     @PostMapping("/{id}/ai-extract")
     public Result<ImportTaskVO> aiExtract(@PathVariable Long id) {
@@ -66,9 +67,9 @@ public class DocumentImportController {
         Subject subject = subjectRepository.findById(task.getSubjectId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
-        importService.aiExtract(id, subject.getName());
-        task = importService.getTask(id);
-        return Result.ok(toVO(task));
+        importService.prepareAiExtract(id);
+        importService.aiExtractAsync(id, subject.getName());
+        return Result.ok(toVO(importService.getTask(id)));
     }
 
     /**

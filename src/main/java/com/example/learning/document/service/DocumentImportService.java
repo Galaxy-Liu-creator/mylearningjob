@@ -5,19 +5,28 @@ import com.example.learning.ai.dto.QuestionBankExtractionResult;
 import com.example.learning.ai.service.AiExtractionService;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.config.AsyncConfig;
+import com.example.learning.document.entity.DocumentChunk;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 文档导入任务服务
@@ -27,10 +36,19 @@ import java.util.List;
 @Slf4j
 public class DocumentImportService {
 
+    /** 超过该长度的文本走分块抽取（约等于单次请求可稳妥处理的字符量） */
+    static final int SINGLE_SHOT_LIMIT = 12000;
+    /** 分块目标大小（按段落边界聚合） */
+    static final int CHUNK_SIZE = 8000;
+
     private final DocumentImportTaskRepository taskRepository;
+    private final DocumentChunkRepository chunkRepository;
     private final DocumentParserService parserService;
     private final AiExtractionService aiExtractionService;
     private final ObjectMapper objectMapper;
+
+    /** 正在后台抽取的任务，防重复触发 */
+    private final Set<Long> runningExtractions = ConcurrentHashMap.newKeySet();
 
     /**
      * 创建导入任务
@@ -85,7 +103,45 @@ public class DocumentImportService {
     }
 
     /**
-     * AI抽取。
+     * 触发 AI 抽取前的校验与状态落库（同步执行，HTTP 响应立即可见 AI_EXTRACTING 状态）。
+     */
+    public void prepareAiExtract(Long taskId) {
+        DocumentImportTask task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+
+        if (task.getExtractedText() == null || task.getExtractedText().isEmpty()) {
+            throw new BusinessException(ErrorCode.DATA_NOT_READY, "文档尚未解析");
+        }
+        if (runningExtractions.contains(taskId)) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "AI 抽取进行中，请稍候");
+        }
+
+        task.setStatus(TaskStatus.AI_EXTRACTING);
+        task.setErrorMessage(null);
+        taskRepository.save(task);
+    }
+
+    /**
+     * 后台执行 AI 抽取（最长可达数分钟）。失败状态已由 {@link #aiExtract} 落库，
+     * 这里吞掉异常避免污染异步线程日志语义；前端通过轮询任务状态感知结果。
+     */
+    @Async(AsyncConfig.AI_EXECUTOR)
+    public void aiExtractAsync(Long taskId, String subjectName) {
+        if (!runningExtractions.add(taskId)) {
+            log.warn("任务已在抽取中，忽略重复触发, taskId={}", taskId);
+            return;
+        }
+        try {
+            aiExtract(taskId, subjectName);
+        } catch (Exception e) {
+            log.error("后台AI抽取失败, taskId={}: {}", taskId, e.getMessage());
+        } finally {
+            runningExtractions.remove(taskId);
+        }
+    }
+
+    /**
+     * AI抽取（同步核心逻辑）。超长文本自动分块（落 document_chunk 表）逐块抽取后合并。
      * 注意：不加 @Transactional，原因同 parseDocument —— 保证失败状态能落库。
      */
     public void aiExtract(Long taskId, String subjectName) {
@@ -97,17 +153,18 @@ public class DocumentImportService {
         }
 
         try {
+            String text = task.getExtractedText();
             String aiResultJson;
 
             if (task.getImportType() == ImportType.QUESTION_BANK) {
-                // 抽取题目
-                QuestionBankExtractionResult result = aiExtractionService.extractQuestions(
-                        task.getExtractedText(), subjectName);
+                QuestionBankExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
+                        ? aiExtractionService.extractQuestions(text, subjectName)
+                        : extractQuestionsChunked(task, subjectName);
                 aiResultJson = objectMapper.writeValueAsString(result);
             } else {
-                // 提炼学习资源
-                LearningResourceExtractionResult result = aiExtractionService.extractLearningResource(
-                        task.getExtractedText(), subjectName);
+                LearningResourceExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
+                        ? aiExtractionService.extractLearningResource(text, subjectName)
+                        : extractResourceChunked(task, subjectName);
                 aiResultJson = objectMapper.writeValueAsString(result);
             }
 
@@ -130,6 +187,112 @@ public class DocumentImportService {
             taskRepository.save(task);
             throw new BusinessException(ErrorCode.AI_EXTRACT_FAILED, e.getMessage());
         }
+    }
+
+    /** 分块抽取题库：逐块调 AI，按章节名合并；允许个别块失败，但要求至少一块成功 */
+    private QuestionBankExtractionResult extractQuestionsChunked(DocumentImportTask task, String subjectName) {
+        List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
+        List<QuestionBankExtractionResult> parts = new ArrayList<>();
+        int failed = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            try {
+                log.info("分块题目抽取 {}/{}, taskId={}", i + 1, chunks.size(), task.getId());
+                parts.add(aiExtractionService.extractQuestions(chunks.get(i), subjectName));
+            } catch (Exception e) {
+                failed++;
+                log.warn("分块 {}/{} 抽取失败, taskId={}: {}", i + 1, chunks.size(), task.getId(), e.getMessage());
+            }
+        }
+        requireAnySuccess(parts.size(), failed);
+        return mergeQuestionResults(parts, subjectName);
+    }
+
+    /** 分块提炼学习资源：逐块调 AI，板块顺序拼接 */
+    private LearningResourceExtractionResult extractResourceChunked(DocumentImportTask task, String subjectName) {
+        List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
+        List<LearningResourceExtractionResult> parts = new ArrayList<>();
+        int failed = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            try {
+                log.info("分块资源提炼 {}/{}, taskId={}", i + 1, chunks.size(), task.getId());
+                parts.add(aiExtractionService.extractLearningResource(chunks.get(i), subjectName));
+            } catch (Exception e) {
+                failed++;
+                log.warn("分块 {}/{} 提炼失败, taskId={}: {}", i + 1, chunks.size(), task.getId(), e.getMessage());
+            }
+        }
+        requireAnySuccess(parts.size(), failed);
+        return mergeResourceResults(parts, subjectName, task.getFileName());
+    }
+
+    private void requireAnySuccess(int succeeded, int failed) {
+        if (succeeded == 0) {
+            throw new BusinessException(ErrorCode.AI_EXTRACT_FAILED, "全部 " + failed + " 个分块抽取失败");
+        }
+        if (failed > 0) {
+            log.warn("分块抽取部分失败: 成功 {} 块, 失败 {} 块", succeeded, failed);
+        }
+    }
+
+    /** 切块并落库（先清旧切片，保证重试幂等） */
+    private List<String> persistChunks(Long taskId, String text) {
+        chunkRepository.deleteByTaskId(taskId);
+        List<String> chunks = TextChunker.split(text, CHUNK_SIZE);
+        for (int i = 0; i < chunks.size(); i++) {
+            DocumentChunk chunk = new DocumentChunk();
+            chunk.setTaskId(taskId);
+            chunk.setChunkIndex(i);
+            chunk.setContent(chunks.get(i));
+            chunk.setTokenCount(chunks.get(i).length());
+            chunkRepository.save(chunk);
+        }
+        log.info("文本分块完成, taskId={}, 总长度={}, 块数={}", taskId, text.length(), chunks.size());
+        return chunks;
+    }
+
+    /** 按章节名合并多块的抽取结果（知识点去重，题目顺序追加） */
+    private QuestionBankExtractionResult mergeQuestionResults(List<QuestionBankExtractionResult> parts,
+                                                              String subjectName) {
+        Map<String, QuestionBankExtractionResult.Chapter> byName = new LinkedHashMap<>();
+        for (QuestionBankExtractionResult part : parts) {
+            if (part == null || part.getChapters() == null) {
+                continue;
+            }
+            for (QuestionBankExtractionResult.Chapter chapter : part.getChapters()) {
+                String name = chapter.getName() == null || chapter.getName().isBlank()
+                        ? "未分组" : chapter.getName().trim();
+                QuestionBankExtractionResult.Chapter merged = byName.computeIfAbsent(name,
+                        k -> new QuestionBankExtractionResult.Chapter(k, new ArrayList<>(), new ArrayList<>()));
+                if (chapter.getKnowledgePoints() != null) {
+                    chapter.getKnowledgePoints().stream()
+                            .filter(kp -> !merged.getKnowledgePoints().contains(kp))
+                            .forEach(merged.getKnowledgePoints()::add);
+                }
+                if (chapter.getQuestions() != null) {
+                    merged.getQuestions().addAll(chapter.getQuestions());
+                }
+            }
+        }
+        return new QuestionBankExtractionResult(subjectName, new ArrayList<>(byName.values()));
+    }
+
+    /** 合并多块的资源提炼结果：标题取首个非空，板块顺序拼接 */
+    private LearningResourceExtractionResult mergeResourceResults(List<LearningResourceExtractionResult> parts,
+                                                                  String subjectName, String fallbackTitle) {
+        String title = null;
+        List<LearningResourceExtractionResult.Block> blocks = new ArrayList<>();
+        for (LearningResourceExtractionResult part : parts) {
+            if (part == null) {
+                continue;
+            }
+            if (title == null && part.getTitle() != null && !part.getTitle().isBlank()) {
+                title = part.getTitle();
+            }
+            if (part.getBlocks() != null) {
+                blocks.addAll(part.getBlocks());
+            }
+        }
+        return new LearningResourceExtractionResult(subjectName, title != null ? title : fallbackTitle, blocks);
     }
 
     /**

@@ -103,12 +103,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules, type UploadUserFile } from 'element-plus'
 import { getSubjects } from '@/api/subject'
 import { getCategories } from '@/api/question'
-import { createImportTask, parseDocument, aiExtract } from '@/api/import'
+import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/api/import'
 import type { SubjectVO, CategoryVO } from '@/api/subject'
 import type { ImportTaskVO, ImportType } from '@/api/import'
 import { getToken } from '@/utils/auth'
@@ -235,9 +235,10 @@ const handleSubmit = async () => {
       const parseRes = await parseDocument(currentTask.value.id)
       currentTask.value = parseRes
 
-      // 3. AI抽取
+      // 3. AI抽取：后端立即返回并在后台执行，前端轮询任务状态直到完成
       const extractRes = await aiExtract(currentTask.value.id)
       currentTask.value = extractRes
+      await waitForExtraction(currentTask.value.id)
 
       ElMessage.success('导入处理完成，请查看预览结果')
     } catch (error: any) {
@@ -247,6 +248,46 @@ const handleSubmit = async () => {
     }
   })
 }
+
+// ---- AI 抽取状态轮询（长文档可达数分钟，后端已异步化） ----
+
+const POLL_INTERVAL = 3000
+const POLL_TIMEOUT = 15 * 60 * 1000
+
+let pollTimer: number | null = null
+
+const stopPolling = () => {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+onBeforeUnmount(stopPolling)
+
+const waitForExtraction = (taskId: number) =>
+  new Promise<void>((resolve, reject) => {
+    const startedAt = Date.now()
+    stopPolling()
+    pollTimer = window.setInterval(async () => {
+      try {
+        const task = await getTaskPreview(taskId)
+        currentTask.value = task
+        if (task.status === 'REVIEWING' || task.status === 'PUBLISHED') {
+          stopPolling()
+          resolve()
+        } else if (task.status === 'FAILED') {
+          stopPolling()
+          reject(new Error(task.errorMessage || 'AI 抽取失败'))
+        } else if (Date.now() - startedAt > POLL_TIMEOUT) {
+          stopPolling()
+          reject(new Error('AI 抽取耗时过长，可稍后在学科资源页查看任务状态'))
+        }
+      } catch {
+        // 单次轮询失败忽略，等待下一轮重试
+      }
+    }, POLL_INTERVAL)
+  })
 
 const handleReset = () => {
   formRef.value?.resetFields()
