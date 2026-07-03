@@ -2,7 +2,9 @@ package com.example.learning.resource.controller;
 
 import com.example.learning.common.result.Result;
 import com.example.learning.resource.dto.ResourceVO;
+import com.example.learning.resource.dto.UpdateResourceRequest;
 import com.example.learning.resource.service.LearningResourceService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,6 +44,15 @@ public class LearningResourceController {
             throw new IllegalArgumentException("必须提供subjectId或categoryId");
         }
         return Result.ok(resources);
+    }
+
+    /**
+     * 编辑资源基本信息（标题/摘要）
+     */
+    @PutMapping("/{id}")
+    public Result<ResourceVO> updateResource(@PathVariable Long id,
+                                             @Valid @RequestBody UpdateResourceRequest request) {
+        return Result.ok(resourceService.updateResource(id, request.title(), request.summary()));
     }
 
     /**

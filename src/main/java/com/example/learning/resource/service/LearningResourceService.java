@@ -117,6 +117,25 @@ public class LearningResourceService {
     }
 
     /**
+     * 编辑资源基本信息（标题/摘要；知识板块由 AI 生成，不在此处编辑）
+     */
+    @Transactional
+    public ResourceVO updateResource(Long resourceId, String title, String summary) {
+        LearningResource resource = resourceRepository.findById(resourceId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (title == null || title.isBlank()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "资源标题不能为空");
+        }
+
+        resource.setTitle(title.trim());
+        resource.setSummary(summary == null || summary.isBlank() ? null : summary.trim());
+        resource = resourceRepository.save(resource);
+
+        return toVO(resource, blockRepository.findByResourceIdOrderBySort(resourceId));
+    }
+
+    /**
      * 删除资源
      */
     @Transactional

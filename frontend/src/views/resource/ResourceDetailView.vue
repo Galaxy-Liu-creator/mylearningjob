@@ -24,8 +24,9 @@
               </el-tag>
             </div>
           </div>
-          <div v-if="resource.fileUrl" class="action-section">
-            <el-button type="primary" :icon="Download" @click="handleDownload">
+          <div class="action-section">
+            <el-button :icon="EditPen" @click="openEdit">编辑信息</el-button>
+            <el-button v-if="resource.fileUrl" type="primary" :icon="Download" @click="handleDownload">
               下载原文件
             </el-button>
           </div>
@@ -113,6 +114,29 @@
 
       <!-- 返回顶部按钮 -->
       <el-backtop :right="40" :bottom="40" />
+
+      <!-- 编辑资源信息弹窗 -->
+      <el-dialog v-model="editVisible" title="编辑资源信息" width="520px">
+        <el-form label-width="72px">
+          <el-form-item label="标题" required>
+            <el-input v-model="editForm.title" maxlength="255" show-word-limit placeholder="资源标题" />
+          </el-form-item>
+          <el-form-item label="摘要">
+            <el-input
+              v-model="editForm.summary"
+              type="textarea"
+              :rows="4"
+              maxlength="2000"
+              show-word-limit
+              placeholder="资源摘要（可留空）"
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="editVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="saveEdit">保存</el-button>
+        </template>
+      </el-dialog>
     </template>
 
     <!-- 空状态 -->
@@ -121,7 +145,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -132,9 +156,10 @@ import {
   Memo,
   Star,
   Promotion,
-  Download
+  Download,
+  EditPen
 } from '@element-plus/icons-vue'
-import { getResourceDetail } from '@/api/resource'
+import { getResourceDetail, updateResource } from '@/api/resource'
 import type { ResourceVO, ResourceBlockVO } from '@/api/resource'
 
 const route = useRoute()
@@ -195,6 +220,40 @@ const handleDownload = () => {
   if (resource.value?.fileUrl) {
     window.open(resource.value.fileUrl, '_blank')
     ElMessage.success('开始下载原文件')
+  }
+}
+
+// ---- 编辑资源信息 ----
+
+const editVisible = ref(false)
+const saving = ref(false)
+const editForm = reactive({ title: '', summary: '' })
+
+const openEdit = () => {
+  if (!resource.value) return
+  editForm.title = resource.value.title
+  editForm.summary = resource.value.summary ?? ''
+  editVisible.value = true
+}
+
+const saveEdit = async () => {
+  if (!resource.value) return
+  if (!editForm.title.trim()) {
+    ElMessage.warning('资源标题不能为空')
+    return
+  }
+  saving.value = true
+  try {
+    resource.value = await updateResource(resource.value.id, {
+      title: editForm.title.trim(),
+      summary: editForm.summary.trim() || undefined,
+    })
+    editVisible.value = false
+    ElMessage.success('资源信息已更新')
+  } catch {
+    // 拦截器已提示
+  } finally {
+    saving.value = false
   }
 }
 

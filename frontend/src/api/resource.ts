@@ -1,4 +1,4 @@
-import { get, del } from '@/utils/request'
+import { get, put, del } from '@/utils/request'
 
 /**
  * 学习资源相关接口
@@ -45,6 +45,12 @@ export const getResourcesBySubject = (subjectId: number) =>
  */
 export const getResourcesByCategory = (categoryId: number) =>
   get<ResourceVO[]>('/api/resources', { categoryId })
+
+/**
+ * 编辑资源基本信息（标题/摘要）
+ */
+export const updateResource = (id: number, data: { title: string; summary?: string }) =>
+  put<ResourceVO>(`/api/resources/${id}`, data)
 
 /**
  * 删除资源
