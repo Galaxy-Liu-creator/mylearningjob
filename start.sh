@@ -25,15 +25,13 @@ check_env() {
     fi
 
     if [ -z "$AI_BASE_URL" ]; then
-        echo -e "${YELLOW}提示: 使用默认 AI_BASE_URL: https://muyuan.do/v1${NC}"
-        export AI_BASE_URL="https://muyuan.do/v1"
+        echo -e "${YELLOW}提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://anyrouter.top)${NC}"
     else
         echo -e "${GREEN}✓ AI_BASE_URL: $AI_BASE_URL${NC}"
     fi
 
     if [ -z "$AI_MODEL" ]; then
-        echo -e "${YELLOW}提示: 使用默认模型: gpt-5.5${NC}"
-        export AI_MODEL="gpt-5.5"
+        echo -e "${YELLOW}提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(gpt-5.5)${NC}"
     else
         echo -e "${GREEN}✓ AI_MODEL: $AI_MODEL${NC}"
     fi
@@ -86,7 +84,7 @@ start_frontend_info() {
     echo -e "${GREEN}npm install${NC}"
     echo -e "${GREEN}npm run dev${NC}"
     echo ""
-    echo "前端访问地址: http://localhost:5174"
+    echo "前端访问地址: http://localhost:5173"
     echo ""
 }
 
@@ -100,7 +98,7 @@ show_usage() {
     echo "   export AI_API_KEY=your-api-key"
     echo ""
     echo "2. 后端API地址: http://localhost:8080"
-    echo "3. 前端地址: http://localhost:5174"
+    echo "3. 前端地址: http://localhost:5173"
     echo ""
     echo "4. 默认学科数据会在首次启动时自动创建"
     echo ""

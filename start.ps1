@@ -16,15 +16,13 @@ if (-not $env:AI_API_KEY) {
 }
 
 if (-not $env:AI_BASE_URL) {
-    Write-Host "提示: 使用默认 AI_BASE_URL: https://muyuan.do/v1" -ForegroundColor Gray
-    $env:AI_BASE_URL = "https://muyuan.do/v1"
+    Write-Host "提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://anyrouter.top)" -ForegroundColor Gray
 } else {
     Write-Host "✓ AI_BASE_URL: $env:AI_BASE_URL" -ForegroundColor Green
 }
 
 if (-not $env:AI_MODEL) {
-    Write-Host "提示: 使用默认模型: gpt-5.5" -ForegroundColor Gray
-    $env:AI_MODEL = "gpt-5.5"
+    Write-Host "提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(gpt-5.5)" -ForegroundColor Gray
 } else {
     Write-Host "✓ AI_MODEL: $env:AI_MODEL" -ForegroundColor Green
 }
@@ -68,7 +66,7 @@ Write-Host "cd frontend" -ForegroundColor Green
 Write-Host "npm install" -ForegroundColor Green
 Write-Host "npm run dev" -ForegroundColor Green
 Write-Host ""
-Write-Host "前端访问地址: http://localhost:5174" -ForegroundColor Cyan
+Write-Host "前端访问地址: http://localhost:5173" -ForegroundColor Cyan
 Write-Host ""
 
 # 启动后端
