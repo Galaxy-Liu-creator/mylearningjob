@@ -2,7 +2,7 @@
 
 ## 📋 系统要求
 
-- **JDK**: 17+
+- **JDK**: 21+
 - **Node.js**: 18+
 - **MySQL**: 8.0+
 - **Redis**: 7.0+（可选）
@@ -27,7 +27,7 @@ bash start.sh
 **1. 启动后端**
 ```powershell
 # 设置环境变量
-$env:AI_BASE_URL="https://muyuan.do/v1"
+$env:AI_BASE_URL="https://anyrouter.top"
 $env:AI_API_KEY="sk-***（见 .env）"
 $env:AI_MODEL="gpt-5.5"
 
@@ -60,7 +60,7 @@ npm run dev
 
 **1. 启动后端**
 ```bash
-export AI_BASE_URL=https://muyuan.do/v1
+export AI_BASE_URL=https://anyrouter.top
 export AI_API_KEY=sk-***（见 .env）
 export AI_MODEL=gpt-5.5
 
@@ -80,7 +80,7 @@ npm run dev
 
 启动成功后访问：
 
-- **前端应用**: http://localhost:5174
+- **前端应用**: http://localhost:5173
 - **后端API**: http://localhost:8080
 - **API文档**: http://localhost:8080/swagger-ui.html
 
@@ -124,7 +124,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/learning_platform?createDatabaseIfNotExist=true
     username: root
-    password: 
+    password:  # 由 .env 的 DB_PASSWORD 提供（值含 # 等特殊字符时记得加双引号）
 ```
 
 ### AI服务配置
@@ -133,11 +133,13 @@ spring:
 ```yaml
 app:
   ai:
-    base-url: https://muyuan.do/v1
+    base-url: https://anyrouter.top
     api-key: sk-***（见 .env）
     model: gpt-5.5
     timeout: 60000
 ```
+
+> base-url **不含 /v1**，由后端 AiClient 自动拼接 `/v1/chat/completions`。
 
 可通过环境变量覆盖：
 - `AI_BASE_URL`
