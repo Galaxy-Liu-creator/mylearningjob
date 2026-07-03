@@ -217,14 +217,14 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/403',
     name: 'forbidden',
-    component: () => import('@/views/NotFoundView.vue'),
-    meta: { title: '无权访问', errorCode: 403 },
+    component: () => import('@/views/ForbiddenView.vue'),
+    meta: { title: '无权访问' },
   },
   {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),
-    meta: { title: '页面不存在', errorCode: 404 },
+    meta: { title: '页面不存在' },
   },
 ]
 

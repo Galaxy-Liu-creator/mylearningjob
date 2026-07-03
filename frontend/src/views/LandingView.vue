@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import {
   ArrowRight,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
 import { useUserStore } from '@/stores/user'
+import { getSubjects } from '@/api/subject'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -38,26 +40,67 @@ const chain = [
   },
 ]
 
-const featured = [
+interface FeaturedCard {
+  tag: string
+  title: string
+  desc: string
+  theme: string
+  to: string
+}
+
+/** 接口不可用/暂无学科时的静态兜底 */
+const fallbackFeatured: FeaturedCard[] = [
   {
     tag: '题库',
     title: '计算机网络原理精练',
     desc: '从概述到物理层层层递进，配套答案与解析逐题吃透。',
     theme: 'theme-a',
+    to: '/subjects',
   },
   {
     tag: '专题',
     title: '网络分层模型专题',
     desc: 'OSI 七层与 TCP/IP 体系结构对照拆解，构建全局视野。',
     theme: 'theme-b',
+    to: '/subjects',
   },
   {
     tag: '冲刺',
     title: '章节习题混合特训',
     desc: '四种题型混合编排，仿真考场节奏。',
     theme: 'theme-c',
+    to: '/subjects',
   },
 ]
+
+const themes = ['theme-a', 'theme-b', 'theme-c']
+const liveFeatured = ref<FeaturedCard[]>([])
+
+const featured = computed<FeaturedCard[]>(() =>
+  liveFeatured.value.length > 0 ? liveFeatured.value : fallbackFeatured,
+)
+
+// 精选内容取真实学科：启用中且有内容的学科按题量排序取前三
+onMounted(async () => {
+  try {
+    const subjects = await getSubjects()
+    liveFeatured.value = subjects
+      .filter((s) => s.status === 1 && ((s.questionCount ?? 0) > 0 || (s.resourceCount ?? 0) > 0))
+      .sort((a, b) => (b.questionCount ?? 0) - (a.questionCount ?? 0))
+      .slice(0, 3)
+      .map((s, i) => ({
+        tag: (s.questionCount ?? 0) > 0 ? '题库' : '资料',
+        title: s.name,
+        desc:
+          s.description?.trim() ||
+          `已收录 ${s.questionCount ?? 0} 道题目、${s.resourceCount ?? 0} 份学习资料，随时开练。`,
+        theme: themes[i % themes.length],
+        to: `/subjects/${s.id}`,
+      }))
+  } catch {
+    // 匿名拉取失败时静默回退静态内容
+  }
+})
 
 const advantages = [
   {
@@ -147,7 +190,7 @@ function startJourney() {
           <RouterLink
             v-for="card in featured"
             :key="card.title"
-            to="/subjects"
+            :to="card.to"
             class="featured-card"
             :class="card.theme"
           >

@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { Compass, House } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
 import { useUserStore } from '@/stores/user'
 
-const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-
-const code = computed(() => (route.meta.errorCode as number | undefined) ?? 404)
-const is403 = computed(() => code.value === 403)
 
 function goHome() {
   if (!userStore.isLoggedIn) router.push('/')
@@ -22,17 +17,9 @@ function goHome() {
   <div class="error-page">
     <div class="error-texture" aria-hidden="true" />
     <div class="error-content">
-      <p class="error-code font-display">{{ code }}</p>
-      <h1 class="error-title font-display">
-        {{ is403 ? '此处需要更高的权限' : '这一页迷失在书海里了' }}
-      </h1>
-      <p class="error-desc">
-        {{
-          is403
-            ? '您的账号无权访问该区域。如需管理权限，请联系平台管理员。'
-            : '您要找的页面不存在或已被移动。回到熟悉的地方继续学习吧。'
-        }}
-      </p>
+      <p class="error-code font-display">404</p>
+      <h1 class="error-title font-display">这一页迷失在书海里了</h1>
+      <p class="error-desc">您要找的页面不存在或已被移动。回到熟悉的地方继续学习吧。</p>
       <div class="error-actions">
         <AppButton variant="gold" @click="goHome">
           <House :size="16" :stroke-width="1.75" aria-hidden="true" /> 回到首页
