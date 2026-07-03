@@ -1,0 +1,174 @@
+package com.example.learning.document.service;
+
+import com.example.learning.ai.service.AiExtractionService;
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
+import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentChunkRepository;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.io.File;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * DocumentImportService 任务状态机单元测试：
+ * UPLOADED → PARSING → AI_EXTRACTING / FAILED → PUBLISHED。
+ * 分块抽取逻辑见 {@link DocumentImportServiceChunkTest}，此处不重复。
+ */
+@ExtendWith(MockitoExtension.class)
+class DocumentImportServiceStateTest {
+
+    private static final Long TASK_ID = 1L;
+    private static final String UPLOAD_DIR = "/data/upload";
+
+    @Mock
+    private DocumentImportTaskRepository taskRepository;
+
+    @Mock
+    private DocumentChunkRepository chunkRepository;
+
+    @Mock
+    private DocumentParserService parserService;
+
+    @Mock
+    private AiExtractionService aiExtractionService;
+
+    private DocumentImportService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new DocumentImportService(taskRepository, chunkRepository,
+                parserService, aiExtractionService, new ObjectMapper());
+    }
+
+    private DocumentImportTask uploadedTask() {
+        DocumentImportTask task = new DocumentImportTask();
+        task.setId(TASK_ID);
+        task.setFileName("讲义.pdf");
+        task.setFileUrl("/upload/doc.pdf");
+        task.setImportType(ImportType.QUESTION_BANK);
+        task.setStatus(TaskStatus.UPLOADED);
+        return task;
+    }
+
+    // ===== createTask =====
+
+    @Test
+    void createTask_initialStatusIsUploaded() {
+        when(taskRepository.save(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DocumentImportTask created = service.createTask("讲义.pdf", "/upload/doc.pdf",
+                ImportType.QUESTION_BANK, 5L, 10L);
+
+        assertEquals(TaskStatus.UPLOADED, created.getStatus());
+        assertEquals("讲义.pdf", created.getFileName());
+        assertEquals("/upload/doc.pdf", created.getFileUrl());
+        assertEquals(ImportType.QUESTION_BANK, created.getImportType());
+        assertEquals(5L, created.getSubjectId());
+        assertEquals(10L, created.getCategoryId());
+    }
+
+    // ===== parseDocument =====
+
+    @Test
+    void parseDocument_success_advancesToAiExtractingAndStoresText() {
+        DocumentImportTask task = uploadedTask();
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        String expectedPath = UPLOAD_DIR + File.separator + "doc.pdf";
+        when(parserService.parseDocument(expectedPath)).thenReturn("解析出的正文");
+
+        service.parseDocument(TASK_ID, UPLOAD_DIR);
+
+        assertEquals(TaskStatus.AI_EXTRACTING, task.getStatus());
+        assertEquals("解析出的正文", task.getExtractedText());
+        assertNull(task.getErrorMessage());
+        // 状态两次落库：PARSING 一次 + AI_EXTRACTING 一次
+        verify(taskRepository, times(2)).save(task);
+    }
+
+    @Test
+    void parseDocument_parserFails_marksFailedWithErrorMessageAndThrows() {
+        DocumentImportTask task = uploadedTask();
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        when(parserService.parseDocument(anyString())).thenThrow(new RuntimeException("文件损坏"));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+
+        assertEquals(ErrorCode.PARSE_FAILED, ex.getErrorCode());
+        assertEquals(TaskStatus.FAILED, task.getStatus());
+        assertEquals("文件损坏", task.getErrorMessage());
+        // FAILED 状态必须落库（PARSING 一次 + FAILED 一次）
+        ArgumentCaptor<DocumentImportTask> captor = ArgumentCaptor.forClass(DocumentImportTask.class);
+        verify(taskRepository, times(2)).save(captor.capture());
+        assertEquals(TaskStatus.FAILED, captor.getValue().getStatus());
+    }
+
+    @Test
+    void parseDocument_taskMissing_throwsTaskNotFound() {
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+
+        assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
+        verifyNoInteractions(parserService);
+    }
+
+    // ===== markAsPublished =====
+
+    @Test
+    void markAsPublished_setsPublishedStatus() {
+        DocumentImportTask task = uploadedTask();
+        task.setStatus(TaskStatus.REVIEWING);
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        service.markAsPublished(TASK_ID);
+
+        assertEquals(TaskStatus.PUBLISHED, task.getStatus());
+        verify(taskRepository).save(task);
+    }
+
+    @Test
+    void markAsPublished_taskMissing_throwsTaskNotFound() {
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.markAsPublished(TASK_ID));
+
+        assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
+    }
+
+    // ===== getTask =====
+
+    @Test
+    void getTask_found_returnsTask() {
+        DocumentImportTask task = uploadedTask();
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        assertSame(task, service.getTask(TASK_ID));
+    }
+
+    @Test
+    void getTask_missing_throwsTaskNotFound() {
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.getTask(TASK_ID));
+
+        assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
+    }
+}
