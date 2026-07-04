@@ -199,6 +199,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: '套题详情' },
           },
           {
+            path: 'assistant',
+            name: 'subject-assistant',
+            component: () => import('@/views/subject/SubjectAssistantView.vue'),
+            meta: { title: 'AI 助教' },
+          },
+          {
             path: 'practice',
             name: 'subject-practice',
             component: () => import('@/views/subject/SubjectPracticeView.vue'),

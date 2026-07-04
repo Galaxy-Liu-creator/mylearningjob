@@ -44,6 +44,10 @@
             <el-icon><Document /></el-icon>
             <span>题库</span>
           </el-menu-item>
+          <el-menu-item :index="`/subjects/${subjectId}/assistant`">
+            <el-icon><ChatDotRound /></el-icon>
+            <span>AI 助教</span>
+          </el-menu-item>
           <el-menu-item :index="`/subjects/${subjectId}/practice`">
             <el-icon><Edit /></el-icon>
             <span>随机练习</span>
@@ -71,7 +75,7 @@
 import { ref, computed, onMounted, watch, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Reading, Document, Edit, Warning, Clock } from '@element-plus/icons-vue'
+import { Reading, Document, Edit, Warning, Clock, ChatDotRound } from '@element-plus/icons-vue'
 import { getSubjectDetail } from '@/api/subject'
 import type { SubjectVO } from '@/api/subject'
 
