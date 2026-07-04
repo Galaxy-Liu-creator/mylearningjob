@@ -58,11 +58,8 @@ lerna-debug.log*
 /.claude/
 /.playwright-mcp/
 
-# Local screenshots and design iteration exports
-/dashboard-after-login.png
-/landing-page-visual-iteration.png
-/login-page-left-aside-visual.png
-/study-dashboard.png
+# Local screenshots and design iteration exports (root only; Pictures/ 参考图仍入库)
+/*.png
 
 # OS files
 .DS_Store
