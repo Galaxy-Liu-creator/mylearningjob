@@ -1,7 +1,7 @@
 package com.example.learning.question.service;
 
+import com.example.learning.ai.client.AiClient;
 import com.example.learning.ai.config.AiProperties;
-import com.example.learning.ai.dto.AnswerExplanationResult;
 import com.example.learning.ai.service.AiExtractionService;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
@@ -11,19 +11,22 @@ import com.example.learning.question.entity.QuestionOption;
 import com.example.learning.question.repository.QuestionAiExplanationRepository;
 import com.example.learning.question.repository.QuestionOptionRepository;
 import com.example.learning.question.repository.QuestionRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * 题目AI解析服务
+ * 题目AI解析服务（流式）。
+ * 解析以分节 Markdown 形式流式生成（SSE 透传给前端打字机渲染），
+ * 完整文本按 questionId+userAnswer 做 DB 级缓存；
+ * 历史遗留的 JSON 格式缓存行（首字符 '{'）视为未命中，重新生成后原行覆盖。
  */
 @Service
 @RequiredArgsConstructor
@@ -34,66 +37,66 @@ public class QuestionAiExplanationService {
     private final QuestionRepository questionRepository;
     private final QuestionOptionRepository optionRepository;
     private final AiExtractionService aiExtractionService;
+    private final AiClient aiClient;
     private final AiProperties aiProperties;
-    private final ObjectMapper objectMapper;
 
     /**
-     * 获取题目的AI解析
-     * 优先从缓存读取，缓存不存在时调用AI生成
+     * 流式获取题目AI解析。
+     * 事件序列：缓存命中 → cached + done；未命中 → delta*n + done；异常 → error。
      */
-    @Transactional
-    public QuestionAiExplanation getExplanation(Long questionId, String userAnswer) {
-        // 查询题目
+    public Flux<ServerSentEvent<String>> streamExplanation(Long questionId, String userAnswer) {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QUESTION_NOT_FOUND));
 
-        // 尝试从缓存获取
         Optional<QuestionAiExplanation> cached = explanationRepository
                 .findByQuestionIdAndUserAnswer(questionId, userAnswer);
 
-        if (cached.isPresent()) {
+        if (cached.isPresent() && isMarkdown(cached.get().getExplanation())) {
             log.debug("使用缓存的AI解析, questionId={}", questionId);
-            return cached.get();
+            return Flux.just(sse("cached", cached.get().getExplanation()), sse("done", ""));
         }
 
-        // 生成新的解析
-        return generateExplanation(question, userAnswer);
+        StringBuilder full = new StringBuilder();
+        return aiClient.chatCompletionStream(
+                        aiExtractionService.explanationSystemPrompt(),
+                        aiExtractionService.explanationUserPrompt(
+                                question.getContent(), buildOptionsText(question),
+                                userAnswer, question.getAnswer()))
+                .doOnNext(full::append)
+                .map(delta -> sse("delta", delta))
+                .concatWith(Mono.fromCallable(() -> {
+                    saveExplanation(question, userAnswer, cached.orElse(null), full.toString());
+                    return sse("done", "");
+                }))
+                .onErrorResume(e -> {
+                    log.error("AI解析流式生成失败, questionId={}", questionId, e);
+                    return Flux.just(sse("error", e.getMessage() == null ? "AI服务调用失败" : e.getMessage()));
+                });
     }
 
-    /**
-     * 生成AI解析
-     */
-    private QuestionAiExplanation generateExplanation(Question question, String userAnswer) {
-        // 构建选项文本
-        String optionsText = buildOptionsText(question);
+    /** 旧缓存为 JSON（结构化时代遗留），只有 Markdown 格式才算命中 */
+    private boolean isMarkdown(String explanation) {
+        return explanation != null && !explanation.isBlank() && !explanation.trim().startsWith("{");
+    }
 
-        // 调用AI服务
-        AnswerExplanationResult aiResult = aiExtractionService.explainAnswer(
-                question.getContent(),
-                optionsText,
-                userAnswer,
-                question.getAnswer()
-        );
-
-        // 将结果序列化为JSON保存
-        try {
-            String explanationJson = objectMapper.writeValueAsString(aiResult);
-
-            QuestionAiExplanation explanation = new QuestionAiExplanation();
-            explanation.setQuestionId(question.getId());
-            explanation.setUserAnswer(userAnswer);
-            explanation.setCorrectAnswer(question.getAnswer());
-            explanation.setExplanation(explanationJson);
-            explanation.setModelName(aiProperties.getModel());
-
-            explanation = explanationRepository.save(explanation);
-            log.info("AI解析生成成功, questionId={}, explanationId={}", question.getId(), explanation.getId());
-
-            return explanation;
-        } catch (JsonProcessingException e) {
-            log.error("序列化AI解析结果失败", e);
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "生成解析失败");
+    private void saveExplanation(Question question, String userAnswer,
+                                 QuestionAiExplanation existing, String markdown) {
+        if (markdown.isBlank()) {
+            log.warn("AI解析生成为空，不落缓存, questionId={}", question.getId());
+            return;
         }
+        QuestionAiExplanation explanation = existing != null ? existing : new QuestionAiExplanation();
+        explanation.setQuestionId(question.getId());
+        explanation.setUserAnswer(userAnswer);
+        explanation.setCorrectAnswer(question.getAnswer());
+        explanation.setExplanation(markdown);
+        explanation.setModelName(aiProperties.getModel());
+        explanationRepository.save(explanation);
+        log.info("AI解析生成成功并缓存, questionId={}, 长度={}", question.getId(), markdown.length());
+    }
+
+    private ServerSentEvent<String> sse(String event, String data) {
+        return ServerSentEvent.<String>builder().event(event).data(data).build();
     }
 
     /**
@@ -113,18 +116,6 @@ public class QuestionAiExplanationService {
             default -> {
                 return "";
             }
-        }
-    }
-
-    /**
-     * 解析AI解析结果
-     */
-    public AnswerExplanationResult parseExplanation(QuestionAiExplanation explanation) {
-        try {
-            return objectMapper.readValue(explanation.getExplanation(), AnswerExplanationResult.class);
-        } catch (JsonProcessingException e) {
-            log.error("解析AI解析结果失败", e);
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "解析结果格式错误");
         }
     }
 }

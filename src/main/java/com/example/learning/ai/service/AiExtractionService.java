@@ -1,7 +1,6 @@
 package com.example.learning.ai.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.dto.AnswerExplanationResult;
 import com.example.learning.ai.dto.LearningResourceExtractionResult;
 import com.example.learning.ai.dto.QuestionBankExtractionResult;
 import lombok.RequiredArgsConstructor;
@@ -99,30 +98,31 @@ public class AiExtractionService {
     }
 
     /**
-     * 生成答案解析
+     * 答案解析系统提示词：输出分节 Markdown（配合前端流式打字机渲染）
      */
-    public AnswerExplanationResult explainAnswer(String questionContent, String options,
-                                                   String userAnswer, String correctAnswer) {
-        String systemPrompt = """
+    public String explanationSystemPrompt() {
+        return """
                 你是答题解析老师。请根据题目、选项、标准答案和学生答案生成详细讲解。
 
-                要求：
-                1. 说明本题考查的知识点。
-                2. 给出逐步解题过程。
-                3. 如果学生答错，指出错因。
-                4. 给出正确答案。
-                5. 给出一个类似题提醒。
-                6. 输出结构化 JSON，格式如下：
-                {
-                  "knowledge_points": ["知识点1", "知识点2"],
-                  "solution_steps": ["步骤1", "步骤2"],
-                  "why_wrong": "错因分析（如果答对则为空）",
-                  "correct_answer": "正确答案",
-                  "similar_tip": "类似题提醒"
-                }
+                输出要求：
+                1. 直接输出 Markdown 正文，不要代码围栏，不要输出 JSON。
+                2. 按以下分节组织（学生答对时省略"错因分析"节）：
+                   ## 考查知识点
+                   ## 解题步骤
+                   ## 错因分析
+                   ## 正确答案
+                   ## 举一反三
+                3. 解题步骤用有序列表逐步推导；举一反三给一个类似题提醒。
+                4. 语言简明，面向学生讲解。
                 """;
+    }
 
-        String userPrompt = String.format("""
+    /**
+     * 答案解析用户提示词
+     */
+    public String explanationUserPrompt(String questionContent, String options,
+                                        String userAnswer, String correctAnswer) {
+        return String.format("""
                 题目：%s
 
                 选项：%s
@@ -130,8 +130,5 @@ public class AiExtractionService {
                 学生答案：%s
                 正确答案：%s
                 """, questionContent, options, userAnswer, correctAnswer);
-
-        log.info("开始生成AI答案解析");
-        return aiClient.chatCompletionWithJson(systemPrompt, userPrompt, AnswerExplanationResult.class);
     }
 }

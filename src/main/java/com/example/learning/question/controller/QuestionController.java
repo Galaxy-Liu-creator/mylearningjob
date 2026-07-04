@@ -4,18 +4,18 @@ import com.example.learning.common.dto.PageQuery;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.common.result.Result;
 import com.example.learning.question.dto.ExplainAnswerRequest;
-import com.example.learning.question.dto.ExplanationVO;
 import com.example.learning.question.dto.QuestionBriefVO;
 import com.example.learning.question.dto.QuestionDetailVO;
 import com.example.learning.question.dto.SelfGradeRequest;
 import com.example.learning.question.dto.SubmitRequest;
 import com.example.learning.question.dto.SubmitResultVO;
-import com.example.learning.question.entity.QuestionAiExplanation;
 import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.service.QuestionAiExplanationService;
 import com.example.learning.question.service.QuestionService;
 import com.example.learning.security.SecurityUtils;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
 
 /**
  * 契约 3.2~3.5 题库 /api/questions、/api/records
@@ -73,20 +74,13 @@ public class QuestionController {
         return Result.ok();
     }
 
-    /** AI答案解析 */
-    @PostMapping("/questions/{id}/ai-explanation")
-    public Result<ExplanationVO> getAiExplanation(@PathVariable Long id,
-                                                    @Valid @RequestBody ExplainAnswerRequest request) {
-        QuestionAiExplanation explanation = aiExplanationService.getExplanation(id, request.userAnswer());
-
-        ExplanationVO vo = new ExplanationVO(
-                explanation.getId(),
-                explanation.getQuestionId(),
-                explanation.getUserAnswer(),
-                explanation.getCorrectAnswer(),
-                aiExplanationService.parseExplanation(explanation)
-        );
-
-        return Result.ok(vo);
+    /**
+     * AI答案解析（SSE 流式）：缓存命中发 cached，否则逐 delta 发射，
+     * 结束发 done；前端用 fetch 流式消费做打字机渲染。
+     */
+    @PostMapping(value = "/questions/{id}/ai-explanation/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> streamAiExplanation(@PathVariable Long id,
+                                                             @Valid @RequestBody ExplainAnswerRequest request) {
+        return aiExplanationService.streamExplanation(id, request.userAnswer());
     }
 }

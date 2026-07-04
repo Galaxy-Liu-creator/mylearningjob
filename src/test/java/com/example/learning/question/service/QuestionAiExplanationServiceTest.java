@@ -1,42 +1,41 @@
 package com.example.learning.question.service;
 
+import com.example.learning.ai.client.AiClient;
 import com.example.learning.ai.config.AiProperties;
-import com.example.learning.ai.dto.AnswerExplanationResult;
 import com.example.learning.ai.service.AiExtractionService;
 import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionAiExplanation;
-import com.example.learning.question.entity.QuestionOption;
 import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.QuestionAiExplanationRepository;
 import com.example.learning.question.repository.QuestionOptionRepository;
 import com.example.learning.question.repository.QuestionRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
 
-import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * QuestionAiExplanationService 单元测试
- * 重点测试AI答案解析功能
- *
- * 注意：由于使用中转站API，响应时间较长（首字约1分钟）
- * 测试超时设置为2分钟
+ * AI解析流式服务单元测试（Mock AiClient，不调真实API）。
  */
 @ExtendWith(MockitoExtension.class)
 class QuestionAiExplanationServiceTest {
+
+    private static final Long QUESTION_ID = 1L;
+    private static final String USER_ANSWER = "A";
 
     @Mock
     private QuestionAiExplanationRepository explanationRepository;
@@ -48,270 +47,125 @@ class QuestionAiExplanationServiceTest {
     private QuestionOptionRepository optionRepository;
 
     @Mock
-    private AiExtractionService aiExtractionService;
+    private AiClient aiClient;
 
-    @Mock
-    private ObjectMapper objectMapper;
-
-    @Mock
-    private AiProperties aiProperties;
-
-    @InjectMocks
-    private QuestionAiExplanationService explanationService;
-
-    private Question testQuestion;
-    private QuestionAiExplanation testExplanation;
+    private QuestionAiExplanationService service;
 
     @BeforeEach
     void setUp() {
-        // 准备测试数据
-        testQuestion = new Question();
-        testQuestion.setId(1L);
-        testQuestion.setType(QuestionType.SINGLE);
-        testQuestion.setContent("以下哪个选项是Java的访问修饰符？");
-        testQuestion.setAnswer("C");
-        testQuestion.setAnalysis("Java有四种访问修饰符：public、protected、default、private");
-
-        testExplanation = new QuestionAiExplanation();
-        testExplanation.setId(1L);
-        testExplanation.setQuestionId(1L);
-        testExplanation.setUserAnswer("A");
-        testExplanation.setCorrectAnswer("C");
-        testExplanation.setExplanation("{\"knowledge_points\":[\"Java访问修饰符\",\"封装性\"]," +
-                "\"solution_steps\":[\"识别四种访问修饰符\",\"理解各自作用域\",\"选择正确答案\"]," +
-                "\"why_wrong\":\"选项A不是Java的访问修饰符\",\"correct_answer\":\"C\"," +
-                "\"similar_tip\":\"注意区分访问修饰符和其他关键字\"}");
-        testExplanation.setModelName("gpt-5.5");
-
-        lenient().when(aiProperties.getModel()).thenReturn("gpt-5.5");
-
+        AiProperties properties = new AiProperties();
+        properties.setModel("gpt-5.5");
+        // AiExtractionService 的两个提示词方法不依赖 AiClient，可传 null 构造
+        service = new QuestionAiExplanationService(explanationRepository, questionRepository,
+                optionRepository, new AiExtractionService(null), aiClient, properties);
     }
 
-    /**
-     * 测试：题目不存在时应抛出异常
-     */
-    @Test
-    void testGetExplanation_QuestionNotFound() {
-        // Given
-        when(questionRepository.findById(999L)).thenReturn(Optional.empty());
-
-        // When & Then
-        assertThrows(BusinessException.class, () ->
-                explanationService.getExplanation(999L, "A")
-        );
+    private Question question() {
+        Question question = new Question();
+        question.setId(QUESTION_ID);
+        question.setType(QuestionType.JUDGE);
+        question.setContent("TCP 是无连接协议。");
+        question.setAnswer("F");
+        when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(question));
+        return question;
     }
 
-    /**
-     * 测试：从缓存获取已有的解析
-     */
-    @Test
-    @Timeout(value = 5, unit = TimeUnit.SECONDS)
-    void testGetExplanation_FromCache() {
-        // Given
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "A"))
-                .thenReturn(Optional.of(testExplanation));
-
-        // When
-        QuestionAiExplanation result = explanationService.getExplanation(1L, "A");
-
-        // Then
-        assertNotNull(result);
-        assertEquals(1L, result.getId());
-        assertEquals("A", result.getUserAnswer());
-        assertEquals("C", result.getCorrectAnswer());
-        verify(aiExtractionService, never()).explainAnswer(any(), any(), any(), any());
+    private List<ServerSentEvent<String>> collect() {
+        return service.streamExplanation(QUESTION_ID, USER_ANSWER).collectList().block();
     }
 
-    /**
-     * 测试：生成新的AI解析（模拟，不实际调用API）
-     */
     @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void testGetExplanation_GenerateNew_Mock() throws Exception {
-        // Given
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "B"))
+    void questionNotFound_throws() {
+        when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.streamExplanation(QUESTION_ID, USER_ANSWER));
+
+        assertEquals(ErrorCode.QUESTION_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void markdownCacheHit_emitsCachedAndDone_withoutAiCall() {
+        question();
+        QuestionAiExplanation cached = new QuestionAiExplanation();
+        cached.setExplanation("## 考查知识点\nTCP 面向连接");
+        when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
+                .thenReturn(Optional.of(cached));
+
+        List<ServerSentEvent<String>> events = collect();
+
+        assertEquals(2, events.size());
+        assertEquals("cached", events.get(0).event());
+        assertTrue(events.get(0).data().contains("考查知识点"));
+        assertEquals("done", events.get(1).event());
+        verify(aiClient, never()).chatCompletionStream(anyString(), anyString());
+    }
+
+    @Test
+    void noCache_streamsDeltasAndSavesMarkdown() {
+        question();
+        when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
+        when(aiClient.chatCompletionStream(anyString(), anyString()))
+                .thenReturn(Flux.just("## 考查", "知识点\n", "TCP 面向连接"));
 
-        // 准备选项
-        QuestionOption optionA = new QuestionOption();
-        optionA.setLabel("A");
-        optionA.setContent("final");
+        List<ServerSentEvent<String>> events = collect();
 
-        QuestionOption optionB = new QuestionOption();
-        optionB.setLabel("B");
-        optionB.setContent("static");
+        assertEquals(4, events.size());
+        assertEquals("delta", events.get(0).event());
+        assertEquals("done", events.get(3).event());
 
-        QuestionOption optionC = new QuestionOption();
-        optionC.setLabel("C");
-        optionC.setContent("private");
-
-        when(optionRepository.findByQuestionIdOrderByLabelAsc(1L))
-                .thenReturn(Arrays.asList(optionA, optionB, optionC));
-
-        // Mock AI服务返回 AnswerExplanationResult 对象
-        AnswerExplanationResult mockResult = new AnswerExplanationResult();
-        mockResult.setKnowledgePoints(Arrays.asList("Java访问修饰符", "封装性"));
-        mockResult.setSolutionSteps(Arrays.asList("识别访问修饰符", "理解作用域", "选择正确答案"));
-        mockResult.setWhyWrong("static是修饰符但不是访问修饰符");
-        mockResult.setCorrectAnswer("C");
-        mockResult.setSimilarTip("注意区分访问修饰符和其他修饰符");
-
-        String mockAiResponse = "{\"knowledge_points\":[\"Java访问修饰符\",\"封装性\"]," +
-                "\"solution_steps\":[\"识别访问修饰符\",\"理解作用域\",\"选择正确答案\"]," +
-                "\"why_wrong\":\"static是修饰符但不是访问修饰符\"," +
-                "\"correct_answer\":\"C\"," +
-                "\"similar_tip\":\"注意区分访问修饰符和其他修饰符\"}";
-
-        when(aiExtractionService.explainAnswer(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(mockResult);
-        when(objectMapper.writeValueAsString(any())).thenReturn(mockAiResponse);
-        when(explanationRepository.save(any(QuestionAiExplanation.class)))
-                .thenReturn(testExplanation);
-
-        // When
-        QuestionAiExplanation result = explanationService.getExplanation(1L, "B");
-
-        // Then
-        assertNotNull(result);
-        verify(aiExtractionService, times(1))
-                .explainAnswer(anyString(), anyString(), anyString(), anyString());
-        verify(explanationRepository, times(1)).save(any(QuestionAiExplanation.class));
+        ArgumentCaptor<QuestionAiExplanation> captor = ArgumentCaptor.forClass(QuestionAiExplanation.class);
+        verify(explanationRepository).save(captor.capture());
+        assertEquals("## 考查知识点\nTCP 面向连接", captor.getValue().getExplanation());
+        assertEquals("gpt-5.5", captor.getValue().getModelName());
+        assertEquals("F", captor.getValue().getCorrectAnswer());
     }
 
-    /**
-     * 测试：处理不同题型（多选题）
-     */
     @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void testGetExplanation_MultipleChoice() throws Exception {
-        // Given
-        testQuestion.setType(QuestionType.MULTIPLE);
-        testQuestion.setContent("以下哪些是Java的基本数据类型？");
-        testQuestion.setAnswer("A,B,C");
+    void legacyJsonCache_regeneratesAndOverwritesSameRow() {
+        question();
+        QuestionAiExplanation legacy = new QuestionAiExplanation();
+        legacy.setExplanation("{\"knowledge_points\":[\"旧格式\"]}");
+        when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
+                .thenReturn(Optional.of(legacy));
+        when(aiClient.chatCompletionStream(anyString(), anyString()))
+                .thenReturn(Flux.just("## 新的 Markdown 解析"));
 
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "A,B"))
-                .thenReturn(Optional.empty());
+        List<ServerSentEvent<String>> events = collect();
 
-        QuestionOption optionA = new QuestionOption();
-        optionA.setLabel("A");
-        optionA.setContent("int");
-
-        QuestionOption optionB = new QuestionOption();
-        optionB.setLabel("B");
-        optionB.setContent("double");
-
-        when(optionRepository.findByQuestionIdOrderByLabelAsc(1L))
-                .thenReturn(Arrays.asList(optionA, optionB));
-
-        AnswerExplanationResult mockResult = new AnswerExplanationResult();
-        mockResult.setKnowledgePoints(Arrays.asList("Java基本数据类型"));
-        mockResult.setSolutionSteps(Arrays.asList("识别基本类型"));
-        mockResult.setCorrectAnswer("A,B,C");
-
-        String mockAiResponse = "{\"knowledge_points\":[],\"solution_steps\":[],\"correct_answer\":\"A,B,C\"}";
-        when(aiExtractionService.explainAnswer(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(mockResult);
-        when(objectMapper.writeValueAsString(any())).thenReturn(mockAiResponse);
-        when(explanationRepository.save(any(QuestionAiExplanation.class)))
-                .thenReturn(testExplanation);
-
-        // When
-        QuestionAiExplanation result = explanationService.getExplanation(1L, "A,B");
-
-        // Then
-        assertNotNull(result);
-        verify(aiExtractionService, times(1))
-                .explainAnswer(anyString(), anyString(), anyString(), anyString());
+        assertEquals("delta", events.get(0).event());
+        verify(explanationRepository).save(same(legacy));
+        assertEquals("## 新的 Markdown 解析", legacy.getExplanation());
     }
 
-    /**
-     * 测试：处理判断题
-     */
     @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void testGetExplanation_JudgeQuestion() throws Exception {
-        // Given
-        testQuestion.setType(QuestionType.JUDGE);
-        testQuestion.setContent("Java是面向对象的编程语言");
-        testQuestion.setAnswer("A");
-
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "B"))
+    void aiError_emitsErrorEvent() {
+        question();
+        when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
+        when(aiClient.chatCompletionStream(anyString(), anyString()))
+                .thenReturn(Flux.error(new RuntimeException("中转站限流")));
 
-        AnswerExplanationResult mockResult = new AnswerExplanationResult();
-        mockResult.setKnowledgePoints(Arrays.asList("Java特性"));
-        mockResult.setSolutionSteps(Arrays.asList("理解OOP"));
-        mockResult.setCorrectAnswer("A");
+        List<ServerSentEvent<String>> events = collect();
 
-        String mockAiResponse = "{\"knowledge_points\":[\"Java特性\"],\"solution_steps\":[\"理解OOP\"],\"correct_answer\":\"A\"}";
-        when(aiExtractionService.explainAnswer(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(mockResult);
-        when(objectMapper.writeValueAsString(any())).thenReturn(mockAiResponse);
-        when(explanationRepository.save(any(QuestionAiExplanation.class)))
-                .thenReturn(testExplanation);
-
-        // When
-        QuestionAiExplanation result = explanationService.getExplanation(1L, "B");
-
-        // Then
-        assertNotNull(result);
-        verify(aiExtractionService, times(1))
-                .explainAnswer(
-                        contains("Java是面向对象的编程语言"),
-                        contains("A. 正确"),
-                        eq("B"),
-                        eq("A")
-                );
+        assertEquals(1, events.size());
+        assertEquals("error", events.get(0).event());
+        assertTrue(events.get(0).data().contains("中转站限流"));
+        verify(explanationRepository, never()).save(any());
     }
 
-    /**
-     * 测试：AI服务异常处理
-     */
     @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void testGetExplanation_AiServiceError() {
-        // Given
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "D"))
+    void emptyStream_doesNotCacheBlank() {
+        question();
+        when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
-        when(optionRepository.findByQuestionIdOrderByLabelAsc(1L))
-                .thenReturn(Arrays.asList());
+        when(aiClient.chatCompletionStream(anyString(), anyString())).thenReturn(Flux.empty());
 
-        when(aiExtractionService.explainAnswer(anyString(), anyString(), anyString(), anyString()))
-                .thenThrow(new RuntimeException("API调用失败"));
+        List<ServerSentEvent<String>> events = collect();
 
-        // When & Then
-        assertThrows(RuntimeException.class, () ->
-                explanationService.getExplanation(1L, "D")
-        );
-    }
-
-    /**
-     * 测试：解析结果序列化失败
-     */
-    @Test
-    @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    void testGetExplanation_SerializationError() throws Exception {
-        // Given
-        when(questionRepository.findById(1L)).thenReturn(Optional.of(testQuestion));
-        when(explanationRepository.findByQuestionIdAndUserAnswer(1L, "E"))
-                .thenReturn(Optional.empty());
-        when(optionRepository.findByQuestionIdOrderByLabelAsc(1L))
-                .thenReturn(Arrays.asList());
-
-        AnswerExplanationResult mockResult = new AnswerExplanationResult();
-        when(aiExtractionService.explainAnswer(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(mockResult);
-        when(objectMapper.writeValueAsString(any()))
-                .thenThrow(new com.fasterxml.jackson.core.JsonProcessingException("序列化失败") {});
-
-        // When & Then
-        assertThrows(BusinessException.class, () ->
-                explanationService.getExplanation(1L, "E")
-        );
+        assertEquals(1, events.size());
+        assertEquals("done", events.get(0).event());
+        verify(explanationRepository, never()).save(any());
     }
 }
