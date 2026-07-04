@@ -1,5 +1,7 @@
 # 题库与学习资源智能导入系统 - 启动指南
 
+![CI](https://github.com/Galaxy-Liu-creator/mylearningjob/actions/workflows/ci.yml/badge.svg?branch=feat/question-sets)
+
 ## 📋 系统要求
 
 - **JDK**: 21+
