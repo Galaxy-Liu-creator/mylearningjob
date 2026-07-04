@@ -65,33 +65,17 @@
 
         <!-- AI 解析 -->
         <div class="q-ai">
-          <button
-            type="button"
-            class="ai-toggle"
-            :disabled="aiLoading.has(q.id)"
-            @click="toggleAi(q)"
-          >
+          <button type="button" class="ai-toggle" @click="toggleAi(q)">
             <Sparkles :size="15" :stroke-width="1.75" aria-hidden="true" />
-            {{ aiLoading.has(q.id) ? '生成中…' : aiShown.has(q.id) ? '收起 AI 解析' : 'AI 解析' }}
+            {{ aiShown.has(q.id) ? '收起 AI 解析' : 'AI 解析' }}
           </button>
 
-          <div v-if="aiShown.has(q.id) && aiResults.get(q.id)" class="ai-panel">
-            <div v-if="aiResults.get(q.id)!.explanation.knowledgePoints?.length" class="ai-section">
-              <div class="ai-section-title">📚 知识点</div>
-              <ul class="ai-list">
-                <li v-for="(p, i) in aiResults.get(q.id)!.explanation.knowledgePoints" :key="i">{{ p }}</li>
-              </ul>
-            </div>
-            <div v-if="aiResults.get(q.id)!.explanation.solutionSteps?.length" class="ai-section">
-              <div class="ai-section-title">📝 解题步骤</div>
-              <ol class="ai-list">
-                <li v-for="(s, i) in aiResults.get(q.id)!.explanation.solutionSteps" :key="i">{{ s }}</li>
-              </ol>
-            </div>
-            <div v-if="aiResults.get(q.id)!.explanation.similarTip" class="ai-section">
-              <div class="ai-section-title">💡 举一反三</div>
-              <p class="ai-tip">{{ aiResults.get(q.id)!.explanation.similarTip }}</p>
-            </div>
+          <div v-if="aiShown.has(q.id)" class="ai-panel">
+            <AiExplanationStream
+              :key="q.id"
+              :question-id="q.id"
+              :user-answer="q.answer || q.referenceAnswer || '查看解析'"
+            />
           </div>
         </div>
       </li>
@@ -107,12 +91,13 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Sparkles } from 'lucide-vue-next'
+import AiExplanationStream from '@/components/AiExplanationStream.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import DifficultyStars from '@/components/DifficultyStars.vue'
 import OptionItem from '@/components/OptionItem.vue'
-import { getSetQuestions, getAiExplanation } from '@/api/question'
+import { getSetQuestions } from '@/api/question'
 import { usePracticeStore } from '@/stores/practice'
-import type { AiExplanationVO, QuestionDetailVO } from '@/types/api'
+import type { QuestionDetailVO } from '@/types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -124,8 +109,6 @@ const taskId = computed(() => Number(route.params.taskId))
 const loading = ref(false)
 const questions = ref<QuestionDetailVO[]>([])
 
-const aiResults = ref(new Map<number, AiExplanationVO>())
-const aiLoading = ref(new Set<number>())
 const aiShown = ref(new Set<number>())
 
 onMounted(loadQuestions)
@@ -148,26 +131,11 @@ function isCorrectOption(q: QuestionDetailVO, label: string): boolean {
   return q.answer.split(',').map((s) => s.trim()).includes(label)
 }
 
-async function toggleAi(q: QuestionDetailVO) {
+function toggleAi(q: QuestionDetailVO) {
   if (aiShown.value.has(q.id)) {
     aiShown.value.delete(q.id)
-    return
-  }
-  if (aiResults.value.has(q.id)) {
+  } else {
     aiShown.value.add(q.id)
-    return
-  }
-  aiLoading.value.add(q.id)
-  try {
-    const result = await getAiExplanation(q.id, {
-      userAnswer: q.answer || q.referenceAnswer || '查看解析',
-    })
-    aiResults.value.set(q.id, result)
-    aiShown.value.add(q.id)
-  } catch (error: any) {
-    ElMessage.error(error?.message || 'AI 解析生成失败')
-  } finally {
-    aiLoading.value.delete(q.id)
   }
 }
 

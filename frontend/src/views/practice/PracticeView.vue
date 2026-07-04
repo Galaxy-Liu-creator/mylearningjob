@@ -16,15 +16,15 @@ import {
   X,
 } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
+import AiExplanationStream from '@/components/AiExplanationStream.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import CountdownTimer from '@/components/CountdownTimer.vue'
 import OptionItem from '@/components/OptionItem.vue'
 import QuestionPalette from '@/components/QuestionPalette.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import { usePracticeStore } from '@/stores/practice'
-import { getAiExplanation } from '@/api/question'
 import { cnIndex, questionTypeLabel } from '@/utils/format'
-import type { AiExplanationVO, QuestionType } from '@/types/api'
+import type { QuestionType } from '@/types/api'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
@@ -119,41 +119,19 @@ function isChosen(label: string): boolean {
 }
 
 /* ---------- AI 答案解析 ---------- */
-/** 按题缓存解析结果、加载态与展开态（Map/Set 经 ref 包裹后具备响应式） */
-const explanations = ref(new Map<number, AiExplanationVO>())
-const explanationLoading = ref(new Set<number>())
+/** 展开态（内容与流式状态由 AiExplanationStream 组件自管，后端有 DB 级缓存） */
 const explanationShown = ref(new Set<number>())
-
-function isExplanationLoading(questionId: number): boolean {
-  return explanationLoading.value.has(questionId)
-}
 
 function isExplanationShown(questionId: number): boolean {
   return explanationShown.value.has(questionId)
 }
 
-/** 点击：已展开则收起；已缓存则直接展开；否则拉取后展开 */
-async function fetchExplanation(questionId: number, userAnswer: string): Promise<void> {
+/** 点击：切换展开/收起（组件挂载即流式拉取，命中缓存秒回） */
+function toggleExplanation(questionId: number): void {
   if (explanationShown.value.has(questionId)) {
     explanationShown.value.delete(questionId)
-    return
-  }
-  if (explanations.value.has(questionId)) {
+  } else {
     explanationShown.value.add(questionId)
-    return
-  }
-  explanationLoading.value.add(questionId)
-  try {
-    const result = await getAiExplanation(questionId, {
-      userAnswer,
-      recordId: answerState.value?.recordId ?? undefined,
-    })
-    explanations.value.set(questionId, result)
-    explanationShown.value.add(questionId)
-  } catch {
-    // 请求拦截器已 Toast
-  } finally {
-    explanationLoading.value.delete(questionId)
   }
 }
 
@@ -430,72 +408,19 @@ onBeforeUnmount(() => {
               variant="secondary"
               size="sm"
               block
-              :loading="isExplanationLoading(question.id)"
-              @click="fetchExplanation(question.id, answerState.userAnswer.trim() || '查看解析')"
+              @click="toggleExplanation(question.id)"
             >
               <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
               {{ isExplanationShown(question.id) ? '收起 AI 解析' : 'AI 答案解析' }}
             </AppButton>
 
             <Transition name="reveal">
-              <div v-if="isExplanationShown(question.id) && explanations.get(question.id)" class="explanation-panel">
-                <div class="explanation-section">
-                  <div class="explanation-section-title">
-                    <span class="explanation-icon">📚</span>
-                    本题考点
-                  </div>
-                  <div class="explanation-content">
-                    <ul class="knowledge-list">
-                      <li v-for="(point, idx) in explanations.get(question.id)!.explanation.knowledgePoints" :key="idx">
-                        {{ point }}
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <div class="explanation-section">
-                  <div class="explanation-section-title">
-                    <span class="explanation-icon">📝</span>
-                    解题步骤
-                  </div>
-                  <div class="explanation-content">
-                    <ol class="steps-list">
-                      <li v-for="(step, idx) in explanations.get(question.id)!.explanation.solutionSteps" :key="idx">
-                        {{ step }}
-                      </li>
-                    </ol>
-                  </div>
-                </div>
-
-                <div v-if="explanations.get(question.id)!.explanation.whyWrong && !answerState.correct" class="explanation-section">
-                  <div class="explanation-section-title">
-                    <span class="explanation-icon">❌</span>
-                    错因分析
-                  </div>
-                  <div class="explanation-content explanation-wrong">
-                    {{ explanations.get(question.id)!.explanation.whyWrong }}
-                  </div>
-                </div>
-
-                <div class="explanation-section">
-                  <div class="explanation-section-title">
-                    <span class="explanation-icon">✅</span>
-                    正确答案
-                  </div>
-                  <div class="explanation-content explanation-answer">
-                    <strong>{{ explanations.get(question.id)!.explanation.correctAnswer }}</strong>
-                  </div>
-                </div>
-
-                <div v-if="explanations.get(question.id)!.explanation.similarTip" class="explanation-section">
-                  <div class="explanation-section-title">
-                    <span class="explanation-icon">💡</span>
-                    类似题提醒
-                  </div>
-                  <div class="explanation-content explanation-tip">
-                    {{ explanations.get(question.id)!.explanation.similarTip }}
-                  </div>
-                </div>
+              <div v-if="isExplanationShown(question.id)" class="explanation-panel">
+                <AiExplanationStream
+                  :key="question.id"
+                  :question-id="question.id"
+                  :user-answer="answerState.userAnswer.trim() || '未作答'"
+                />
               </div>
             </Transition>
           </section>

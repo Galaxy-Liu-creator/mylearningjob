@@ -8,7 +8,6 @@ import type {
   RandomPracticeParams,
   SubmitAnswerDTO,
   SubmitResultVO,
-  AiExplanationVO,
 } from '@/types/api'
 
 /** 3.1 分类树（公开） */
@@ -44,12 +43,9 @@ export function getRandomPractice(params: RandomPracticeParams): Promise<Questio
   return get<QuestionDetailVO[]>('/api/practice/random', params)
 }
 
-/** 3.7 AI答案解析 */
-export function getAiExplanation(questionId: number, data: {
-  userAnswer: string
-  recordId?: number
-}): Promise<AiExplanationVO> {
-  return post<AiExplanationVO>(`/api/questions/${questionId}/ai-explanation`, data)
+/** 3.7 AI答案解析（SSE 流式端点，配合 useSseStream 消费） */
+export function aiExplanationStreamUrl(questionId: number): string {
+  return `/api/questions/${questionId}/ai-explanation/stream`
 }
 
 /** 套题题目（practice 不含答案；view 含答案/解析） */
