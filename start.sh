@@ -102,7 +102,7 @@ show_usage() {
     echo ""
     echo "4. 默认学科数据会在首次启动时自动创建"
     echo ""
-    echo "5. API文档位置: docs/题库与学习资源智能导入改造方案.md"
+    echo "5. 项目文档位置: docs/功能实现与技术方案.md"
     echo ""
 }
 
