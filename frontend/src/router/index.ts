@@ -57,6 +57,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '错题本' },
       },
       {
+        path: 'review',
+        name: 'study-review',
+        component: () => import('@/views/study/ReviewView.vue'),
+        meta: { title: '今日复习' },
+      },
+      {
         path: 'records',
         name: 'study-records',
         component: () => import('@/views/study/RecordsView.vue'),

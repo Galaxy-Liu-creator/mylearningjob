@@ -2,6 +2,7 @@
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import {
   BookMarked,
+  CalendarClock,
   CircleX,
   GraduationCap,
   Grid,
@@ -20,6 +21,7 @@ const menus = [
   { to: '/study/dashboard', label: '学习总览', icon: LayoutDashboard },
   { to: '/study/favorites', label: '我的收藏', icon: BookMarked },
   { to: '/study/wrong-book', label: '错题本', icon: CircleX },
+  { to: '/study/review', label: '今日复习', icon: CalendarClock },
   { to: '/study/records', label: '学习记录', icon: History },
   { to: '/import/upload', label: '上传题库', icon: Upload },
   { to: '/study/profile', label: '个人设置', icon: Settings },

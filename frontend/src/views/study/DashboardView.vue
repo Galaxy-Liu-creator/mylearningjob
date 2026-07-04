@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { Play } from 'lucide-vue-next'
 import type { EChartsCoreOption } from 'echarts/core'
 import * as questionApi from '@/api/question'
+import * as reviewApi from '@/api/review'
 import * as studyApi from '@/api/study'
 import ActivityTimeline, { type TimelineItem } from '@/components/ActivityTimeline.vue'
 import AppButton from '@/components/AppButton.vue'
@@ -23,6 +24,8 @@ const practiceStore = usePracticeStore()
 const stats = ref<StudyStatsVO | null>(null)
 const timelineItems = ref<TimelineItem[]>([])
 const recommendations = ref<CategoryVO[]>([])
+const todayReviewCount = ref(0)
+const upcomingDue = ref<reviewApi.DueCountVO[]>([])
 const loading = ref(true)
 const startingId = ref<number | null>(null)
 
@@ -77,15 +80,53 @@ const dailyOption = computed<EChartsCoreOption>(() => {
   }
 })
 
+/* ---------- 未来7日复习到期条形 ---------- */
+const upcomingOption = computed<EChartsCoreOption>(() => {
+  const due = upcomingDue.value
+  return {
+    grid: { left: 8, right: 8, top: 18, bottom: 22 },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: unknown) => {
+        const list = params as { axisValue: string; value: number }[]
+        const first = list[0]
+        if (!first) return ''
+        return `${first.axisValue}<br/>到期 ${first.value} 题`
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: due.map((d, i) => (i === 0 ? '今天' : d.date.slice(5))),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#E2E9E7' } },
+      axisLabel: { color: '#6B807C', fontSize: 10 },
+    },
+    yAxis: { type: 'value', show: false, minInterval: 1 },
+    series: [
+      {
+        name: '到期卡片',
+        type: 'bar',
+        data: due.map((d) => d.count),
+        itemStyle: { color: '#C99845', borderRadius: [3, 3, 0, 0] },
+        barWidth: '45%',
+      },
+    ],
+  }
+})
+
 async function load() {
   loading.value = true
   try {
-    const [statsData, recordsPage, categories] = await Promise.all([
+    const [statsData, recordsPage, categories, todayReview, upcoming] = await Promise.all([
       studyApi.getStudyStats(),
       studyApi.getRecords(1, 5),
       questionApi.getCategories(),
+      reviewApi.getTodayReview(),
+      reviewApi.getUpcomingReview(7),
     ])
     stats.value = statsData
+    todayReviewCount.value = todayReview.length
+    upcomingDue.value = upcoming
     timelineItems.value = recordsPage.records.map((r) => ({
       time: r.createdAt,
       text:
@@ -176,6 +217,17 @@ onMounted(load)
             <EChart :option="dailyOption" height="180px" />
           </section>
 
+          <!-- 未来7日复习到期 -->
+          <section class="dash-block" aria-label="未来7日复习到期分布">
+            <header class="ea-section-head">
+              <div class="ea-section-head__titles">
+                <span class="ea-section-head__label">REVIEW</span>
+                <h2 class="ea-section-head__title">未来 7 日复习到期</h2>
+              </div>
+            </header>
+            <EChart :option="upcomingOption" height="180px" />
+          </section>
+
           <!-- 推荐练习 -->
           <section class="dash-block" aria-label="推荐练习">
             <header class="ea-section-head">
@@ -221,6 +273,15 @@ onMounted(load)
             </header>
             <ActivityTimeline v-if="timelineItems.length" :items="timelineItems" />
             <p v-else class="side-empty">还没有学习动态，去题库开始第一题吧。</p>
+          </section>
+
+          <section class="cta-card review-card" aria-label="今日复习">
+            <h2 class="cta-title font-display">今日复习</h2>
+            <p class="cta-desc">
+              今日待复习 <strong class="review-count font-mono">{{ todayReviewCount }}</strong> 题，
+              SM-2 算法已按遗忘曲线为你排好队。
+            </p>
+            <AppButton variant="gold" @click="router.push('/study/review')">开始复习</AppButton>
           </section>
 
           <section class="cta-card" aria-label="错题攻坚">
@@ -389,6 +450,18 @@ onMounted(load)
   line-height: 24px;
   color: var(--on-dark-muted);
   margin-bottom: 18px;
+}
+
+/* 今日复习 CTA：主色底与错题攻坚卡区分 */
+.review-card {
+  background:
+    radial-gradient(280px 200px at 85% 0%, rgba(42, 128, 116, 0.4), transparent 70%),
+    var(--ink-900);
+}
+
+.review-count {
+  font-size: 20px;
+  color: var(--accent-500);
 }
 
 /* ---------- 响应式 ---------- */
