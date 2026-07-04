@@ -16,6 +16,10 @@ spring:
       hibernate:
         format_sql: true
 
+  # 测试库仍由 ddl-auto 自动建表，不走 Flyway
+  flyway:
+    enabled: false
+
 # AI服务配置（用于集成测试）
 app:
   ai:

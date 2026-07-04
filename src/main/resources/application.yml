@@ -11,11 +11,15 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      # schema 由 Flyway 管理（V1 基线 + 增量脚本），Hibernate 仅做启动期校验
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
         format_sql: true
+  flyway:
+    # 存量库（已有表、无 flyway 历史）首跑时自动打基线并跳过 V1；全新库执行 V1 建表
+    baseline-on-migrate: true
   data:
     redis:
       host: ${REDIS_HOST:localhost}

@@ -26,6 +26,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    // Flyway 数据库迁移（V1 基线 + 后续增量脚本；版本由 Spring Boot BOM 管理）
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-mysql'
     // .env 文件加载（开发环境敏感配置外置）
     implementation 'me.paulschwarz:spring-dotenv:4.0.0'
     // MyBatis：复杂统计聚合 SQL（与 JPA 共存的混合架构）
