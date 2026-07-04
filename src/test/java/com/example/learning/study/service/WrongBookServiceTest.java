@@ -1,5 +1,6 @@
 package com.example.learning.study.service;
 
+import com.example.learning.review.service.ReviewService;
 import com.example.learning.study.repository.WrongQuestionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,9 +10,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -27,11 +30,14 @@ class WrongBookServiceTest {
     @Mock
     private WrongQuestionRepository wrongQuestionRepository;
 
+    @Mock
+    private ReviewService reviewService;
+
     private WrongBookService wrongBookService;
 
     @BeforeEach
     void setUp() {
-        wrongBookService = new WrongBookService(wrongQuestionRepository);
+        wrongBookService = new WrongBookService(wrongQuestionRepository, reviewService);
     }
 
     @Test
@@ -44,11 +50,29 @@ class WrongBookServiceTest {
     }
 
     @Test
+    void applyGradedAnswer_wrong_ensuresReviewCard() {
+        wrongBookService.applyGradedAnswer(USER_ID, QUESTION_ID, false);
+
+        verify(reviewService).ensureCard(USER_ID, QUESTION_ID);
+    }
+
+    @Test
+    void applyGradedAnswer_reviewCardFailure_doesNotBlockWrongBook() {
+        doThrow(new RuntimeException("boom")).when(reviewService).ensureCard(USER_ID, QUESTION_ID);
+
+        assertDoesNotThrow(() -> wrongBookService.applyGradedAnswer(USER_ID, QUESTION_ID, false));
+
+        verify(wrongQuestionRepository)
+                .upsertWrongCount(eq(USER_ID), eq(QUESTION_ID), any(LocalDateTime.class));
+    }
+
+    @Test
     void applyGradedAnswer_correct_marksResolved() {
         wrongBookService.applyGradedAnswer(USER_ID, QUESTION_ID, true);
 
         verify(wrongQuestionRepository).markResolved(USER_ID, QUESTION_ID);
         verify(wrongQuestionRepository, never())
                 .upsertWrongCount(anyLong(), anyLong(), any(LocalDateTime.class));
+        verify(reviewService, never()).ensureCard(anyLong(), anyLong());
     }
 }

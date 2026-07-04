@@ -26,8 +26,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-    // Flyway 数据库迁移（V1 基线 + 后续增量脚本；版本由 Spring Boot BOM 管理）
-    implementation 'org.flywaydb:flyway-core'
+    // Flyway 数据库迁移（V1 基线 + 后续增量脚本；版本由 Spring Boot BOM 管理）。
+    // Boot 4 自动配置已模块化：必须用 starter-flyway 引入 spring-boot-flyway 模块，
+    // 只加 org.flywaydb:flyway-core 时迁移不会执行（静默跳过）。
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-mysql'
     // .env 文件加载（开发环境敏感配置外置）
     implementation 'me.paulschwarz:spring-dotenv:4.0.0'
