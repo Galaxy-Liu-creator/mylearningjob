@@ -25,7 +25,7 @@
 - Create: `.github/workflows/ci.yml`
 - Modify: `README.md`（标题下加徽章）
 
-- [ ] **Step 1: 写 workflow**
+- [x] **Step 1: 写 workflow**
 
 ```yaml
 name: CI
@@ -75,8 +75,8 @@ jobs:
 
 说明：无 `.env` 时 spring-dotenv 静默跳过（ignoreIfMissing 默认真），`DB_PASSWORD` 走 job env；`createDatabaseIfNotExist=true` 自动建库，Flyway 在空库执行全部迁移，contextLoads 即真库验证。
 
-- [ ] **Step 2: README 徽章**：H1 下一行加 `![CI](https://github.com/Galaxy-Liu-creator/mylearningjob/actions/workflows/ci.yml/badge.svg?branch=feat/question-sets)`
-- [ ] **Step 3: 提交并推送，`gh run watch` 或轮询 `gh run list` 确认两 job 绿**（若 gh 不可用，推送后在汇报中注明需网页确认）
+- [x] **Step 2: README 徽章**：H1 下一行加 `![CI](https://github.com/Galaxy-Liu-creator/mylearningjob/actions/workflows/ci.yml/badge.svg?branch=feat/question-sets)`
+- [x] **Step 3: 提交并推送，`gh run watch` 或轮询 `gh run list` 确认两 job 绿**（若 gh 不可用，推送后在汇报中注明需网页确认）
 
 ```bash
 git add .github/workflows/ci.yml README.md
@@ -93,7 +93,7 @@ git push
 **Interfaces:**
 - Produces: `Flux<String> chatCompletionStream(String systemPrompt, String userPrompt)` —— 逐 delta 文本流，过滤控制帧与 [DONE]，错误转 RuntimeException。
 
-- [ ] **Step 1: 抽公共请求构造 + 新增流式方法**（在 `chatCompletion` 旁）
+- [x] **Step 1: 抽公共请求构造 + 新增流式方法**（在 `chatCompletion` 旁）
 
 ```java
     /** 流式调用：逐 delta 发射内容片段（不聚合），供 SSE 透传给前端 */
@@ -119,8 +119,8 @@ git push
 
 同时把 `chatCompletion` 里的请求构造重构为私有 `buildRequest(systemPrompt, userPrompt, jsonMode)`，`appendDelta` 改为基于 `extractDelta` 实现（DRY）。
 
-- [ ] **Step 2: 单测**：`extractDelta` 场景（delta.content / message.content / usage 控制帧 / 非法 JSON→null 不抛）；`chatCompletionStream` 用 MockWebServer 或直接测 `extractDelta`（简化：仅测解析函数，Flux 组装靠 Task 3 端点测试覆盖）。
-- [ ] **Step 3: `./gradlew test` 绿后提交** `feat(ai): AiClient 流式透传方法`
+- [x] **Step 2: 单测**：`extractDelta` 场景（delta.content / message.content / usage 控制帧 / 非法 JSON→null 不抛）；`chatCompletionStream` 用 MockWebServer 或直接测 `extractDelta`（简化：仅测解析函数，Flux 组装靠 Task 3 端点测试覆盖）。
+- [x] **Step 3: `./gradlew test` 绿后提交** `feat(ai): AiClient 流式透传方法`
 
 ### Task 3: AI 解析流式化（后端）
 
@@ -134,8 +134,8 @@ git push
 **Interfaces:**
 - Produces: `Flux<ServerSentEvent<String>> streamExplanation(Long questionId, String userAnswer)`；SSE 事件：`event:cached data:<全文>` 或 `event:delta data:<片段>`×n + `event:done data:`；REST `POST /api/questions/{id}/ai-explanation/stream`（produces text/event-stream，body `{userAnswer}`）。
 
-- [ ] **Step 1**: `AiExtractionService` 新增 `String buildExplanationPrompts(...)`→改为两个方法 `explanationSystemPrompt()`（要求输出分节 Markdown：`## 考查知识点/## 解题步骤/## 错因分析(答对省略)/## 正确答案/## 举一反三`，禁止代码围栏）与 `explanationUserPrompt(content, options, userAnswer, correctAnswer)`（沿用现有拼接）。删除旧 `explainAnswer`。
-- [ ] **Step 2**: `QuestionAiExplanationService.streamExplanation`：
+- [x] **Step 1**: `AiExtractionService` 新增 `String buildExplanationPrompts(...)`→改为两个方法 `explanationSystemPrompt()`（要求输出分节 Markdown：`## 考查知识点/## 解题步骤/## 错因分析(答对省略)/## 正确答案/## 举一反三`，禁止代码围栏）与 `explanationUserPrompt(content, options, userAnswer, correctAnswer)`（沿用现有拼接）。删除旧 `explainAnswer`。
+- [x] **Step 2**: `QuestionAiExplanationService.streamExplanation`：
 
 ```java
     public Flux<ServerSentEvent<String>> streamExplanation(Long questionId, String userAnswer) {
@@ -163,7 +163,7 @@ git push
 ```
 
 `saveExplanation` 落库（复用旧实体字段，`explanation` 存 Markdown；命中旧 JSON 行则更新该行）；`sse(event,data)` 私有工厂。注入 `AiClient`。删除 `getExplanation/generateExplanation/parseExplanation`。
-- [ ] **Step 3**: Controller：删除旧 `POST /questions/{id}/ai-explanation` 与 ExplanationVO，新增：
+- [x] **Step 3**: Controller：删除旧 `POST /questions/{id}/ai-explanation` 与 ExplanationVO，新增：
 
 ```java
     @PostMapping(value = "/questions/{id}/ai-explanation/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -173,8 +173,8 @@ git push
     }
 ```
 
-- [ ] **Step 4**: 重写 `QuestionAiExplanationServiceTest`（StepVerifier：缓存命中两事件、旧 JSON 缓存触发重新生成、delta 流+落库、题目不存在抛异常、AI 错误→error 事件）；集成测试改为聚合 `streamExplanation` 的 delta 拼接非空断言（保持 @Disabled）。
-- [ ] **Step 5**: 全量测试绿，提交 `feat(ai): AI 解析改流式 Markdown(SSE), 缓存兼容旧 JSON 行`
+- [x] **Step 4**: 重写 `QuestionAiExplanationServiceTest`（StepVerifier：缓存命中两事件、旧 JSON 缓存触发重新生成、delta 流+落库、题目不存在抛异常、AI 错误→error 事件）；集成测试改为聚合 `streamExplanation` 的 delta 拼接非空断言（保持 @Disabled）。
+- [x] **Step 5**: 全量测试绿，提交 `feat(ai): AI 解析改流式 Markdown(SSE), 缓存兼容旧 JSON 行`
 
 ### Task 4: 前端流式渲染与接入
 
@@ -182,11 +182,11 @@ git push
 - Create: `frontend/src/composables/useSseStream.ts`、`frontend/src/components/MarkdownStream.vue`、`frontend/src/components/AiExplanationStream.vue`
 - Modify: `frontend/src/api/question.ts`（删 getAiExplanation/AiExplanationVO）、`frontend/src/views/practice/PracticeView.vue`、`frontend/src/views/subject/SubjectSetBrowseView.vue`、`frontend/package.json`
 
-- [ ] **Step 1**: `npm i marked dompurify && npm i -D @types/dompurify`
-- [ ] **Step 2**: `useSseStream(url, body)`：fetch POST + `Authorization: Bearer`，ReadableStream 逐行解析 `event:`/`data:`，按事件回调 `{ onCached, onDelta, onDone, onError }`，返回 `{ start, abort, streaming }`；`data:` 多行合并、`\n\n` 分帧；组件卸载 abort。
-- [ ] **Step 3**: `MarkdownStream.vue`：props `{ text, streaming }`，`marked.parse`+`DOMPurify.sanitize` 渲染，流式中尾部 CSS 光标动画。
-- [ ] **Step 4**: `AiExplanationStream.vue`：props `{ questionId, userAnswer }`，内部管理文本累积与状态，暴露展开即请求；替换 PracticeView 与 SubjectSetBrowseView 的 explanation-panel 区块及其取数逻辑（删 `explanations` Map/AiExplanationVO 依赖，保留展开/收起交互）。
-- [ ] **Step 5**: `npm run build` 绿，提交 `feat(fe): AI 解析流式打字机(useSseStream+Markdown 渲染)`
+- [x] **Step 1**: `npm i marked dompurify && npm i -D @types/dompurify`
+- [x] **Step 2**: `useSseStream(url, body)`：fetch POST + `Authorization: Bearer`，ReadableStream 逐行解析 `event:`/`data:`，按事件回调 `{ onCached, onDelta, onDone, onError }`，返回 `{ start, abort, streaming }`；`data:` 多行合并、`\n\n` 分帧；组件卸载 abort。
+- [x] **Step 3**: `MarkdownStream.vue`：props `{ text, streaming }`，`marked.parse`+`DOMPurify.sanitize` 渲染，流式中尾部 CSS 光标动画。
+- [x] **Step 4**: `AiExplanationStream.vue`：props `{ questionId, userAnswer }`，内部管理文本累积与状态，暴露展开即请求；替换 PracticeView 与 SubjectSetBrowseView 的 explanation-panel 区块及其取数逻辑（删 `explanations` Map/AiExplanationVO 依赖，保留展开/收起交互）。
+- [x] **Step 5**: `npm run build` 绿，提交 `feat(fe): AI 解析流式打字机(useSseStream+Markdown 渲染)`
 
 ### Task 5: SM-2 数据与算法（TDD）
 
@@ -197,7 +197,7 @@ git push
 **Interfaces:**
 - Produces: `Sm2.Result apply(double ef, int intervalDays, int repetition, int quality)`（record Result(ef,intervalDays,repetition)）；`ReviewService.ensureCard(userId,questionId)`（错题建卡/重置）、`gradeCard(userId,cardId,quality)`、`todayCards(userId)`、`upcoming(userId,days)`。
 
-- [ ] **Step 1: V2 迁移**
+- [x] **Step 1: V2 迁移**
 
 ```sql
 CREATE TABLE `review_card` (
@@ -216,7 +216,7 @@ CREATE TABLE `review_card` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-- [ ] **Step 2: Sm2 纯函数 + 先写失败测试**
+- [x] **Step 2: Sm2 纯函数 + 先写失败测试**
 
 ```java
 public final class Sm2 {
@@ -234,9 +234,9 @@ public final class Sm2 {
 ```
 
 测试：q=5 三连（1→6→round(6*EF)）、q=1 重置、EF 下限 1.3、q 越界钳制。
-- [ ] **Step 3: ReviewService**（Mockito 测试先行）：`ensureCard` upsert（存在则重置 due=明天/repetition=0，不存在新建）；`gradeCard` 校验归属→Sm2.apply→落库；`todayCards` 查 `dueDate<=today` 关联题目详情（复用 QuestionService 取题逻辑或 repository 联查）；`upcoming` 按日聚合 count。
-- [ ] **Step 4: 挂接错题流**：`WrongBookStreamConsumer`（或其调用的 service）在记错题处调用 `reviewService.ensureCard(userId, questionId)`（读该消费者源码找准插入点，异常不阻断主流程 try/catch log）。
-- [ ] **Step 5**: 全量测试绿（本地 Flyway 会执行 V2），提交 `feat(review): SM-2 复习卡片(算法+服务+错题流挂接)`
+- [x] **Step 3: ReviewService**（Mockito 测试先行）：`ensureCard` upsert（存在则重置 due=明天/repetition=0，不存在新建）；`gradeCard` 校验归属→Sm2.apply→落库；`todayCards` 查 `dueDate<=today` 关联题目详情（复用 QuestionService 取题逻辑或 repository 联查）；`upcoming` 按日聚合 count。
+- [x] **Step 4: 挂接错题流**：`WrongBookStreamConsumer`（或其调用的 service）在记错题处调用 `reviewService.ensureCard(userId, questionId)`（读该消费者源码找准插入点，异常不阻断主流程 try/catch log）。
+- [x] **Step 5**: 全量测试绿（本地 Flyway 会执行 V2），提交 `feat(review): SM-2 复习卡片(算法+服务+错题流挂接)`
 
 ### Task 6: SM-2 接口与前端
 
@@ -244,9 +244,9 @@ public final class Sm2 {
 - Create: `review/controller/ReviewController.java`、`review/dto/ReviewCardVO.java`、`review/dto/GradeRequest.java`；`frontend/src/api/review.ts`、`frontend/src/views/study/ReviewView.vue`
 - Modify: `frontend/src/router/index.ts`（study children 加 `review`）、`frontend/src/layouts/StudyLayout.vue`（菜单）、`frontend/src/views/study/DashboardView.vue`（待复习卡片+7 日条形图）
 
-- [ ] **Step 1**: REST：`GET /api/review/today` → `List<ReviewCardVO>`（cardId+QuestionDetailVO 练习模式）；`GET /api/review/upcoming?days=7` → `List<{date,count}>`；`POST /api/review/{cardId}/grade` body `{quality}`（1-5 校验）。当前用户从 SecurityContext 取（参照 StudyController 现有写法）。
-- [ ] **Step 2**: ReviewView：队列逐题——客观题选答案提交现有 `/questions/{id}/submit` 判分→对 quality=4/错 1，另有「太简单(5)」按钮；ESSAY 显参考答案+三按钮 记得5/模糊3/忘了1；每题评完调 grade 接口并推进；空队列激励空态。Dashboard 加「今日待复习 N 题」卡（点击跳 /study/review）+ upcoming 7 日 EChart 条形。
-- [ ] **Step 3**: 后端全量测试 + 前端 build 绿，提交 `feat(review): 今日复习页+仪表盘复习看板`
+- [x] **Step 1**: REST：`GET /api/review/today` → `List<ReviewCardVO>`（cardId+QuestionDetailVO 练习模式）；`GET /api/review/upcoming?days=7` → `List<{date,count}>`；`POST /api/review/{cardId}/grade` body `{quality}`（1-5 校验）。当前用户从 SecurityContext 取（参照 StudyController 现有写法）。
+- [x] **Step 2**: ReviewView：队列逐题——客观题选答案提交现有 `/questions/{id}/submit` 判分→对 quality=4/错 1，另有「太简单(5)」按钮；ESSAY 显参考答案+三按钮 记得5/模糊3/忘了1；每题评完调 grade 接口并推进；空队列激励空态。Dashboard 加「今日待复习 N 题」卡（点击跳 /study/review）+ upcoming 7 日 EChart 条形。
+- [x] **Step 3**: 后端全量测试 + 前端 build 绿，提交 `feat(review): 今日复习页+仪表盘复习看板`
 
 ### Task 7: RAG 数据层与检索器
 
@@ -254,7 +254,7 @@ public final class Sm2 {
 - Create: `src/main/resources/db/migration/V3__rag_fulltext.sql`、`assistant/retrieve/Snippet.java`、`assistant/retrieve/Retriever.java`、`assistant/retrieve/FulltextRetriever.java`、`assistant/entity/RagQaLog.java`、`assistant/repository/RagQaLogRepository.java`
 - Test: `assistant/retrieve/FulltextRetrieverTest.java`（JdbcTemplate mock 级）——SQL 正确性由本地/CI 真库 contextLoads + 手工 curl 验证
 
-- [ ] **Step 1: V3 迁移**
+- [x] **Step 1: V3 迁移**
 
 ```sql
 ALTER TABLE `learning_resource_block` ADD FULLTEXT INDEX `ft_block_text` (`title`, `summary`) WITH PARSER ngram;
@@ -272,8 +272,8 @@ CREATE TABLE `rag_qa_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-- [ ] **Step 2**: `Snippet(sourceType, sourceId, resourceId, title, text, score)` record；`Retriever` 接口 `List<Snippet> retrieve(Long subjectId, String query, int topK)`；`FulltextRetriever` 用 `JdbcTemplate`：blocks（join learning_resource 过滤 subject_id+PUBLISHED）与 chunks（join document_import_task 过滤 subject_id）两段 `MATCH(...) AGAINST(? IN NATURAL LANGUAGE MODE)` UNION ALL 按 score 排序 LIMIT topK。
-- [ ] **Step 3**: 本地真库冒烟：`./gradlew test`（Flyway 执行 V3）+ 用 mysql CLI 对现网库跑一条 MATCH 查询确认 ngram 命中中文。提交 `feat(assistant): RAG 数据层(ngram 全文索引+Retriever)`
+- [x] **Step 2**: `Snippet(sourceType, sourceId, resourceId, title, text, score)` record；`Retriever` 接口 `List<Snippet> retrieve(Long subjectId, String query, int topK)`；`FulltextRetriever` 用 `JdbcTemplate`：blocks（join learning_resource 过滤 subject_id+PUBLISHED）与 chunks（join document_import_task 过滤 subject_id）两段 `MATCH(...) AGAINST(? IN NATURAL LANGUAGE MODE)` UNION ALL 按 score 排序 LIMIT topK。
+- [x] **Step 3**: 本地真库冒烟：`./gradlew test`（Flyway 执行 V3）+ 用 mysql CLI 对现网库跑一条 MATCH 查询确认 ngram 命中中文。提交 `feat(assistant): RAG 数据层(ngram 全文索引+Retriever)`
 
 ### Task 8: RAG 问答服务与端点
 
@@ -284,13 +284,13 @@ CREATE TABLE `rag_qa_log` (
 **Interfaces:**
 - Produces: `POST /api/subjects/{id}/assistant/ask`（body `{question, history:[{q,a}]≤3}`，SSE）：先 `event:sources data:<Snippet[] JSON>`，后 delta*n + done；0 命中→`event:answer data:资料中未找到...` + done（不调 LLM）。
 
-- [ ] **Step 1**: AssistantService（Mockito 测试先行：改写失败降级用原句、0 命中短路、prompt 含编号片段、done 后写 rag_qa_log）：
+- [x] **Step 1**: AssistantService（Mockito 测试先行：改写失败降级用原句、0 命中短路、prompt 含编号片段、done 后写 rag_qa_log）：
   1. `rewriteQuery`：`aiClient.chatCompletion(改写系统词, question, false)` try/catch 降级原句，结果截 100 字符；
   2. `retriever.retrieve(subjectId, query, 6)`；空→短路流；
   3. 系统词：只依据资料、引用 `[n]` 标注、未覆盖明说；用户词=编号片段+history 摘要+问题；
   4. `aiClient.chatCompletionStream` 透传，`doOnNext` 聚合，done 时落 `rag_qa_log`。
-- [ ] **Step 2**: Controller 参照 Task 3 写法（`Flux<ServerSentEvent<String>>`）。
-- [ ] **Step 3**: 全量测试绿，提交 `feat(assistant): RAG 学科问答(查询改写+全文检索+流式引用回答)`
+- [x] **Step 2**: Controller 参照 Task 3 写法（`Flux<ServerSentEvent<String>>`）。
+- [x] **Step 3**: 全量测试绿，提交 `feat(assistant): RAG 学科问答(查询改写+全文检索+流式引用回答)`
 
 ### Task 9: AI 助教前端
 
@@ -298,14 +298,14 @@ CREATE TABLE `rag_qa_log` (
 - Create: `frontend/src/api/assistant.ts`、`frontend/src/views/subject/SubjectAssistantView.vue`
 - Modify: `frontend/src/router/index.ts`（subjects/:id children 加 `assistant`）、`frontend/src/views/subject/SubjectDetailView.vue`（标签页加「AI 助教」）
 
-- [ ] **Step 1**: 页面：对话式布局（问题输入+历史气泡），回答用 `MarkdownStream` 流式渲染；`sources` 事件先到→渲染引用卡（标题+摘要，block 类型可跳资源详情 `/subjects/{sid}/resources/{rid}`）；`[n]` 引用标注与卡片编号对应；保留最近 3 轮作为 history 传参；复用 `useSseStream`。
-- [ ] **Step 2**: `npm run build` 绿，提交 `feat(fe): 学科 AI 助教(流式问答+引用溯源)`
+- [x] **Step 1**: 页面：对话式布局（问题输入+历史气泡），回答用 `MarkdownStream` 流式渲染；`sources` 事件先到→渲染引用卡（标题+摘要，block 类型可跳资源详情 `/subjects/{sid}/resources/{rid}`）；`[n]` 引用标注与卡片编号对应；保留最近 3 轮作为 history 传参；复用 `useSseStream`。
+- [x] **Step 2**: `npm run build` 绿，提交 `feat(fe): 学科 AI 助教(流式问答+引用溯源)`
 
 ### Task 10: 收尾回归与文档
 
-- [ ] **Step 1**: `./gradlew clean test` + `npm run build` 全绿；四条演示路径人工核对代码完整性。
-- [ ] **Step 2**: `docs/功能实现与技术方案.md`：AI 集成章补「流式透传/RAG 问答」小节、新增「间隔重复复习」小节、13 章状态表更新；README 核心功能列表补三行。
-- [ ] **Step 3**: 提交计划勾选与文档，`git push`，确认 CI 绿（gh 或注明网页确认）。
+- [x] **Step 1**: `./gradlew clean test` + `npm run build` 全绿；四条演示路径人工核对代码完整性。
+- [x] **Step 2**: `docs/功能实现与技术方案.md`：AI 集成章补「流式透传/RAG 问答」小节、新增「间隔重复复习」小节、13 章状态表更新；README 核心功能列表补三行。
+- [x] **Step 3**: 提交计划勾选与文档，`git push`，确认 CI 绿（gh 或注明网页确认）。
 
 ---
 
