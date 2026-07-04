@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.List;
@@ -38,6 +39,70 @@ public class AiClient {
      * @return AI返回的内容
      */
     public String chatCompletion(String systemPrompt, String userPrompt, boolean jsonMode) {
+        ChatCompletionRequest request = buildRequest(systemPrompt, userPrompt, jsonMode);
+
+        log.debug("调用AI API(stream), model={}, jsonMode={}", aiProperties.getModel(), jsonMode);
+
+        try {
+            StringBuilder content = new StringBuilder();
+
+            aiWebClient.post()
+                    .uri("/v1/chat/completions")
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToFlux(String.class)
+                    .timeout(Duration.ofMillis(aiProperties.getTimeout()))
+                    .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
+                    .doOnNext(data -> {
+                        String delta = extractDelta(data);
+                        if (delta != null) {
+                            content.append(delta);
+                        }
+                    })
+                    .blockLast();
+
+            if (content.isEmpty()) {
+                throw new RuntimeException("AI API返回空响应");
+            }
+
+            log.debug("AI返回内容长度: {}", content.length());
+            return content.toString();
+        } catch (WebClientResponseException e) {
+            // 中转站错误（如 403 客户端限制、余额不足）会把原因放在响应体里，单独记录便于排查
+            log.error("调用AI API失败: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString(), e);
+            throw new RuntimeException("AI服务调用失败: " + e.getStatusCode() + " " + e.getResponseBodyAsString(), e);
+        } catch (Exception e) {
+            log.error("调用AI API失败", e);
+            throw new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 流式调用：逐 delta 发射内容片段（不聚合），供 SSE 透传给前端。
+     * 错误统一转 RuntimeException，由调用方决定如何呈现。
+     */
+    public Flux<String> chatCompletionStream(String systemPrompt, String userPrompt) {
+        ChatCompletionRequest request = buildRequest(systemPrompt, userPrompt, false);
+        log.debug("调用AI API(stream-passthrough), model={}", aiProperties.getModel());
+        return aiWebClient.post()
+                .uri("/v1/chat/completions")
+                .accept(MediaType.TEXT_EVENT_STREAM)
+                .bodyValue(request)
+                .retrieve()
+                .bodyToFlux(String.class)
+                .timeout(Duration.ofMillis(aiProperties.getTimeout()))
+                .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
+                .mapNotNull(this::extractDelta)
+                .filter(s -> !s.isEmpty())
+                .onErrorMap(e -> {
+                    log.error("AI流式调用失败", e);
+                    return new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
+                });
+    }
+
+    /** 统一构造 Chat Completion 请求体（gpt-5 系参数适配集中在此） */
+    private ChatCompletionRequest buildRequest(String systemPrompt, String userPrompt, boolean jsonMode) {
         ChatCompletionRequest.ChatCompletionRequestBuilder requestBuilder = ChatCompletionRequest.builder()
                 .model(aiProperties.getModel())
                 // gpt-5 系列仅支持默认 temperature=1
@@ -61,65 +126,36 @@ public class AiClient {
                     .type("json_object")
                     .build());
         }
-
-        ChatCompletionRequest request = requestBuilder.build();
-
-        log.debug("调用AI API(stream), model={}, jsonMode={}", aiProperties.getModel(), jsonMode);
-
-        try {
-            StringBuilder content = new StringBuilder();
-
-            aiWebClient.post()
-                    .uri("/v1/chat/completions")
-                    .accept(MediaType.TEXT_EVENT_STREAM)
-                    .bodyValue(request)
-                    .retrieve()
-                    .bodyToFlux(String.class)
-                    .timeout(Duration.ofMillis(aiProperties.getTimeout()))
-                    .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
-                    .doOnNext(data -> appendDelta(content, data))
-                    .blockLast();
-
-            if (content.isEmpty()) {
-                throw new RuntimeException("AI API返回空响应");
-            }
-
-            log.debug("AI返回内容长度: {}", content.length());
-            return content.toString();
-        } catch (WebClientResponseException e) {
-            // 中转站错误（如 403 客户端限制、余额不足）会把原因放在响应体里，单独记录便于排查
-            log.error("调用AI API失败: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString(), e);
-            throw new RuntimeException("AI服务调用失败: " + e.getStatusCode() + " " + e.getResponseBodyAsString(), e);
-        } catch (Exception e) {
-            log.error("调用AI API失败", e);
-            throw new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
-        }
+        return requestBuilder.build();
     }
 
     /**
-     * 解析单个SSE chunk，把增量文本累加到结果里。
+     * 解析单个SSE chunk，提取增量文本。
      * 兼容 OpenAI 流式格式（choices[0].delta.content）与个别网关
      * 直接下发完整 message 的情况（choices[0].message.content）。
+     *
+     * @return 增量文本；控制帧（usage 等）或无法解析时返回 null
      */
-    private void appendDelta(StringBuilder content, String data) {
+    String extractDelta(String data) {
         try {
             JsonNode node = objectMapper.readTree(data);
             JsonNode choices = node.path("choices");
             if (!choices.isArray() || choices.isEmpty()) {
-                return; // usage 等控制帧，忽略
+                return null; // usage 等控制帧，忽略
             }
             JsonNode first = choices.get(0);
             JsonNode delta = first.path("delta").path("content");
             if (delta.isTextual()) {
-                content.append(delta.asText());
-                return;
+                return delta.asText();
             }
             JsonNode message = first.path("message").path("content");
             if (message.isTextual()) {
-                content.append(message.asText());
+                return message.asText();
             }
+            return null;
         } catch (JsonProcessingException e) {
             log.warn("跳过无法解析的SSE数据块: {}", data);
+            return null;
         }
     }
 
