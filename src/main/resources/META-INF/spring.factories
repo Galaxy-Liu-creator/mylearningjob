@@ -1,0 +1,4 @@
+# Spring Boot 4 扩展点注册（bootRun/正式启动链路；@SpringBootTest 不经此处，
+# 测试侧由 LearningApplicationTests 显式挂 DotenvApplicationInitializer）
+org.springframework.boot.EnvironmentPostProcessor=\
+com.example.learning.config.DotenvEnvironmentPostProcessor
