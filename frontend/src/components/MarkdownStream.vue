@@ -2,7 +2,6 @@
   <div class="md-stream">
     <!-- eslint-disable-next-line vue/no-v-html — 内容经 DOMPurify 消毒 -->
     <div class="md-body" v-html="html" />
-    <span v-if="streaming" class="md-cursor" aria-hidden="true" />
   </div>
 </template>
 
@@ -13,7 +12,6 @@ import DOMPurify from 'dompurify'
 
 const props = defineProps<{
   text: string
-  streaming?: boolean
 }>()
 
 const html = computed(() =>
@@ -65,28 +63,5 @@ const html = computed(() =>
   border-radius: 4px;
   background: var(--primary-50, #eef6f4);
   font-size: 13px;
-}
-
-/* 流式打字机光标 */
-.md-cursor {
-  display: inline-block;
-  width: 8px;
-  height: 16px;
-  margin-left: 2px;
-  vertical-align: -2px;
-  background: var(--primary-500, #2a8074);
-  animation: md-cursor-blink 0.9s steps(1) infinite;
-}
-
-@keyframes md-cursor-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .md-cursor {
-    animation: none;
-  }
 }
 </style>

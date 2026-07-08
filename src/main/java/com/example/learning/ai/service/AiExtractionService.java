@@ -10,12 +10,12 @@ import org.springframework.stereotype.Service;
 /**
  * AI抽取服务
  */
-@Service
-@RequiredArgsConstructor
-@Slf4j
+@Service // 服务层注解
+@RequiredArgsConstructor // 依赖注入构造器
+@Slf4j // 日志记录器
 public class AiExtractionService {
 
-    private final AiClient aiClient;
+    private final AiClient aiClient; // AI客户端
 
     /**
      * 从文本中抽取题目

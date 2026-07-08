@@ -8,7 +8,7 @@
       <span class="ai-pending-dot" aria-hidden="true" />
       AI 正在思考…
     </div>
-    <MarkdownStream v-else :text="text" :streaming="streaming" />
+    <MarkdownStream v-else :text="text" />
   </div>
 </template>
 

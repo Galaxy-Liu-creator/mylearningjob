@@ -1,7 +1,7 @@
 package com.example.learning.ai.client;
 
 import com.example.learning.ai.config.AiProperties;
-import com.example.learning.ai.dto.ChatCompletionRequest;
+import com.example.learning.ai.dto.AnthropicMessageRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +18,7 @@ import java.util.List;
 
 /**
  * AI客户端，封装中转站API调用。
+ * 中转站（anyrouter.top）为 Anthropic 原生端点，走 /v1/messages（非 OpenAI /v1/chat/completions）。
  * 统一使用流式（SSE）请求：中转站网关对非流式长请求约 60s 即返回 504，
  * 流式连接持续有数据传输，可支撑长文档抽取这类分钟级生成任务。
  */
@@ -35,31 +36,19 @@ public class AiClient {
      *
      * @param systemPrompt 系统提示词
      * @param userPrompt   用户提示词
-     * @param jsonMode     是否启用JSON模式
+     * @param jsonMode     是否期望JSON输出（Anthropic 无 response_format，仅靠提示词约束，此参数保留兼容）
      * @return AI返回的内容
      */
     public String chatCompletion(String systemPrompt, String userPrompt, boolean jsonMode) {
-        ChatCompletionRequest request = buildRequest(systemPrompt, userPrompt, jsonMode);
+        AnthropicMessageRequest request = buildRequest(systemPrompt, userPrompt);
 
         log.debug("调用AI API(stream), model={}, jsonMode={}", aiProperties.getModel(), jsonMode);
 
         try {
             StringBuilder content = new StringBuilder();
 
-            aiWebClient.post()
-                    .uri("/v1/chat/completions")
-                    .accept(MediaType.TEXT_EVENT_STREAM)
-                    .bodyValue(request)
-                    .retrieve()
-                    .bodyToFlux(String.class)
-                    .timeout(Duration.ofMillis(aiProperties.getTimeout()))
-                    .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
-                    .doOnNext(data -> {
-                        String delta = extractDelta(data);
-                        if (delta != null) {
-                            content.append(delta);
-                        }
-                    })
+            streamDeltas(request)
+                    .doOnNext(content::append)
                     .blockLast();
 
             if (content.isEmpty()) {
@@ -83,62 +72,95 @@ public class AiClient {
      * 错误统一转 RuntimeException，由调用方决定如何呈现。
      */
     public Flux<String> chatCompletionStream(String systemPrompt, String userPrompt) {
-        ChatCompletionRequest request = buildRequest(systemPrompt, userPrompt, false);
+        return chatCompletionStream(systemPrompt, (Object) userPrompt);
+    }
+
+    /**
+     * 流式调用（多模态）：userContent 为 String（纯文本）或 content block 列表
+     * （{@link AnthropicMessageRequest.TextBlock} / {@link AnthropicMessageRequest.ImageBlock}）。
+     */
+    public Flux<String> chatCompletionStream(String systemPrompt, Object userContent) {
+        AnthropicMessageRequest request = buildRequest(systemPrompt, userContent);
         log.debug("调用AI API(stream-passthrough), model={}", aiProperties.getModel());
-        return aiWebClient.post()
-                .uri("/v1/chat/completions")
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .bodyValue(request)
-                .retrieve()
-                .bodyToFlux(String.class)
-                .timeout(Duration.ofMillis(aiProperties.getTimeout()))
-                .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
-                .mapNotNull(this::extractDelta)
-                .filter(s -> !s.isEmpty())
+        return streamDeltas(request)
                 .onErrorMap(e -> {
                     log.error("AI流式调用失败", e);
                     return new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
                 });
     }
 
-    /** 统一构造 Chat Completion 请求体（gpt-5 系参数适配集中在此） */
-    private ChatCompletionRequest buildRequest(String systemPrompt, String userPrompt, boolean jsonMode) {
-        ChatCompletionRequest.ChatCompletionRequestBuilder requestBuilder = ChatCompletionRequest.builder()
-                .model(aiProperties.getModel())
-                // gpt-5 系列仅支持默认 temperature=1
-                .temperature(1.0)
-                // gpt-5 系列用 max_completion_tokens；JSON 输出可能很长，给足空间避免截断
-                .maxCompletionTokens(16384)
-                .stream(true)
-                .messages(List.of(
-                        ChatCompletionRequest.Message.builder()
-                                .role("system")
-                                .content(systemPrompt)
-                                .build(),
-                        ChatCompletionRequest.Message.builder()
-                                .role("user")
-                                .content(userPrompt)
-                                .build()
-                ));
+    /** 发起流式请求并解析为增量文本流；message_stop 帧后主动完结，不依赖网关断开连接 */
+    private Flux<String> streamDeltas(AnthropicMessageRequest request) {
+        return aiWebClient.post()
+                .uri("/v1/messages")
+                .accept(MediaType.TEXT_EVENT_STREAM)
+                .bodyValue(request)
+                .retrieve()
+                .bodyToFlux(String.class)
+                .timeout(Duration.ofMillis(aiProperties.getTimeout()))
+                // 部分网关发送 message_stop 后仍挂住连接，导致流迟迟不 complete、
+                // 下游 SSE 不结束（前端表现为回答完还在"等待输入"）：这里主动完结
+                .takeUntil(this::isMessageStop)
+                .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
+                .mapNotNull(this::extractDelta)
+                .filter(s -> !s.isEmpty());
+    }
 
-        if (jsonMode) {
-            requestBuilder.responseFormat(ChatCompletionRequest.ResponseFormat.builder()
-                    .type("json_object")
-                    .build());
+    /** 统一构造 Anthropic Messages 请求体（userContent：String 或 content block 列表） */
+    private AnthropicMessageRequest buildRequest(String systemPrompt, Object userContent) {
+        return AnthropicMessageRequest.builder()
+                .model(aiProperties.getModel())
+                // system 是顶层字段，不能塞进 messages（Anthropic 只接受 user/assistant 角色）
+                .system(systemPrompt)
+                .messages(List.of(
+                        AnthropicMessageRequest.Message.builder()
+                                .role("user")
+                                .content(userContent)
+                                .build()
+                ))
+                // Anthropic 必填；JSON 抽取输出可能很长，给足空间避免截断
+                .maxTokens(16384)
+                .temperature(1.0)
+                .stream(true)
+                .build();
+    }
+
+    /** 是否为 Anthropic 流结束帧（message_stop） */
+    boolean isMessageStop(String data) {
+        if (data == null || !data.contains("message_stop")) {
+            return false;
         }
-        return requestBuilder.build();
+        try {
+            return "message_stop".equals(objectMapper.readTree(data).path("type").asText(""));
+        } catch (JsonProcessingException e) {
+            return false;
+        }
     }
 
     /**
      * 解析单个SSE chunk，提取增量文本。
-     * 兼容 OpenAI 流式格式（choices[0].delta.content）与个别网关
-     * 直接下发完整 message 的情况（choices[0].message.content）。
+     * 主解析 Anthropic 流式格式（content_block_delta -> delta.text）；
+     * 兼容个别网关下发的 OpenAI 格式（choices[0].delta.content / message.content）。
      *
-     * @return 增量文本；控制帧（usage 等）或无法解析时返回 null
+     * @return 增量文本；控制帧（message_start / ping / usage 等）或无法解析时返回 null
      */
     String extractDelta(String data) {
         try {
             JsonNode node = objectMapper.readTree(data);
+
+            // Anthropic：仅 content_block_delta 携带文本增量，其余事件（message_start、
+            // content_block_start/stop、message_delta/stop、ping）忽略
+            String type = node.path("type").asText("");
+            if ("content_block_delta".equals(type)) {
+                JsonNode text = node.path("delta").path("text");
+                return text.isTextual() ? text.asText() : null;
+            }
+            if (type.startsWith("message_") || type.startsWith("content_block_")
+                    || "ping".equals(type)) {
+                return null; // Anthropic 控制帧
+            }
+
+            // 兼容 OpenAI 流式格式
             JsonNode choices = node.path("choices");
             if (!choices.isArray() || choices.isEmpty()) {
                 return null; // usage 等控制帧，忽略

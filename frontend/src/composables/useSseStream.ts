@@ -40,17 +40,24 @@ export function useSseStream() {
       const reader = resp.body.getReader()
       const decoder = new TextDecoder()
       let buffer = ''
-      for (;;) {
+      let ended = false
+      while (!ended) {
         const { done, value } = await reader.read()
         if (done) break
         buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
         // SSE 以空行分帧
         let sep = buffer.indexOf('\n\n')
         while (sep >= 0) {
-          handleFrame(buffer.slice(0, sep), cb)
+          ended = handleFrame(buffer.slice(0, sep), cb)
           buffer = buffer.slice(sep + 2)
+          if (ended) break
           sep = buffer.indexOf('\n\n')
         }
+      }
+      if (ended) {
+        // 服务端已宣告结束（done/error 事件）：主动断开，
+        // 不等连接关闭（部分网关会挂住连接导致 streaming 永不复位）
+        reader.cancel().catch(() => {})
       }
     } catch (e) {
       const err = e as { name?: string; message?: string }
@@ -63,7 +70,8 @@ export function useSseStream() {
     }
   }
 
-  function handleFrame(frame: string, cb: SseCallbacks): void {
+  /** 处理单个 SSE 帧；返回是否为终止事件（done/error 之后服务端不再发数据） */
+  function handleFrame(frame: string, cb: SseCallbacks): boolean {
     let event = 'message'
     const dataLines: string[] = []
     for (const line of frame.split('\n')) {
@@ -76,6 +84,7 @@ export function useSseStream() {
     }
     // 多行 data 按规范以 \n 连接（还原 delta 里的换行）
     cb.onEvent(event, dataLines.join('\n'))
+    return event === 'done' || event === 'error'
   }
 
   function abort(): void {
