@@ -57,6 +57,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '错题本' },
       },
       {
+        path: 'wrong-book/set/:taskId',
+        name: 'study-wrong-set',
+        component: () => import('@/views/study/WrongSetDetailView.vue'),
+        meta: { title: '套题错题' },
+      },
+      {
         path: 'review',
         name: 'study-review',
         component: () => import('@/views/study/ReviewView.vue'),
@@ -67,6 +73,12 @@ const routes: RouteRecordRaw[] = [
         name: 'study-records',
         component: () => import('@/views/study/RecordsView.vue'),
         meta: { title: '学习记录' },
+      },
+      {
+        path: 'records/set/:taskId',
+        name: 'study-record-set',
+        component: () => import('@/views/study/RecordSetDetailView.vue'),
+        meta: { title: '套题记录' },
       },
       {
         path: 'profile',
@@ -217,10 +229,22 @@ const routes: RouteRecordRaw[] = [
             meta: { title: '错题本' },
           },
           {
+            path: 'wrong-book/set/:taskId',
+            name: 'subject-wrong-set',
+            component: () => import('@/views/study/WrongSetDetailView.vue'),
+            meta: { title: '套题错题' },
+          },
+          {
             path: 'records',
             name: 'subject-records',
             component: () => import('@/views/subject/SubjectRecordsView.vue'),
             meta: { title: '学习记录' },
+          },
+          {
+            path: 'records/set/:taskId',
+            name: 'subject-record-set',
+            component: () => import('@/views/study/RecordSetDetailView.vue'),
+            meta: { title: '套题记录' },
           },
         ],
       },

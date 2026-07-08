@@ -9,9 +9,11 @@ import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.AnswerRecordRepository;
 import com.example.learning.question.repository.CategoryRepository;
 import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.study.dto.WrongQuestionItemVO;
 import com.example.learning.study.entity.UserFavorite;
 import com.example.learning.study.entity.WrongQuestion;
+import com.example.learning.study.mapper.StudySetMapper;
 import com.example.learning.study.mapper.StudyStatsMapper;
 import com.example.learning.study.repository.UserFavoriteRepository;
 import com.example.learning.study.repository.WrongQuestionRepository;
@@ -65,6 +67,12 @@ class StudyServiceTest {
     private StudyStatsMapper studyStatsMapper;
 
     @Mock
+    private StudySetMapper studySetMapper;
+
+    @Mock
+    private DocumentImportTaskRepository taskRepository;
+
+    @Mock
     private SubjectService subjectService;
 
     private StudyService studyService;
@@ -73,7 +81,7 @@ class StudyServiceTest {
     void setUp() {
         studyService = new StudyService(favoriteRepository, wrongQuestionRepository,
                 answerRecordRepository, questionRepository, categoryRepository,
-                studyStatsMapper, subjectService);
+                studyStatsMapper, studySetMapper, taskRepository, subjectService);
     }
 
     private Question question(Long id, Integer status) {

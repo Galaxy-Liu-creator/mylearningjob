@@ -15,6 +15,11 @@ export function getCategories(): Promise<CategoryVO[]> {
   return get<CategoryVO[]>('/api/categories')
 }
 
+/** 3.1b 新建分类（登录用户，用于上传资料时自定义分类）；返回新分类 id */
+export function createCategory(name: string, parentId?: number): Promise<{ id: number }> {
+  return post<{ id: number }>('/api/categories', { name, parentId })
+}
+
 /** 3.2 题目分页列表 */
 export function getQuestions(params: QuestionQueryParams): Promise<Page<QuestionBriefVO>> {
   return get<Page<QuestionBriefVO>>('/api/questions', params)

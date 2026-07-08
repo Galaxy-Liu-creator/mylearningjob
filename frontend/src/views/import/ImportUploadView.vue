@@ -10,7 +10,14 @@
 
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
         <el-form-item label="选择学科" prop="subjectId">
-          <el-select v-model="form.subjectId" placeholder="请选择学科" style="width: 100%">
+          <el-select
+            v-model="form.subjectId"
+            placeholder="选择已有学科，或输入新名称创建"
+            filterable
+            allow-create
+            default-first-option
+            style="width: 100%"
+          >
             <el-option
               v-for="subject in subjects"
               :key="subject.id"
@@ -18,17 +25,27 @@
               :value="subject.id"
             />
           </el-select>
+          <div class="type-hint">可从下拉选择已有学科，或直接输入新名称回车创建。</div>
         </el-form-item>
 
         <el-form-item label="选择分类" prop="categoryId">
-          <el-cascader
+          <el-select
             v-model="form.categoryId"
-            :options="categories"
-            :props="{ value: 'id', label: 'name', children: 'children', emitPath: false }"
-            placeholder="请选择分类（可选）"
+            placeholder="选择已有分类，或输入新名称创建（可选）"
+            filterable
+            allow-create
             clearable
+            default-first-option
             style="width: 100%"
-          />
+          >
+            <el-option
+              v-for="c in flatCategories"
+              :key="c.id"
+              :label="c.label"
+              :value="c.id"
+            />
+          </el-select>
+          <div class="type-hint">可选择已有分类，或输入新名称创建（新分类为顶级分类）。</div>
         </el-form-item>
 
         <el-form-item label="导入类型" prop="importType">
@@ -106,8 +123,8 @@
 import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules, type UploadUserFile } from 'element-plus'
-import { getSubjects } from '@/api/subject'
-import { getCategories } from '@/api/question'
+import { getSubjects, createSubject } from '@/api/subject'
+import { getCategories, createCategory } from '@/api/question'
 import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/api/import'
 import type { SubjectVO, CategoryVO } from '@/api/subject'
 import type { ImportTaskVO, ImportType } from '@/api/import'
@@ -125,11 +142,24 @@ const processing = ref(false)
 const currentTask = ref<ImportTaskVO | null>(null)
 
 const form = reactive({
-  subjectId: undefined as number | undefined,
-  categoryId: undefined as number | undefined,
+  // 值可能是已有 id（number）或用户新输入的名称（string，allow-create）
+  subjectId: undefined as number | string | undefined,
+  categoryId: undefined as number | string | undefined,
   importType: 'QUESTION_BANK' as ImportType,
   fileName: '',
   fileUrl: '',
+})
+
+/** 分类树拍平为「父 / 子」下拉选项，供 allow-create 下拉选择 */
+const flatCategories = computed(() => {
+  const out: { id: number; label: string }[] = []
+  for (const top of categories.value) {
+    out.push({ id: top.id, label: top.name })
+    for (const child of top.children ?? []) {
+      out.push({ id: child.id, label: `${top.name} / ${child.name}` })
+    }
+  }
+  return out
 })
 
 const rules: FormRules = {

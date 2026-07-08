@@ -12,8 +12,10 @@ export interface CreateImportTaskRequest {
   fileName: string
   fileUrl: string
   importType: ImportType
-  subjectId: number
-  categoryId?: number
+  /** 已有学科传 id（number）；allow-create 输入新名称时传名称（string） */
+  subjectId: number | string
+  /** 已有分类传 id（number）；allow-create 输入新名称时传名称（string） */
+  categoryId?: number | string
 }
 
 export interface ImportTaskVO {

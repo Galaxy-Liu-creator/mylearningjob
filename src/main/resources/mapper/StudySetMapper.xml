@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.learning.study.mapper.StudySetMapper">
+
+    <!-- record DTO 走 constructor 映射（无 setter）；task_id 可空 = 散题 -->
+    <resultMap id="recordSetGroupMap" type="com.example.learning.study.dto.RecordSetGroupVO">
+        <constructor>
+            <arg column="task_id" javaType="java.lang.Long"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="record_count" javaType="_long"/>
+            <arg column="correct_count" javaType="_long"/>
+            <arg column="last_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="wrongSetGroupMap" type="com.example.learning.study.dto.WrongSetGroupVO">
+        <constructor>
+            <arg column="task_id" javaType="java.lang.Long"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="wrong_count" javaType="_long"/>
+            <arg column="last_wrong_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <!-- 答题记录按套题分组：散题（source_file_url 无匹配已发布套题）汇总为 task_id 为 NULL 的一组 -->
+    <select id="selectRecordSets" resultMap="recordSetGroupMap">
+        select t.id                                                        as task_id,
+               t.file_name                                                 as name,
+               count(*)                                                    as record_count,
+               coalesce(sum(case when ar.is_correct = 1 then 1 else 0 end), 0) as correct_count,
+               max(ar.created_at)                                          as last_at
+        from answer_record ar
+                 join question q on q.id = ar.question_id
+                 left join document_import_task t
+                           on t.file_url = q.source_file_url
+                               and t.import_type = 'QUESTION_BANK'
+                               and t.status = 'PUBLISHED'
+        where ar.user_id = #{userId}
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            and q.category_id in
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        group by t.id, t.file_name
+        order by last_at desc
+    </select>
+
+    <!-- 错题按套题分组 -->
+    <select id="selectWrongSets" resultMap="wrongSetGroupMap">
+        select t.id            as task_id,
+               t.file_name     as name,
+               count(*)        as wrong_count,
+               max(w.last_wrong_at) as last_wrong_at
+        from wrong_question w
+                 join question q on q.id = w.question_id
+                 left join document_import_task t
+                           on t.file_url = q.source_file_url
+                               and t.import_type = 'QUESTION_BANK'
+                               and t.status = 'PUBLISHED'
+        where w.user_id = #{userId}
+        <if test="resolved != null">
+            and w.resolved = #{resolved}
+        </if>
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            and q.category_id in
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        group by t.id, t.file_name
+        order by last_wrong_at desc
+    </select>
+
+    <!-- 散题题目 id（有答题记录、但 source_file_url 匹配不到已发布套题） -->
+    <select id="selectRecordUngroupedQuestionIds" resultType="java.lang.Long">
+        select distinct ar.question_id
+        from answer_record ar
+                 join question q on q.id = ar.question_id
+                 left join document_import_task t
+                           on t.file_url = q.source_file_url
+                               and t.import_type = 'QUESTION_BANK'
+                               and t.status = 'PUBLISHED'
+        where ar.user_id = #{userId}
+          and t.id is null
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            and q.category_id in
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+    </select>
+
+    <!-- 散题题目 id（有错题记录、但 source_file_url 匹配不到已发布套题） -->
+    <select id="selectWrongUngroupedQuestionIds" resultType="java.lang.Long">
+        select distinct w.question_id
+        from wrong_question w
+                 join question q on q.id = w.question_id
+                 left join document_import_task t
+                           on t.file_url = q.source_file_url
+                               and t.import_type = 'QUESTION_BANK'
+                               and t.status = 'PUBLISHED'
+        where w.user_id = #{userId}
+          and t.id is null
+        <if test="categoryIds != null and categoryIds.size() > 0">
+            and q.category_id in
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+    </select>
+</mapper>

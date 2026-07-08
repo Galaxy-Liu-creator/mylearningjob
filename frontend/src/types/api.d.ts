@@ -193,6 +193,23 @@ export interface StudyRecordVO {
   createdAt: string
 }
 
+/** 学习记录按套题分组汇总项（taskId=null 表示散题） */
+export interface RecordSetGroupVO {
+  taskId: number | null
+  name: string | null
+  recordCount: number
+  correctCount: number
+  lastAt: string | null
+}
+
+/** 错题本按套题分组汇总项（taskId=null 表示散题） */
+export interface WrongSetGroupVO {
+  taskId: number | null
+  name: string | null
+  wrongCount: number
+  lastWrongAt: string | null
+}
+
 export interface DailyStatVO {
   date: string
   count: number

@@ -5,6 +5,8 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.common.util.TextUtils;
 import com.example.learning.config.CacheConfig;
+import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.entity.AnswerRecord;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
@@ -13,11 +15,14 @@ import com.example.learning.question.repository.CategoryRepository;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.study.dto.AnswerRecordItemVO;
 import com.example.learning.study.dto.FavoriteItemVO;
+import com.example.learning.study.dto.RecordSetGroupVO;
 import com.example.learning.study.dto.StudyStatsVO;
 import com.example.learning.study.dto.StudyTotalsDTO;
 import com.example.learning.study.dto.WrongQuestionItemVO;
+import com.example.learning.study.dto.WrongSetGroupVO;
 import com.example.learning.study.entity.UserFavorite;
 import com.example.learning.study.entity.WrongQuestion;
+import com.example.learning.study.mapper.StudySetMapper;
 import com.example.learning.study.mapper.StudyStatsMapper;
 import com.example.learning.study.repository.UserFavoriteRepository;
 import com.example.learning.study.repository.WrongQuestionRepository;
@@ -49,6 +54,8 @@ public class StudyService {
     private final QuestionRepository questionRepository;
     private final CategoryRepository categoryRepository;
     private final StudyStatsMapper studyStatsMapper;
+    private final StudySetMapper studySetMapper;
+    private final DocumentImportTaskRepository taskRepository;
     private final SubjectService subjectService;
 
     public StudyService(UserFavoriteRepository favoriteRepository,
@@ -57,6 +64,8 @@ public class StudyService {
                         QuestionRepository questionRepository,
                         CategoryRepository categoryRepository,
                         StudyStatsMapper studyStatsMapper,
+                        StudySetMapper studySetMapper,
+                        DocumentImportTaskRepository taskRepository,
                         SubjectService subjectService) {
         this.favoriteRepository = favoriteRepository;
         this.wrongQuestionRepository = wrongQuestionRepository;
@@ -64,6 +73,8 @@ public class StudyService {
         this.questionRepository = questionRepository;
         this.categoryRepository = categoryRepository;
         this.studyStatsMapper = studyStatsMapper;
+        this.studySetMapper = studySetMapper;
+        this.taskRepository = taskRepository;
         this.subjectService = subjectService;
     }
 
@@ -110,16 +121,41 @@ public class StudyService {
         return PageResult.of(records, result.getTotalElements(), page, size);
     }
 
-    /** 4.4 错题本（分页，sort=recent|most，resolved 过滤，subjectId 学科维度过滤） */
+    /** 4.4 错题本按套题分组汇总（taskId=null 组为散题；resolved/subjectId 可选过滤） */
+    public List<WrongSetGroupVO> wrongSets(Long userId, Integer resolved, Long subjectId) {
+        Collection<Long> categoryIds = subjectCategoryIdsOrNull(subjectId);
+        if (subjectId != null && categoryIds == null) {
+            return List.of();
+        }
+        return studySetMapper.selectWrongSets(userId, resolved, categoryIds);
+    }
+
+    /** 4.4 错题本（保留旧签名：无套题下钻） */
     public PageResult<WrongQuestionItemVO> wrongQuestions(Long userId, int page, int size,
                                                           String sort, Integer resolved, Long subjectId) {
+        return wrongQuestions(userId, page, size, sort, resolved, subjectId, null, false);
+    }
+
+    /**
+     * 4.4 错题本（分页，sort=recent|most，resolved 过滤；支持 subjectId 学科维度、
+     * taskId 套题下钻、ungrouped 散题下钻三种互斥过滤）
+     */
+    public PageResult<WrongQuestionItemVO> wrongQuestions(Long userId, int page, int size,
+                                                          String sort, Integer resolved, Long subjectId,
+                                                          Long taskId, boolean ungrouped) {
+        boolean filtered = taskId != null || ungrouped || subjectId != null;
         Collection<Long> questionIds = null;
-        if (subjectId != null) {
+        if (taskId != null) {
+            questionIds = setQuestionIds(taskId);
+        } else if (ungrouped) {
+            questionIds = ungroupedWrongQuestionIds(userId, subjectId);
+        } else if (subjectId != null) {
             questionIds = subjectQuestionIds(subjectId);
-            if (questionIds == null) {
-                return PageResult.of(List.of(), 0L, page, size);
-            }
         }
+        if (filtered && (questionIds == null || questionIds.isEmpty())) {
+            return PageResult.of(List.of(), 0L, page, size);
+        }
+
         Sort order = "most".equalsIgnoreCase(sort)
                 ? Sort.by(Sort.Direction.DESC, "wrongCount").and(Sort.by(Sort.Direction.DESC, "lastWrongAt"))
                 : Sort.by(Sort.Direction.DESC, "lastWrongAt");
@@ -157,15 +193,36 @@ public class StudyService {
         wrongQuestionRepository.deleteByUserIdAndQuestionId(userId, questionId);
     }
 
-    /** 4.6 答题历史（分页，subjectId 学科维度过滤） */
-    public PageResult<AnswerRecordItemVO> records(Long userId, int page, int size, Long subjectId) {
-        Collection<Long> questionIds = null;
-        if (subjectId != null) {
-            questionIds = subjectQuestionIds(subjectId);
-            if (questionIds == null) {
-                return PageResult.of(List.of(), 0L, page, size);
-            }
+    /** 4.6 答题历史按套题分组汇总（taskId=null 组为散题；subjectId 可选过滤） */
+    public List<RecordSetGroupVO> recordSets(Long userId, Long subjectId) {
+        Collection<Long> categoryIds = subjectCategoryIdsOrNull(subjectId);
+        if (subjectId != null && categoryIds == null) {
+            return List.of();
         }
+        return studySetMapper.selectRecordSets(userId, categoryIds);
+    }
+
+    /** 4.6 答题历史（保留旧签名：无套题下钻） */
+    public PageResult<AnswerRecordItemVO> records(Long userId, int page, int size, Long subjectId) {
+        return records(userId, page, size, subjectId, null, false);
+    }
+
+    /** 4.6 答题历史（分页；支持 subjectId 学科维度、taskId 套题下钻、ungrouped 散题下钻三种互斥过滤） */
+    public PageResult<AnswerRecordItemVO> records(Long userId, int page, int size, Long subjectId,
+                                                  Long taskId, boolean ungrouped) {
+        boolean filtered = taskId != null || ungrouped || subjectId != null;
+        Collection<Long> questionIds = null;
+        if (taskId != null) {
+            questionIds = setQuestionIds(taskId);
+        } else if (ungrouped) {
+            questionIds = ungroupedRecordQuestionIds(userId, subjectId);
+        } else if (subjectId != null) {
+            questionIds = subjectQuestionIds(subjectId);
+        }
+        if (filtered && (questionIds == null || questionIds.isEmpty())) {
+            return PageResult.of(List.of(), 0L, page, size);
+        }
+
         PageRequest pageRequest = PageRequest.of(Math.max(page - 1, 0), size);
         Page<AnswerRecord> result = questionIds == null
                 ? answerRecordRepository.findByUserIdOrderByCreatedAtDesc(userId, pageRequest)
@@ -221,6 +278,46 @@ public class StudyService {
     }
 
     // ===== helpers =====
+
+    /** 套题(taskId)→其题目 id 集合；套题不存在或无题返回 null（调用方据此返回空页） */
+    private Collection<Long> setQuestionIds(Long taskId) {
+        DocumentImportTask task = taskRepository.findById(taskId).orElse(null);
+        if (task == null || task.getFileUrl() == null) {
+            return null;
+        }
+        List<Long> ids = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, task.getFileUrl())
+                .stream().map(Question::getId).toList();
+        return ids.isEmpty() ? null : ids;
+    }
+
+    /** 散题：有答题记录但不属于任何已发布套题的题目 id（subjectId 非空时限定学科分类） */
+    private Collection<Long> ungroupedRecordQuestionIds(Long userId, Long subjectId) {
+        Collection<Long> categoryIds = subjectCategoryIdsOrNull(subjectId);
+        if (subjectId != null && categoryIds == null) {
+            return null;
+        }
+        List<Long> ids = studySetMapper.selectRecordUngroupedQuestionIds(userId, categoryIds);
+        return ids.isEmpty() ? null : ids;
+    }
+
+    /** 散题：有错题记录但不属于任何已发布套题的题目 id（subjectId 非空时限定学科分类） */
+    private Collection<Long> ungroupedWrongQuestionIds(Long userId, Long subjectId) {
+        Collection<Long> categoryIds = subjectCategoryIdsOrNull(subjectId);
+        if (subjectId != null && categoryIds == null) {
+            return null;
+        }
+        List<Long> ids = studySetMapper.selectWrongUngroupedQuestionIds(userId, categoryIds);
+        return ids.isEmpty() ? null : ids;
+    }
+
+    /** 学科→分类 id 集合；无 subjectId 返回 null（不过滤），学科无分类返回 null（调用方据此判定空） */
+    private Collection<Long> subjectCategoryIdsOrNull(Long subjectId) {
+        if (subjectId == null) {
+            return null;
+        }
+        Set<Long> categoryIds = subjectService.subjectCategoryIds(subjectId);
+        return categoryIds.isEmpty() ? null : categoryIds;
+    }
 
     /** 学科维度过滤的 questionId 集合；学科无题库返回 null（调用方据此返回空页） */
     private Collection<Long> subjectQuestionIds(Long subjectId) {

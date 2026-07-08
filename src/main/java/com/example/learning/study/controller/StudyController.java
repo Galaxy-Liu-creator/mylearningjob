@@ -6,8 +6,10 @@ import com.example.learning.common.result.Result;
 import com.example.learning.security.SecurityUtils;
 import com.example.learning.study.dto.AnswerRecordItemVO;
 import com.example.learning.study.dto.FavoriteItemVO;
+import com.example.learning.study.dto.RecordSetGroupVO;
 import com.example.learning.study.dto.StudyStatsVO;
 import com.example.learning.study.dto.WrongQuestionItemVO;
+import com.example.learning.study.dto.WrongSetGroupVO;
 import com.example.learning.study.service.StudyService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +20,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 契约 4. 学习 /api/study
@@ -58,9 +62,19 @@ public class StudyController {
             @Valid @ModelAttribute PageQuery pageQuery,
             @RequestParam(required = false, defaultValue = "recent") String sort,
             @RequestParam(required = false) Integer resolved,
-            @RequestParam(required = false) Long subjectId) {
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false) Long taskId,
+            @RequestParam(required = false, defaultValue = "false") boolean ungrouped) {
         return Result.ok(studyService.wrongQuestions(SecurityUtils.currentUserId(),
-                pageQuery.getPage(), pageQuery.getSize(), sort, resolved, subjectId));
+                pageQuery.getPage(), pageQuery.getSize(), sort, resolved, subjectId, taskId, ungrouped));
+    }
+
+    /** 4.4b 错题本按套题分组汇总 */
+    @GetMapping("/wrong-questions/sets")
+    public Result<List<WrongSetGroupVO>> wrongSets(
+            @RequestParam(required = false) Integer resolved,
+            @RequestParam(required = false) Long subjectId) {
+        return Result.ok(studyService.wrongSets(SecurityUtils.currentUserId(), resolved, subjectId));
     }
 
     /** 4.5 移出错题本 */
@@ -74,9 +88,18 @@ public class StudyController {
     @GetMapping("/records")
     public Result<PageResult<AnswerRecordItemVO>> records(
             @Valid @ModelAttribute PageQuery pageQuery,
-            @RequestParam(required = false) Long subjectId) {
+            @RequestParam(required = false) Long subjectId,
+            @RequestParam(required = false) Long taskId,
+            @RequestParam(required = false, defaultValue = "false") boolean ungrouped) {
         return Result.ok(studyService.records(SecurityUtils.currentUserId(),
-                pageQuery.getPage(), pageQuery.getSize(), subjectId));
+                pageQuery.getPage(), pageQuery.getSize(), subjectId, taskId, ungrouped));
+    }
+
+    /** 4.6b 答题历史按套题分组汇总 */
+    @GetMapping("/records/sets")
+    public Result<List<RecordSetGroupVO>> recordSets(
+            @RequestParam(required = false) Long subjectId) {
+        return Result.ok(studyService.recordSets(SecurityUtils.currentUserId(), subjectId));
     }
 
     /** 4.7 个人统计 */

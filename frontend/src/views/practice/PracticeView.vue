@@ -402,31 +402,55 @@ onBeforeUnmount(() => {
             @jump="jumpTo"
           />
 
-          <!-- AI解析：置于题目导航下方，随时可用（无需先保存） -->
+          <!-- AI解析：按钮置于题目导航下方，随时可用（无需先保存）；
+               解析内容以右侧抽屉侧栏呈现，不再在按钮下方展开 -->
           <section class="ai-side" aria-label="AI 答案解析">
             <AppButton
               variant="secondary"
               size="sm"
               block
+              :aria-expanded="isExplanationShown(question.id)"
               @click="toggleExplanation(question.id)"
             >
               <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
               {{ isExplanationShown(question.id) ? '收起 AI 解析' : 'AI 答案解析' }}
             </AppButton>
-
-            <Transition name="reveal">
-              <div v-if="isExplanationShown(question.id)" class="explanation-panel">
-                <AiExplanationStream
-                  :key="question.id"
-                  :question-id="question.id"
-                  :user-answer="answerState.userAnswer.trim() || '未作答'"
-                />
-              </div>
-            </Transition>
           </section>
         </div>
       </div>
     </div>
+
+    <!-- AI 解析抽屉：从右侧滑出，填补题目导航右侧空白，不遮挡作答区 -->
+    <Transition name="ai-drawer">
+      <aside
+        v-if="isExplanationShown(question.id)"
+        class="ai-drawer"
+        role="complementary"
+        aria-label="AI 答案解析"
+      >
+        <header class="ai-drawer-head">
+          <span class="ai-drawer-title">
+            <Sparkles :size="18" :stroke-width="1.75" aria-hidden="true" />
+            AI 答案解析
+          </span>
+          <button
+            type="button"
+            class="ai-drawer-close"
+            aria-label="收起 AI 解析"
+            @click="toggleExplanation(question.id)"
+          >
+            <X :size="18" :stroke-width="2" aria-hidden="true" />
+          </button>
+        </header>
+        <div class="ai-drawer-body">
+          <AiExplanationStream
+            :key="question.id"
+            :question-id="question.id"
+            :user-answer="answerState.userAnswer.trim() || '未作答'"
+          />
+        </div>
+      </aside>
+    </Transition>
 
     <!-- 交卷确认 -->
     <ConfirmModal
@@ -830,106 +854,83 @@ onBeforeUnmount(() => {
   color: var(--text-500);
 }
 
-/* ---------- AI解析（右栏，置于题目导航下方） ---------- */
+/* ---------- AI解析（按钮在右栏；解析内容走右侧抽屉） ---------- */
 .ai-side {
   margin-top: 16px;
 }
 
-.explanation-panel {
-  margin-top: 12px;
-  padding: 16px;
-  background: transparent;
-  border: none;
-  border-left: 3px solid var(--primary-600);
-  border-radius: 0;
-  box-shadow: none;
-  animation: slideIn 0.3s ease-out;
+/* 右侧滑出抽屉：填补题目导航右侧空白，不遮挡作答区 */
+.ai-drawer {
+  position: fixed;
+  top: 64px; /* 顶栏高度 */
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 92vw);
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-200);
+  box-shadow: -12px 0 32px -16px rgba(15, 23, 42, 0.28);
 }
 
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.ai-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  height: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-200);
 }
 
-.explanation-section {
-  margin-bottom: 20px;
-}
-
-.explanation-section:last-child {
-  margin-bottom: 0;
-}
-
-.explanation-section-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1F2937;
-  margin-bottom: 12px;
+.ai-drawer-title {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.explanation-icon {
-  font-size: 18px;
-  line-height: 1;
-}
-
-.explanation-content {
-  color: #4B5563;
-  line-height: 1.8;
-  font-size: 14px;
-}
-
-.knowledge-list,
-.steps-list {
-  margin: 0;
-  padding-left: 24px;
-}
-
-.knowledge-list li,
-.steps-list li {
-  margin-bottom: 8px;
-}
-
-.knowledge-list li:last-child,
-.steps-list li:last-child {
-  margin-bottom: 0;
-}
-
-.explanation-wrong {
-  padding: 12px 16px;
-  background: #FEF2F2;
-  border-radius: 6px;
-  color: #991B1B;
-  border-left: 3px solid #EF4444;
-}
-
-.explanation-answer {
-  padding: 12px 16px;
-  background: #F0FDF4;
-  border-radius: 6px;
-  color: #15803D;
-  border-left: 3px solid #22C55E;
   font-size: 15px;
+  font-weight: 700;
+  color: var(--text-900);
 }
 
-.explanation-answer strong {
-  font-size: 16px;
-  font-family: var(--font-mono);
+.ai-drawer-title svg {
+  color: var(--primary-600);
 }
 
-.explanation-tip {
-  padding: 12px 16px;
-  background: #FEF3C7;
-  border-radius: 6px;
-  color: #92400E;
-  border-left: 3px solid #F59E0B;
+.ai-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-500);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.ai-drawer-close:hover {
+  background: var(--bg-page);
+  color: var(--text-900);
+}
+
+.ai-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+/* 抽屉滑入滑出 */
+.ai-drawer-enter-active,
+.ai-drawer-leave-active {
+  transition: transform 0.28s var(--ease-out), opacity 0.28s var(--ease-out);
+}
+
+.ai-drawer-enter-from,
+.ai-drawer-leave-to {
+  transform: translateX(100%);
+  opacity: 0.4;
 }
 
 /* ---------- 底部导航 ---------- */
@@ -983,16 +984,9 @@ onBeforeUnmount(() => {
   .question-card { padding: 20px; }
   .judge-row { grid-template-columns: 1fr; }
 
-  .explanation-panel {
-    padding: 16px;
-  }
-
-  .explanation-section-title {
-    font-size: 15px;
-  }
-
-  .explanation-content {
-    font-size: 13px;
+  /* 窄屏抽屉铺满，避免内容被挤压 */
+  .ai-drawer {
+    width: 100vw;
   }
 }
 
