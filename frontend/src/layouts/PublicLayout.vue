@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { GraduationCap, LogOut, Grid } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const scrolled = ref(false)
+
+// 产品介绍页脚仅营销页（首页）渲染；学科中心等功能页不渲染，让主体内容占满视口
+const showFooter = computed(() => route.meta.showSiteFooter === true)
 
 function onScroll() {
   scrolled.value = window.scrollY > 8
@@ -71,7 +75,7 @@ async function handleLogout() {
       </RouterView>
     </main>
 
-    <footer class="site-footer">
+    <footer v-if="showFooter" class="site-footer">
       <div class="ea-container footer-inner">
         <div class="footer-brand">
           <p class="footer-logo font-display">精英学院</p>

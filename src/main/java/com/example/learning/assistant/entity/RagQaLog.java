@@ -18,7 +18,8 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "rag_qa_log", indexes = {
-        @Index(name = "idx_qalog_user", columnList = "user_id, created_at")
+        @Index(name = "idx_qalog_user", columnList = "user_id, created_at"),
+        @Index(name = "idx_qalog_session", columnList = "session_id, id")
 })
 @Getter
 @Setter
@@ -33,6 +34,10 @@ public class RagQaLog {
 
     @Column(name = "subject_id", nullable = false)
     private Long subjectId;
+
+    /** 所属会话（V5 之前的存量日志由迁移归入「早期对话」会话） */
+    @Column(name = "session_id")
+    private Long sessionId;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String question;

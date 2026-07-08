@@ -1,12 +1,12 @@
 /**
  * 学科 AI 助教（RAG 问答）相关接口。
- * 回答走 SSE 流式（配合 useSseStream 消费），此处提供 URL、类型与附件上传。
+ * 回答走 SSE 流式（配合 useSseStream 消费），此处提供 URL、类型、附件上传与会话管理。
  */
-import { upload } from '@/utils/request'
+import { del, get, put, upload } from '@/utils/request'
 
 /** 检索命中片段（sources 事件的 JSON 结构，与后端 Snippet record 对应） */
 export interface SnippetVO {
-  sourceType: 'BLOCK' | 'CHUNK'
+  sourceType: 'BLOCK' | 'CHUNK' | 'QUESTION'
   sourceId: number
   resourceId: number | null
   title: string
@@ -27,7 +27,24 @@ export interface AssistantAttachment {
   size: number
 }
 
-/** 提问 SSE 端点（事件序列：sources → delta*n → done；0 命中：answer → done） */
+/** 历史会话（rag_qa_session），列表按最近活跃倒序 */
+export interface QaSessionVO {
+  id: number
+  title: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** 会话内消息项（rag_qa_log） */
+export interface QaHistoryItem {
+  id: number
+  question: string
+  answer: string
+  sources: SnippetVO[]
+  createdAt: string
+}
+
+/** 提问 SSE 端点（事件序列：session → sources（零命中不发）→ delta*n → done） */
 export function assistantAskUrl(subjectId: number): string {
   return `/api/subjects/${subjectId}/assistant/ask`
 }
@@ -37,4 +54,24 @@ export function uploadAssistantAttachment(file: File): Promise<AssistantAttachme
   const form = new FormData()
   form.append('file', file)
   return upload<AssistantAttachment>('/api/assistant/attachments', form)
+}
+
+/** 历史会话列表 */
+export function fetchAssistantSessions(subjectId: number): Promise<QaSessionVO[]> {
+  return get<QaSessionVO[]>(`/api/subjects/${subjectId}/assistant/sessions`)
+}
+
+/** 会话内消息（时间正序） */
+export function fetchSessionMessages(subjectId: number, sessionId: number): Promise<QaHistoryItem[]> {
+  return get<QaHistoryItem[]>(`/api/subjects/${subjectId}/assistant/sessions/${sessionId}/messages`)
+}
+
+/** 重命名会话 */
+export function renameAssistantSession(subjectId: number, sessionId: number, title: string): Promise<void> {
+  return put<void>(`/api/subjects/${subjectId}/assistant/sessions/${sessionId}`, { title })
+}
+
+/** 删除会话（连同其消息） */
+export function deleteAssistantSession(subjectId: number, sessionId: number): Promise<void> {
+  return del<void>(`/api/subjects/${subjectId}/assistant/sessions/${sessionId}`)
 }

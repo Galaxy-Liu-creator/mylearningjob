@@ -10,7 +10,8 @@ const routes: RouteRecordRaw[] = [
         path: '',
         name: 'landing',
         component: () => import('@/views/LandingView.vue'),
-        meta: { title: '精英学院 EliteAcademy' },
+        // showSiteFooter：营销页专属的产品介绍页脚；功能页（学科中心等）不声明则不渲染，主体占满视口
+        meta: { title: '精英学院 EliteAcademy', showSiteFooter: true },
       },
       {
         path: 'bank',
