@@ -6,14 +6,21 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * AI 助教提问请求：question 必填，history 为最近几轮问答（前端最多传 3 轮）。
+ * AI 助教提问请求：question 必填，history 为最近几轮问答（前端最多传 3 轮），
+ * attachments 为随问题上传的附件（先经 /api/assistant/attachments 上传取得 url）。
  */
 public record AskRequest(
         @NotBlank(message = "问题不能为空")
         @Size(max = 1000, message = "问题过长")
         String question,
-        List<HistoryItem> history
+        List<HistoryItem> history,
+        @Size(max = 5, message = "附件最多 5 个")
+        List<AttachmentRef> attachments
 ) {
     public record HistoryItem(String q, String a) {
+    }
+
+    /** 附件引用：url 为上传接口返回的 /upload/... 相对地址 */
+    public record AttachmentRef(String url, String name) {
     }
 }
