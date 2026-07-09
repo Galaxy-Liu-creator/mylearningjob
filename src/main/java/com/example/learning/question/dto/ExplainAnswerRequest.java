@@ -7,8 +7,6 @@ import jakarta.validation.constraints.NotBlank;
  */
 public record ExplainAnswerRequest(
         @NotBlank(message = "用户答案不能为空")
-        String userAnswer,
-
-        Long recordId
+        String userAnswer
 ) {
 }

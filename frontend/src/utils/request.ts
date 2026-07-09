@@ -38,7 +38,8 @@ service.interceptors.request.use((config) => {
 /* ---------- 40101 刷新单飞队列 ---------- */
 let refreshPromise: Promise<string> | null = null
 
-function refreshAccessToken(): Promise<string> {
+/** 静默刷新 accessToken（单飞：并发调用共享同一个刷新请求）。SSE fetch 等不走 axios 的请求也复用 */
+export function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = axios
       .post<ApiResult<RefreshResultVO>>('/api/auth/refresh', { refreshToken: getRefreshToken() })

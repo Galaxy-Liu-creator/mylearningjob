@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { getToken } from '@/utils/auth'
+import { refreshAccessToken } from '@/utils/request'
 
 export interface SseCallbacks {
   /** 每个 SSE 事件回调（event 名 + data 文本，多行 data 已合并） */
@@ -19,21 +20,32 @@ export function useSseStream() {
   const streaming = ref(false)
   let controller: AbortController | null = null
 
+  function doFetch(url: string, body: unknown, signal: AbortSignal): Promise<Response> {
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        Authorization: `Bearer ${getToken()}`,
+      },
+      body: JSON.stringify(body),
+      signal,
+    })
+  }
+
   async function start(url: string, body: unknown, cb: SseCallbacks): Promise<void> {
     abort()
-    controller = new AbortController()
+    const ctrl = new AbortController()
+    controller = ctrl
     streaming.value = true
     try {
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          Authorization: `Bearer ${getToken()}`,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
+      let resp = await doFetch(url, body, ctrl.signal)
+      // accessToken 过期：fetch 不走 axios 拦截器，这里自行静默刷新后重试一次
+      if (resp.status === 401) {
+        await refreshAccessToken()
+        if (ctrl.signal.aborted) return // 等待刷新期间已被中断
+        resp = await doFetch(url, body, ctrl.signal)
+      }
       if (!resp.ok || !resp.body) {
         throw new Error(`请求失败(${resp.status})`)
       }
@@ -78,8 +90,9 @@ export function useSseStream() {
       if (line.startsWith('event:')) {
         event = line.slice(6).trim()
       } else if (line.startsWith('data:')) {
-        // 规范允许 "data: xxx"，去掉冒号后的单个空格
-        dataLines.push(line.slice(5).replace(/^ /, ''))
+        // Spring 的 SSE 编码器在 "data:" 后不写分隔空格，冒号后即 payload 本体；
+        // 若按规范剥离首空格会吞掉英文 delta 的前导空格（如 " world"），故原样保留
+        dataLines.push(line.slice(5))
       }
     }
     // 多行 data 按规范以 \n 连接（还原 delta 里的换行）

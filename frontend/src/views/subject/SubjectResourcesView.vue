@@ -169,7 +169,8 @@ const handleGoToImport = () => {
 }
 
 const formatDate = (dateStr: string) => {
-  const date = new Date(dateStr)
+  // 后端日期为 "yyyy-MM-dd HH:mm:ss"，空格分隔符换成 T 保证各浏览器可解析
+  const date = new Date(dateStr.replace(' ', 'T'))
   const now = new Date()
   const diff = now.getTime() - date.getTime()
   const days = Math.floor(diff / (1000 * 60 * 60 * 24))

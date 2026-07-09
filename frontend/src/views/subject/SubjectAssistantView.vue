@@ -110,11 +110,15 @@
             </button>
           </div>
 
-          <div v-if="turn.error" class="turn-error">{{ turn.error }}</div>
+          <div v-if="turn.error && !turn.answer" class="turn-error">{{ turn.error }}</div>
           <div v-else-if="!turn.answer && turn.streaming" class="turn-pending">
             <span class="pending-dot" aria-hidden="true" /> 检索资料并思考中…
           </div>
-          <MarkdownStream v-else :text="turn.answer" />
+          <template v-else>
+            <MarkdownStream :text="turn.answer" />
+            <!-- 中途出错：保留已流出的部分答案，错误提示附在下方 -->
+            <div v-if="turn.error" class="turn-error turn-error-after">回答中断：{{ turn.error }}</div>
+          </template>
         </div>
       </div>
 
@@ -163,7 +167,7 @@
         resize="none"
         class="composer-input"
         :placeholder="streaming ? 'AI 正在回答，此时发送的消息会排队等待…' : '输入你的问题…'"
-        @keydown.enter.exact.prevent="send"
+        @keydown.enter.exact="onEnterKey"
       />
 
       <div class="composer-bar">
@@ -188,7 +192,7 @@
         <button
           type="button"
           class="composer-send"
-          :disabled="!draft.trim() || uploadingCount > 0"
+          :disabled="!draft.trim() || uploadingCount > 0 || loadingSession"
           @click="send"
         >
           <SendHorizonal :size="15" :stroke-width="2" aria-hidden="true" />
@@ -293,6 +297,19 @@ async function refreshSessions(): Promise<void> {
   }
 }
 
+/** 对话区代次：每次重置递增，用于丢弃在途会话加载的过期响应 */
+let conversationSeq = 0
+
+/** 清空对话区回到初始态（新对话/切换会话/切换学科共用），并使在途加载失效 */
+function resetConversation(): void {
+  conversationSeq++
+  abort()
+  queue.splice(0)
+  turns.splice(0)
+  sessionId.value = null
+  loadingSession.value = false
+}
+
 function togglePanel(): void {
   panelOpen.value = !panelOpen.value
   editingId.value = null
@@ -301,31 +318,29 @@ function togglePanel(): void {
 
 /** 切换到某个历史会话：载入其消息，之后的提问续写该会话 */
 async function openSession(s: QaSessionVO): Promise<void> {
-  if (streaming.value) abort()
   panelOpen.value = false
-  queue.splice(0)
-  turns.splice(0)
+  if (s.id === sessionId.value && !loadingSession.value) return
+  resetConversation()
+  const seq = conversationSeq
   sessionId.value = s.id
   loadingSession.value = true
   try {
     const items = await fetchSessionMessages(subjectId.value, s.id)
+    if (seq !== conversationSeq) return // 期间已切走（换会话/新对话/切学科）：丢弃过期响应
     turns.push(...items.map(toTurn))
     scrollToBottom(false)
   } catch {
-    sessionId.value = null
+    if (seq === conversationSeq) sessionId.value = null
   } finally {
-    loadingSession.value = false
+    if (seq === conversationSeq) loadingSession.value = false
   }
 }
 
 /** 新会话：清空对话区，首问发出后由后端创建会话 */
 function newChat(): void {
-  if (streaming.value) abort()
   panelOpen.value = false
-  queue.splice(0)
-  turns.splice(0)
+  resetConversation()
   attachments.value = []
-  sessionId.value = null
 }
 
 function startRename(s: QaSessionVO): void {
@@ -414,13 +429,12 @@ onBeforeUnmount(() => {
 })
 
 // 同组件实例切换学科时重置会话并重新加载会话列表
-watch(subjectId, () => {
-  abort()
-  turns.splice(0)
-  queue.splice(0)
+watch(subjectId, (id) => {
+  // 路由离开本页时 params.subjectId 变 undefined → NaN，此时不应发请求
+  if (!Number.isFinite(id)) return
+  resetConversation()
   attachments.value = []
   draft.value = ''
-  sessionId.value = null
   sessions.value = []
   panelOpen.value = false
   refreshSessions()
@@ -428,9 +442,17 @@ watch(subjectId, () => {
 
 // ---- 提问 / 消息队列 ----
 
+/** Enter 发送；输入法组词态的 Enter 是选字确认，不触发发送 */
+function onEnterKey(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+  e.preventDefault()
+  send()
+}
+
 function send(): void {
   const question = draft.value.trim()
-  if (!question || uploadingCount.value > 0) return
+  // 会话加载中不发送：此刻 turns 尚未就位，新消息会插到历史前面且带错上下文
+  if (!question || uploadingCount.value > 0 || loadingSession.value) return
   const message: PendingMessage = { question, attachments: attachments.value.splice(0) }
   draft.value = ''
 
@@ -484,14 +506,13 @@ function dispatch(message: PendingMessage): void {
       } else if (event === 'delta') {
         turn.answer += data
         scrollToBottom()
-      } else if (event === 'answer') {
-        turn.answer = data
       } else if (event === 'error') {
+        // 已流出的部分答案保留，错误在其下方提示（模板按 answer 是否为空区分展示）
         turn.error = data || 'AI 服务暂不可用，请稍后重试'
       }
     },
     onError(errMsg) {
-      if (!turn.answer) turn.error = errMsg
+      turn.error = errMsg
     },
     onFinish() {
       turn.streaming = false
@@ -1017,6 +1038,13 @@ function scrollToBottom(smooth = true): void {
 .turn-error {
   font-size: 13px;
   color: var(--danger-600, #c4453b);
+}
+
+/* 部分答案已流出时的中断提示：与正文留出间距 */
+.turn-error-after {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-200);
 }
 
 /* ---- 输入区（Google AI Studio 风格：统一圆角容器） ---- */
