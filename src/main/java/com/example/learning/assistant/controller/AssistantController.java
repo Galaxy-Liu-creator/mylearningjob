@@ -53,7 +53,7 @@ public class AssistantController {
     @GetMapping("/sessions/{sessionId}/messages")
     public Result<List<QaHistoryItemVO>> sessionMessages(@PathVariable Long subjectId,
                                                          @PathVariable Long sessionId) {
-        return Result.ok(assistantService.sessionMessages(SecurityUtils.currentUserId(), sessionId));
+        return Result.ok(assistantService.sessionMessages(SecurityUtils.currentUserId(), subjectId, sessionId));
     }
 
     /** 重命名会话 */
@@ -61,7 +61,7 @@ public class AssistantController {
     public Result<Void> renameSession(@PathVariable Long subjectId,
                                       @PathVariable Long sessionId,
                                       @Valid @RequestBody SessionRenameRequest request) {
-        assistantService.renameSession(SecurityUtils.currentUserId(), sessionId, request.title());
+        assistantService.renameSession(SecurityUtils.currentUserId(), subjectId, sessionId, request.title());
         return Result.ok();
     }
 
@@ -69,7 +69,7 @@ public class AssistantController {
     @DeleteMapping("/sessions/{sessionId}")
     public Result<Void> deleteSession(@PathVariable Long subjectId,
                                       @PathVariable Long sessionId) {
-        assistantService.deleteSession(SecurityUtils.currentUserId(), sessionId);
+        assistantService.deleteSession(SecurityUtils.currentUserId(), subjectId, sessionId);
         return Result.ok();
     }
 }

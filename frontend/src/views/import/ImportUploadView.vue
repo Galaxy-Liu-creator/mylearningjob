@@ -66,9 +66,7 @@
         <el-form-item label="上传文件" prop="fileUrl">
           <el-upload
             ref="uploadRef"
-            :action="uploadAction"
-            :headers="uploadHeaders"
-            :on-success="handleUploadSuccess"
+            :http-request="doUpload"
             :on-error="handleUploadError"
             :before-upload="beforeUpload"
             :file-list="fileList"
@@ -128,7 +126,8 @@ import { getCategories, createCategory } from '@/api/question'
 import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/api/import'
 import type { SubjectVO, CategoryVO } from '@/api/subject'
 import type { ImportTaskVO, ImportType } from '@/api/import'
-import { getToken } from '@/utils/auth'
+import { upload } from '@/utils/request'
+import type { UploadRequestOptions } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
@@ -168,9 +167,15 @@ const rules: FormRules = {
   fileUrl: [{ required: true, message: '请上传文件', trigger: 'change' }],
 }
 
-// baseURL 留空（与 utils/request 约定一致），开发环境经 Vite 代理转发到后端
-const uploadAction = computed(() => '/api/upload')
-const uploadHeaders = computed(() => ({ Authorization: `Bearer ${getToken()}` }))
+// 走 axios 上传（拦截器提供 40101 静默刷新重试；el-upload 自带 XHR 没有这层）
+const doUpload = async (options: UploadRequestOptions) => {
+  const formData = new FormData()
+  formData.append('file', options.file)
+  const data = await upload<{ url: string }>('/api/upload', formData)
+  form.fileUrl = data.url
+  ElMessage.success('文件上传成功')
+  return data
+}
 
 const currentStep = computed(() => {
   if (!currentTask.value) return 0
@@ -229,15 +234,6 @@ const beforeUpload = (file: File) => {
   return true
 }
 
-const handleUploadSuccess = (response: any) => {
-  if (response.code === 200) {
-    form.fileUrl = response.data.url
-    ElMessage.success('文件上传成功')
-  } else {
-    ElMessage.error(response.message || '文件上传失败')
-  }
-}
-
 const handleUploadError = () => {
   ElMessage.error('文件上传失败')
 }
@@ -251,13 +247,17 @@ const handleSubmit = async () => {
     processing.value = true
 
     try {
+      // 0. allow-create：下拉里手输的新名称是 string，需先创建换取 id 再提交
+      const subjectId = await resolveSubjectId(form.subjectId!)
+      const categoryId = await resolveCategoryId(form.categoryId)
+
       // 1. 创建导入任务
       const taskRes = await createImportTask({
         fileName: form.fileName,
         fileUrl: form.fileUrl,
         importType: form.importType,
-        subjectId: form.subjectId!,
-        categoryId: form.categoryId,
+        subjectId,
+        categoryId,
       })
       currentTask.value = taskRes
 
@@ -318,6 +318,34 @@ const waitForExtraction = (taskId: number) =>
       }
     }, POLL_INTERVAL)
   })
+
+// ---- allow-create 名称 → id 解析（重名时直接复用已有项） ----
+
+const resolveSubjectId = async (value: number | string): Promise<number> => {
+  if (typeof value === 'number') return value
+  const name = value.trim()
+  const existing = subjects.value.find((s) => s.name === name)
+  if (existing) return existing.id
+  const created = await createSubject({ name })
+  subjects.value.push(created)
+  form.subjectId = created.id
+  return created.id
+}
+
+const resolveCategoryId = async (
+  value: number | string | undefined,
+): Promise<number | undefined> => {
+  if (value === undefined || value === '' || typeof value === 'number') {
+    return value === '' ? undefined : value
+  }
+  const name = value.trim()
+  const existing = flatCategories.value.find((c) => c.label === name)
+  if (existing) return existing.id
+  const created = await createCategory(name)
+  await loadCategories()
+  form.categoryId = created.id
+  return created.id
+}
 
 const handleReset = () => {
   formRef.value?.resetFields()

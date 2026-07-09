@@ -15,6 +15,14 @@ public interface FileStorage {
      */
     String store(MultipartFile file);
 
+    /**
+     * 保存文件到指定子目录（subDir/yyyy/MM/dd + UUID 文件名）。
+     * 用于需要归属隔离的场景（如 AI 助教附件按用户分目录）。
+     *
+     * @return 相对路径，如 assistant/5/2026/07/08/uuid.png
+     */
+    String store(MultipartFile file, String subDir);
+
     /** 按相对路径加载文件 */
     Resource load(String relativePath);
 

@@ -9,6 +9,7 @@ import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.service.SubjectService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,8 +34,9 @@ public class SubjectController {
     }
 
     /**
-     * 更新学科
+     * 更新学科（仅管理员）
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public Result<Subject> updateSubject(@PathVariable Long id,
                                           @Valid @RequestBody CreateSubjectRequest request) {
@@ -80,8 +82,9 @@ public class SubjectController {
     }
 
     /**
-     * 删除学科
+     * 删除学科（仅管理员）
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> deleteSubject(@PathVariable Long id) {
         subjectService.deleteSubject(id);
@@ -89,8 +92,9 @@ public class SubjectController {
     }
 
     /**
-     * 启用/禁用学科
+     * 启用/禁用学科（仅管理员）
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}/toggle-status")
     public Result<Void> toggleStatus(@PathVariable Long id) {
         subjectService.toggleStatus(id);

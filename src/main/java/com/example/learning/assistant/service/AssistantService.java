@@ -25,9 +25,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
+import reactor.core.scheduler.Schedulers;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -46,6 +49,8 @@ public class AssistantService {
     static final int TOP_K = 6;
     /** 会话列表上限（按最近活跃倒序） */
     static final int MAX_SESSIONS = 100;
+    /** 单次加载的会话内消息上限（取最近 N 条，防止长会话一次拉爆） */
+    static final int MAX_SESSION_MESSAGES = 200;
     /** 新会话标题取首问前缀的最大长度 */
     static final int TITLE_MAX_LEN = 20;
 
@@ -57,10 +62,18 @@ public class AssistantService {
     private final ObjectMapper objectMapper;
 
     public Flux<ServerSentEvent<String>> ask(Long userId, Long subjectId, AskRequest request) {
+        // 查询改写/检索/附件解析/建会话都是阻塞操作，defer + boundedElastic 避免占死请求线程
+        return Flux.defer(() -> doAsk(userId, subjectId, request))
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private Flux<ServerSentEvent<String>> doAsk(Long userId, Long subjectId, AskRequest request) {
         RagQaSession session = resolveSession(userId, subjectId, request);
+        // 续聊复用已有会话；否则本次新建（失败/中断时需要回收，避免空会话堆积）
+        boolean createdNew = !session.getId().equals(request.sessionId());
         String query = rewriteQuery(request.question());
         List<Snippet> snippets = retriever.retrieve(subjectId, query, TOP_K);
-        AttachmentContext attachments = attachmentService.buildContext(request.attachments());
+        AttachmentContext attachments = attachmentService.buildContext(userId, request.attachments());
 
         StringBuilder full = new StringBuilder();
         Flux<ServerSentEvent<String>> sessionEvent =
@@ -74,13 +87,36 @@ public class AssistantService {
                         .doOnNext(full::append)
                         .map(delta -> sse("delta", delta)))
                 .concatWith(Mono.fromCallable(() -> {
-                    saveLog(session, request.question(), query, snippets, full.toString());
-                    return sse("done", "");
-                }))
+                            saveLog(session, request.question(), query, snippets, full.toString());
+                            return sse("done", "");
+                        })
+                        // AI 流的完成信号来自 WebClient 的 Netty 事件循环，落库须切换到阻塞线程池
+                        .subscribeOn(Schedulers.boundedElastic()))
+                // 注意在 onErrorResume 之前挂：错误被兜底转为 error 事件后终止信号是 complete
+                .doFinally(signal -> {
+                    if (createdNew && signal != SignalType.ON_COMPLETE) {
+                        cleanupEmptySession(session.getId());
+                    }
+                })
                 .onErrorResume(e -> {
                     log.error("AI助教回答失败, subjectId={}", subjectId, e);
                     return Flux.just(sse("error", e.getMessage() == null ? "AI服务调用失败" : e.getMessage()));
                 });
+    }
+
+    /** 首问失败或中途取消时回收本次新建、且尚无消息的会话，避免历史面板堆积空会话 */
+    private void cleanupEmptySession(Long sessionId) {
+        Mono.fromRunnable(() -> {
+                    try {
+                        if (!qaLogRepository.existsBySessionId(sessionId)) {
+                            sessionRepository.deleteById(sessionId);
+                        }
+                    } catch (Exception e) {
+                        log.warn("空会话清理失败, sessionId={}: {}", sessionId, e.getMessage());
+                    }
+                })
+                .subscribeOn(Schedulers.boundedElastic())
+                .subscribe();
     }
 
     /** 定位本次提问所属会话：sessionId 有效则续聊；为空（或已被删除/非本人）则以首问前缀为题新建 */
@@ -100,10 +136,13 @@ public class AssistantService {
         return sessionRepository.save(created);
     }
 
-    /** 新会话标题：取首问压缩空白后的前 20 字 */
+    /** 新会话标题：取首问压缩空白后的前 20 个字符（按码点截断，避免劈开 emoji 代理对） */
     private String deriveTitle(String question) {
         String compact = question.strip().replaceAll("\\s+", " ");
-        return compact.length() <= TITLE_MAX_LEN ? compact : compact.substring(0, TITLE_MAX_LEN);
+        if (compact.codePointCount(0, compact.length()) <= TITLE_MAX_LEN) {
+            return compact;
+        }
+        return compact.substring(0, compact.offsetByCodePoints(0, TITLE_MAX_LEN));
     }
 
     // ---- 会话管理 ----
@@ -116,31 +155,35 @@ public class AssistantService {
                 .toList();
     }
 
-    /** 会话内消息（时间正序），仅本人可见 */
-    public List<QaHistoryItemVO> sessionMessages(Long userId, Long sessionId) {
-        requireOwnedSession(userId, sessionId);
-        return qaLogRepository.findBySessionIdOrderByIdAsc(sessionId).stream()
+    /** 会话内消息（时间正序，最多最近 {@link #MAX_SESSION_MESSAGES} 条），仅本人且须属于该学科 */
+    public List<QaHistoryItemVO> sessionMessages(Long userId, Long subjectId, Long sessionId) {
+        requireOwnedSession(userId, subjectId, sessionId);
+        List<RagQaLog> logs = new ArrayList<>(qaLogRepository.findBySessionIdOrderByIdDesc(
+                sessionId, PageRequest.of(0, MAX_SESSION_MESSAGES)));
+        Collections.reverse(logs);
+        return logs.stream()
                 .map(l -> new QaHistoryItemVO(l.getId(), l.getQuestion(), l.getAnswer(),
                         parseSnippets(l.getHitSnippetsJson()), l.getCreatedAt()))
                 .toList();
     }
 
-    public void renameSession(Long userId, Long sessionId, String title) {
-        RagQaSession session = requireOwnedSession(userId, sessionId);
+    public void renameSession(Long userId, Long subjectId, Long sessionId, String title) {
+        RagQaSession session = requireOwnedSession(userId, subjectId, sessionId);
         session.setTitle(title.strip());
         sessionRepository.save(session);
     }
 
     @Transactional
-    public void deleteSession(Long userId, Long sessionId) {
-        RagQaSession session = requireOwnedSession(userId, sessionId);
+    public void deleteSession(Long userId, Long subjectId, Long sessionId) {
+        RagQaSession session = requireOwnedSession(userId, subjectId, sessionId);
         qaLogRepository.deleteBySessionId(sessionId);
         sessionRepository.delete(session);
     }
 
-    private RagQaSession requireOwnedSession(Long userId, Long sessionId) {
+    /** 会话须存在、属于当前用户，且挂在 URL 声明的学科下（保持 REST 层级语义一致） */
+    private RagQaSession requireOwnedSession(Long userId, Long subjectId, Long sessionId) {
         return sessionRepository.findById(sessionId)
-                .filter(s -> s.getUserId().equals(userId))
+                .filter(s -> s.getUserId().equals(userId) && s.getSubjectId().equals(subjectId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "会话不存在"));
     }
 
@@ -253,9 +296,8 @@ public class AssistantService {
             qaLog.setHitSnippetsJson(toJson(snippets));
             qaLog.setAnswer(answer);
             qaLogRepository.save(qaLog);
-            // 刷新会话活跃时间，使其排到会话列表最前
-            session.setUpdatedAt(LocalDateTime.now());
-            sessionRepository.save(session);
+            // 只刷新活跃时间使会话排到列表最前；不回存整实体，防止覆盖流式期间的重命名
+            sessionRepository.touch(session.getId(), LocalDateTime.now());
         } catch (Exception e) {
             log.warn("问答日志落库失败: {}", e.getMessage());
         }

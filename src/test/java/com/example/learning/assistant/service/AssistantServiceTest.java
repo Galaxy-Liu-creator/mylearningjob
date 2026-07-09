@@ -67,7 +67,7 @@ class AssistantServiceTest {
         service = new AssistantService(aiClient, retriever, qaLogRepository, sessionRepository,
                 attachmentService, new ObjectMapper());
         // 默认无附件（各用例按需覆盖）
-        lenient().when(attachmentService.buildContext(any()))
+        lenient().when(attachmentService.buildContext(any(), any()))
                 .thenReturn(new AttachmentContext("", List.of()));
         // 默认：新建会话时补 id（模拟数据库自增）
         lenient().when(sessionRepository.save(any(RagQaSession.class))).thenAnswer(inv -> {
@@ -159,6 +159,8 @@ class AssistantServiceTest {
         assertEquals("传输层负责端到端传输 [1]", captor.getValue().getAnswer());
         assertEquals(USER_ID, captor.getValue().getUserId());
         assertEquals(SESSION_ID, captor.getValue().getSessionId());
+        // 落库后仅刷新活跃时间（不整实体回存，防覆盖流式期间的重命名）
+        verify(sessionRepository).touch(eq(SESSION_ID), any(LocalDateTime.class));
     }
 
     @Test
@@ -170,12 +172,28 @@ class AssistantServiceTest {
         ask(askRequest("这是一个特别特别特别特别长的问题标题需要被截断的情况"));
 
         ArgumentCaptor<RagQaSession> captor = ArgumentCaptor.forClass(RagQaSession.class);
-        // save 至少一次用于建会话（saveLog 内还会刷新活跃时间）
-        verify(sessionRepository, atLeastOnce()).save(captor.capture());
-        RagQaSession created = captor.getAllValues().get(0);
+        // 建会话 save 一次；落库后仅 touch 刷新活跃时间，不再整实体回存
+        verify(sessionRepository).save(captor.capture());
+        RagQaSession created = captor.getValue();
         assertEquals(USER_ID, created.getUserId());
         assertEquals(SUBJECT_ID, created.getSubjectId());
         assertEquals(AssistantService.TITLE_MAX_LEN, created.getTitle().length());
+    }
+
+    @Test
+    void ask_titleTruncationKeepsSurrogatePairsIntact() {
+        when(aiClient.chatCompletion(anyString(), anyString(), eq(false))).thenReturn("关键词");
+        when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
+        when(aiClient.chatCompletionStream(anyString(), anyString())).thenReturn(Flux.just("答"));
+
+        // 25 个 emoji（每个占 2 个 char 的代理对），标题按码点截断不得劈开
+        ask(askRequest("😀".repeat(25)));
+
+        ArgumentCaptor<RagQaSession> captor = ArgumentCaptor.forClass(RagQaSession.class);
+        verify(sessionRepository).save(captor.capture());
+        String title = captor.getValue().getTitle();
+        assertEquals(AssistantService.TITLE_MAX_LEN, title.codePointCount(0, title.length()));
+        assertFalse(Character.isHighSurrogate(title.charAt(title.length() - 1)));
     }
 
     @Test
@@ -259,13 +277,30 @@ class AssistantServiceTest {
         assertEquals("sources", events.get(1).event());
         assertEquals("error", events.get(events.size() - 1).event());
         assertTrue(events.get(events.size() - 1).data().contains("网关超时"));
+        // 首问即失败：本次新建且无消息的空会话应被异步回收
+        verify(sessionRepository, timeout(2000)).deleteById(SESSION_ID);
+    }
+
+    @Test
+    void streamError_onExistingSession_doesNotDeleteSession() {
+        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(ownedSession()));
+        when(aiClient.chatCompletion(anyString(), anyString(), eq(false))).thenReturn("关键词");
+        when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
+        when(aiClient.chatCompletionStream(anyString(), anyString()))
+                .thenReturn(Flux.error(new RuntimeException("网关超时")));
+
+        List<ServerSentEvent<String>> events = ask(new AskRequest("继续问", SESSION_ID, null, null));
+
+        // 续聊失败只报错，不回收既有会话
+        assertEquals("error", events.get(events.size() - 1).event());
+        verify(sessionRepository, never()).deleteById(any());
     }
 
     @Test
     void attachmentsOnly_zeroHit_stillAnswersFromAttachment_withoutSources() {
         when(aiClient.chatCompletion(anyString(), anyString(), eq(false))).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(attachmentService.buildContext(any())).thenReturn(new AttachmentContext(
+        when(attachmentService.buildContext(any(), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：Main.java）内容：\npublic class Main {}\n\n", List.of()));
         when(aiClient.chatCompletionStream(anyString(), anyString())).thenReturn(Flux.just("这段代码定义了 Main 类"));
 
@@ -289,7 +324,7 @@ class AssistantServiceTest {
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段", "内容")));
         Object imageBlock = AnthropicMessageRequest.ImageBlock.base64("image/png", "aGk=");
-        when(attachmentService.buildContext(any())).thenReturn(new AttachmentContext(
+        when(attachmentService.buildContext(any(), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：题目.png）为图片，已作为图像输入提供。\n\n", List.of(imageBlock)));
         when(aiClient.chatCompletionStream(anyString(), any(Object.class))).thenReturn(Flux.just("图中"));
 
@@ -329,19 +364,27 @@ class AssistantServiceTest {
     }
 
     @Test
-    void sessionMessages_mapsLogsAndParsesSources() {
+    void sessionMessages_mapsLogsParsesSources_andRestoresChronologicalOrder() {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(ownedSession()));
-        RagQaLog qaLog = new RagQaLog();
-        qaLog.setQuestion("什么是传输层？");
-        qaLog.setAnswer("传输层负责端到端传输 [1]");
-        qaLog.setHitSnippetsJson(
+        RagQaLog older = new RagQaLog();
+        older.setId(1L);
+        older.setQuestion("什么是传输层？");
+        older.setAnswer("传输层负责端到端传输 [1]");
+        older.setHitSnippetsJson(
                 "[{\"sourceType\":\"BLOCK\",\"sourceId\":1,\"resourceId\":2,\"title\":\"OSI\",\"text\":\"内容\",\"score\":8.5}]");
-        when(qaLogRepository.findBySessionIdOrderByIdAsc(SESSION_ID)).thenReturn(List.of(qaLog));
+        RagQaLog newer = new RagQaLog();
+        newer.setId(2L);
+        newer.setQuestion("追问");
+        newer.setAnswer("追答");
+        // 仓库按 id 倒序取最近 N 条，服务端应反转回时间正序
+        when(qaLogRepository.findBySessionIdOrderByIdDesc(eq(SESSION_ID), any(Pageable.class)))
+                .thenReturn(List.of(newer, older));
 
-        List<QaHistoryItemVO> items = service.sessionMessages(USER_ID, SESSION_ID);
+        List<QaHistoryItemVO> items = service.sessionMessages(USER_ID, SUBJECT_ID, SESSION_ID);
 
-        assertEquals(1, items.size());
+        assertEquals(2, items.size());
         assertEquals("什么是传输层？", items.get(0).question());
+        assertEquals("追问", items.get(1).question());
         assertEquals(1, items.get(0).sources().size());
         assertEquals("OSI", items.get(0).sources().get(0).title());
     }
@@ -353,9 +396,10 @@ class AssistantServiceTest {
         qaLog.setQuestion("旧问题");
         qaLog.setAnswer("旧回答");
         qaLog.setHitSnippetsJson("坏掉的json{{{");
-        when(qaLogRepository.findBySessionIdOrderByIdAsc(SESSION_ID)).thenReturn(List.of(qaLog));
+        when(qaLogRepository.findBySessionIdOrderByIdDesc(eq(SESSION_ID), any(Pageable.class)))
+                .thenReturn(List.of(qaLog));
 
-        List<QaHistoryItemVO> items = service.sessionMessages(USER_ID, SESSION_ID);
+        List<QaHistoryItemVO> items = service.sessionMessages(USER_ID, SUBJECT_ID, SESSION_ID);
 
         assertEquals(1, items.size());
         assertTrue(items.get(0).sources().isEmpty());
@@ -367,7 +411,19 @@ class AssistantServiceTest {
         foreign.setUserId(777L);
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(foreign));
 
-        assertThrows(BusinessException.class, () -> service.sessionMessages(USER_ID, SESSION_ID));
+        assertThrows(BusinessException.class,
+                () -> service.sessionMessages(USER_ID, SUBJECT_ID, SESSION_ID));
+    }
+
+    @Test
+    void sessionMessages_sessionOfOtherSubject_throwsNotFound() {
+        RagQaSession otherSubject = ownedSession();
+        otherSubject.setSubjectId(999L);
+        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(otherSubject));
+
+        // URL 学科层级与会话归属需一致
+        assertThrows(BusinessException.class,
+                () -> service.sessionMessages(USER_ID, SUBJECT_ID, SESSION_ID));
     }
 
     @Test
@@ -375,7 +431,7 @@ class AssistantServiceTest {
         RagQaSession session = ownedSession();
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(session));
 
-        service.renameSession(USER_ID, SESSION_ID, "  期末复习  ");
+        service.renameSession(USER_ID, SUBJECT_ID, SESSION_ID, "  期末复习  ");
 
         assertEquals("期末复习", session.getTitle());
         verify(sessionRepository).save(session);
@@ -386,7 +442,7 @@ class AssistantServiceTest {
         RagQaSession session = ownedSession();
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(session));
 
-        service.deleteSession(USER_ID, SESSION_ID);
+        service.deleteSession(USER_ID, SUBJECT_ID, SESSION_ID);
 
         verify(qaLogRepository).deleteBySessionId(SESSION_ID);
         verify(sessionRepository).delete(session);
@@ -396,7 +452,8 @@ class AssistantServiceTest {
     void deleteSession_missing_throwsNotFound() {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.empty());
 
-        assertThrows(BusinessException.class, () -> service.deleteSession(USER_ID, SESSION_ID));
+        assertThrows(BusinessException.class,
+                () -> service.deleteSession(USER_ID, SUBJECT_ID, SESSION_ID));
         verify(qaLogRepository, never()).deleteBySessionId(any());
     }
 }

@@ -33,6 +33,11 @@ public class LocalFileStorage implements FileStorage {
 
     @Override
     public String store(MultipartFile file) {
+        return store(file, null);
+    }
+
+    @Override
+    public String store(MultipartFile file, String subDir) {
         String original = file.getOriginalFilename();
         String extension = "";
         if (original != null) {
@@ -43,9 +48,13 @@ public class LocalFileStorage implements FileStorage {
         }
         String dateDir = LocalDate.now().format(DATE_DIR);
         String filename = UUID.randomUUID() + extension;
-        String relativePath = dateDir + "/" + filename;
+        String relativePath = (subDir == null || subDir.isBlank() ? "" : subDir + "/")
+                + dateDir + "/" + filename;
         try {
             Path target = root.resolve(relativePath).normalize();
+            if (!target.startsWith(root)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的存储路径");
+            }
             Files.createDirectories(target.getParent());
             file.transferTo(target.toFile());
             return relativePath;

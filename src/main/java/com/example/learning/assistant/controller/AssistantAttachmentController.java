@@ -3,6 +3,7 @@ package com.example.learning.assistant.controller;
 import com.example.learning.assistant.dto.AttachmentUploadVO;
 import com.example.learning.assistant.service.AssistantAttachmentService;
 import com.example.learning.common.result.Result;
+import com.example.learning.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,6 +25,6 @@ public class AssistantAttachmentController {
 
     @PostMapping
     public Result<AttachmentUploadVO> upload(@RequestPart("file") MultipartFile file) {
-        return Result.ok(attachmentService.upload(file));
+        return Result.ok(attachmentService.upload(SecurityUtils.currentUserId(), file));
     }
 }

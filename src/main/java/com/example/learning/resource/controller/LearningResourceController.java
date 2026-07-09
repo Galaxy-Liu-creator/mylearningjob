@@ -6,6 +6,7 @@ import com.example.learning.resource.dto.UpdateResourceRequest;
 import com.example.learning.resource.service.LearningResourceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -56,8 +57,9 @@ public class LearningResourceController {
     }
 
     /**
-     * 删除资源
+     * 删除资源（仅管理员；资源本体无归属字段，标题/摘要编辑仍开放给登录用户）
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> deleteResource(@PathVariable Long id) {
         resourceService.deleteResource(id);

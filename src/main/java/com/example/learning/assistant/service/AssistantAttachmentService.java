@@ -53,8 +53,8 @@ public class AssistantAttachmentService {
     private final FileStorage fileStorage;
     private final DocumentParserService documentParserService;
 
-    /** 上传附件：按扩展名区分图片/文档并校验大小，存储后返回 /upload/... 地址 */
-    public AttachmentUploadVO upload(MultipartFile file) {
+    /** 上传附件：按扩展名区分图片/文档并校验大小，按用户分目录存储后返回 /upload/... 地址 */
+    public AttachmentUploadVO upload(Long userId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
         }
@@ -68,7 +68,7 @@ public class AssistantAttachmentService {
             throw new BusinessException(ErrorCode.PARAM_ERROR,
                     isImage ? "图片不能超过5MB" : "文件不能超过10MB");
         }
-        String relativePath = fileStorage.store(file);
+        String relativePath = fileStorage.store(file, userDir(userId));
         return new AttachmentUploadVO(URL_PREFIX + relativePath, file.getOriginalFilename(),
                 isImage ? "image" : "document", file.getSize());
     }
@@ -84,7 +84,7 @@ public class AssistantAttachmentService {
      * 把提问携带的附件解析为 AI 上下文。
      * 单个附件解析失败不阻断提问，以占位说明降级。
      */
-    public AttachmentContext buildContext(List<AskRequest.AttachmentRef> attachments) {
+    public AttachmentContext buildContext(Long userId, List<AskRequest.AttachmentRef> attachments) {
         if (attachments == null || attachments.isEmpty()) {
             return new AttachmentContext("", List.of());
         }
@@ -94,7 +94,7 @@ public class AssistantAttachmentService {
             AskRequest.AttachmentRef ref = attachments.get(i);
             String name = ref.name() == null ? "未命名" : ref.name();
             try {
-                Resource resource = loadResource(ref.url());
+                Resource resource = loadResource(userId, ref.url());
                 String extension = extensionOf(ref.url());
                 String mediaType = IMAGE_MEDIA_TYPES.get(extension);
                 if (mediaType != null) {
@@ -114,12 +114,21 @@ public class AssistantAttachmentService {
         return new AttachmentContext(text.toString(), imageBlocks);
     }
 
-    /** 校验并加载 /upload/... 附件（FileStorage.load 已做目录穿越与存在性检查） */
-    private Resource loadResource(String url) {
-        if (url == null || !url.startsWith(URL_PREFIX)) {
+    /**
+     * 校验并加载附件：仅允许当前用户 assistant/{userId}/ 目录下的文件，
+     * 防止把上传根目录里他人的文件（含导入的教学文档）喂给模型造成越权读取。
+     * FileStorage.load 另有目录穿越与存在性检查。
+     */
+    private Resource loadResource(Long userId, String url) {
+        String ownedPrefix = URL_PREFIX + userDir(userId) + "/";
+        if (url == null || !url.startsWith(ownedPrefix)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的附件地址");
         }
         return fileStorage.load(url.substring(URL_PREFIX.length()));
+    }
+
+    private String userDir(Long userId) {
+        return "assistant/" + userId;
     }
 
     private Object toImageBlock(Resource resource, String mediaType) throws Exception {
