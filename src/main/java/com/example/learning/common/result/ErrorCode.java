@@ -39,7 +39,11 @@ public enum ErrorCode {
 
     /** 业务逻辑错误 */
     INVALID_OPERATION(40001, 400, "操作无效"),
-    DATA_NOT_READY(40002, 400, "数据未就绪");
+    DATA_NOT_READY(40002, 400, "数据未就绪"),
+
+    /** 账号绑定 */
+    VERIFY_CODE_INVALID(40003, 400, "验证码错误或已失效"),
+    TOO_MANY_REQUESTS(42900, 429, "发送过于频繁，请稍后再试");
 
     private final int code;
     private final int httpStatus;

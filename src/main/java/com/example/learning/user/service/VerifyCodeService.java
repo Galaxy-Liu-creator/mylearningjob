@@ -1,0 +1,70 @@
+package com.example.learning.user.service;
+
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
+import com.example.learning.user.dto.BindingChannel;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+
+/**
+ * 账号绑定验证码服务（演示环境 mock 发送：验证码打印到后端日志，不接真实邮件/短信）。
+ * Redis 键：learning:verify:code|cooldown|tries:{channel}:{target}
+ */
+@Slf4j
+@Service
+public class VerifyCodeService {
+
+    static final Duration CODE_TTL = Duration.ofMinutes(10);
+    static final Duration COOLDOWN_TTL = Duration.ofSeconds(60);
+    static final int MAX_TRIES = 5;
+
+    private static final String CODE_KEY = "learning:verify:code:%s:%s";
+    private static final String COOLDOWN_KEY = "learning:verify:cooldown:%s:%s";
+    private static final String TRIES_KEY = "learning:verify:tries:%s:%s";
+
+    private final StringRedisTemplate redisTemplate;
+    private final SecureRandom random = new SecureRandom();
+
+    public VerifyCodeService(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
+
+    /** 发送验证码：60s 冷却（setIfAbsent 原子占位），重置错误计数 */
+    public void send(BindingChannel channel, String target) {
+        Boolean acquired = redisTemplate.opsForValue()
+                .setIfAbsent(COOLDOWN_KEY.formatted(channel, target), "1", COOLDOWN_TTL);
+        if (!Boolean.TRUE.equals(acquired)) {
+            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS);
+        }
+        String code = "%06d".formatted(random.nextInt(1_000_000));
+        redisTemplate.opsForValue().set(CODE_KEY.formatted(channel, target), code, CODE_TTL);
+        redisTemplate.delete(TRIES_KEY.formatted(channel, target));
+        log.info("[MOCK-VERIFY] channel={} target={} code={}", channel, target, code);
+    }
+
+    /** 校验验证码：错误累计 ≥5 次作废该码；成功后立即删除（一次性） */
+    public void verify(BindingChannel channel, String target, String code) {
+        String codeKey = CODE_KEY.formatted(channel, target);
+        String triesKey = TRIES_KEY.formatted(channel, target);
+        String stored = redisTemplate.opsForValue().get(codeKey);
+        if (stored == null || !stored.equals(code)) {
+            if (stored != null) {
+                Long tries = redisTemplate.opsForValue().increment(triesKey);
+                if (tries != null && tries == 1L) {
+                    redisTemplate.expire(triesKey, CODE_TTL);
+                }
+                if (tries != null && tries >= MAX_TRIES) {
+                    redisTemplate.delete(codeKey);
+                    redisTemplate.delete(triesKey);
+                }
+            }
+            throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
+        }
+        redisTemplate.delete(codeKey);
+        redisTemplate.delete(triesKey);
+    }
+}
