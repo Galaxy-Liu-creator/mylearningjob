@@ -3,12 +3,17 @@ package com.example.learning.user.controller;
 import com.example.learning.common.result.Result;
 import com.example.learning.security.SecurityUtils;
 import com.example.learning.user.dto.AvatarVO;
+import com.example.learning.user.dto.BindAccountRequest;
+import com.example.learning.user.dto.BindingChannel;
 import com.example.learning.user.dto.ChangePasswordRequest;
+import com.example.learning.user.dto.SendVerifyCodeRequest;
 import com.example.learning.user.dto.UpdateProfileRequest;
 import com.example.learning.user.dto.UserVO;
 import com.example.learning.user.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,7 +41,7 @@ public class UserController {
         return Result.ok(userService.getMe(SecurityUtils.currentUserId()));
     }
 
-    /** 2.2 修改昵称/邮箱 */
+    /** 2.2 修改昵称 */
     @PutMapping("/me")
     public Result<UserVO> updateMe(@Valid @RequestBody UpdateProfileRequest request) {
         return Result.ok(userService.updateProfile(SecurityUtils.currentUserId(), request));
@@ -53,5 +58,24 @@ public class UserController {
     @PostMapping("/me/avatar")
     public Result<AvatarVO> uploadAvatar(@RequestPart("file") MultipartFile file) {
         return Result.ok(userService.uploadAvatar(SecurityUtils.currentUserId(), file));
+    }
+
+    /** 2.5 发送绑定验证码（演示环境：验证码输出到后端日志） */
+    @PostMapping("/me/verify-code")
+    public Result<Void> sendVerifyCode(@Valid @RequestBody SendVerifyCodeRequest request) {
+        userService.sendBindingCode(SecurityUtils.currentUserId(), request);
+        return Result.ok();
+    }
+
+    /** 2.6 校验并绑定/更换 */
+    @PostMapping("/me/binding")
+    public Result<UserVO> bind(@Valid @RequestBody BindAccountRequest request) {
+        return Result.ok(userService.bind(SecurityUtils.currentUserId(), request));
+    }
+
+    /** 2.7 解绑 */
+    @DeleteMapping("/me/binding/{channel}")
+    public Result<UserVO> unbind(@PathVariable BindingChannel channel) {
+        return Result.ok(userService.unbind(SecurityUtils.currentUserId(), channel));
     }
 }

@@ -1,9 +1,8 @@
 package com.example.learning.user.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 
+/** 邮箱不在此表单：只能走验证码绑定流程变更 */
 public record UpdateProfileRequest(
-        @Size(max = 50, message = "昵称最长50字符") String nickname,
-        @Email(message = "邮箱格式不正确") @Size(max = 100, message = "邮箱最长100字符") String email) {
+        @Size(max = 50, message = "昵称最长50字符") String nickname) {
 }

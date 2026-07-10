@@ -4,7 +4,10 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.file.service.FileStorage;
 import com.example.learning.user.dto.AvatarVO;
+import com.example.learning.user.dto.BindAccountRequest;
+import com.example.learning.user.dto.BindingChannel;
 import com.example.learning.user.dto.ChangePasswordRequest;
+import com.example.learning.user.dto.SendVerifyCodeRequest;
 import com.example.learning.user.dto.UpdateProfileRequest;
 import com.example.learning.user.dto.UserVO;
 import com.example.learning.user.entity.User;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
@@ -22,14 +26,20 @@ public class UserService {
     private static final long AVATAR_MAX_SIZE = 2L * 1024 * 1024;
     private static final Set<String> AVATAR_CONTENT_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorage fileStorage;
+    private final VerifyCodeService verifyCodeService;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, FileStorage fileStorage) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       FileStorage fileStorage, VerifyCodeService verifyCodeService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorage = fileStorage;
+        this.verifyCodeService = verifyCodeService;
     }
 
     public UserVO getMe(Long userId) {
@@ -41,9 +51,6 @@ public class UserService {
         User user = getUser(userId);
         if (request.nickname() != null && !request.nickname().isBlank()) {
             user.setNickname(request.nickname());
-        }
-        if (request.email() != null && !request.email().isBlank()) {
-            user.setEmail(request.email());
         }
         return UserVO.from(userRepository.save(user));
     }
@@ -75,6 +82,59 @@ public class UserService {
         user.setAvatar(url);
         userRepository.save(user);
         return new AvatarVO(url);
+    }
+
+    /** 发送绑定验证码（channel 决定 target 格式校验） */
+    public void sendBindingCode(Long userId, SendVerifyCodeRequest request) {
+        validateTarget(request.channel(), request.target());
+        verifyCodeService.send(request.channel(), request.target());
+    }
+
+    /** 校验验证码并绑定/更换（覆盖旧值，置 verified） */
+    @Transactional
+    public UserVO bind(Long userId, BindAccountRequest request) {
+        validateTarget(request.channel(), request.target());
+        verifyCodeService.verify(request.channel(), request.target(), request.code());
+        boolean taken = request.channel() == BindingChannel.EMAIL
+                ? userRepository.existsByEmailAndIdNot(request.target(), userId)
+                : userRepository.existsByPhoneAndIdNot(request.target(), userId);
+        if (taken) {
+            throw new BusinessException(ErrorCode.CONFLICT,
+                    request.channel() == BindingChannel.EMAIL ? "该邮箱已被其他账号绑定" : "该手机号已被其他账号绑定");
+        }
+        User user = getUser(userId);
+        if (request.channel() == BindingChannel.EMAIL) {
+            user.setEmail(request.target());
+            user.setEmailVerified(true);
+        } else {
+            user.setPhone(request.target());
+            user.setPhoneVerified(true);
+        }
+        return UserVO.from(userRepository.save(user));
+    }
+
+    /** 解绑：清空字段与 verified 标记 */
+    @Transactional
+    public UserVO unbind(Long userId, BindingChannel channel) {
+        User user = getUser(userId);
+        if (channel == BindingChannel.EMAIL) {
+            user.setEmail(null);
+            user.setEmailVerified(false);
+        } else {
+            user.setPhone(null);
+            user.setPhoneVerified(false);
+        }
+        return UserVO.from(userRepository.save(user));
+    }
+
+    private void validateTarget(BindingChannel channel, String target) {
+        boolean ok = channel == BindingChannel.EMAIL
+                ? target.length() <= 100 && EMAIL_PATTERN.matcher(target).matches()
+                : PHONE_PATTERN.matcher(target).matches();
+        if (!ok) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR,
+                    channel == BindingChannel.EMAIL ? "邮箱格式不正确" : "手机号格式不正确");
+        }
     }
 
     private User getUser(Long userId) {
