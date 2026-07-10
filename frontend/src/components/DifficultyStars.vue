@@ -26,7 +26,7 @@ withDefaults(defineProps<{ value: number; max?: number }>(), { max: 5 })
 }
 
 .star {
-  color: #D4DCDA;
+  color: var(--border-200);
 }
 
 .star.is-filled {

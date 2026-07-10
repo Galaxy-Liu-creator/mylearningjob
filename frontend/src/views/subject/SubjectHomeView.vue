@@ -148,13 +148,13 @@ onMounted(() => {
 .view-title {
   font-size: 36px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-900);
   margin: 0 0 12px 0;
 }
 
 .view-desc {
   font-size: 16px;
-  color: #6b7280;
+  color: var(--text-500);
   margin: 0;
 }
 
@@ -163,7 +163,7 @@ onMounted(() => {
   border-radius: 12px;
   overflow: hidden;
   background: white;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-200);
   margin-bottom: 24px;
 }
 
@@ -246,7 +246,7 @@ onMounted(() => {
 .subject-name {
   font-size: 20px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-900);
   margin: 0 0 8px 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -255,7 +255,7 @@ onMounted(() => {
 
 .subject-description {
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
   margin: 0 0 16px 0;
   flex: 1;
   line-height: 1.6;
@@ -270,7 +270,7 @@ onMounted(() => {
   display: flex;
   gap: 16px;
   padding-top: 16px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-200);
 }
 
 .stat-item {
@@ -278,12 +278,12 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-500);
 }
 
 .stat-item .el-icon {
   font-size: 16px;
-  color: #9ca3af;
+  color: var(--text-500);
 }
 
 /* ---------- 响应式 ---------- */

@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
 .mark-btn.is-marked {
   background: var(--accent-100);
   border-color: var(--accent-500);
-  color: #8A6519;
+  color: var(--accent-700);
   font-weight: 700;
 }
 
@@ -681,14 +681,14 @@ onBeforeUnmount(() => {
 }
 
 .judge-btn.is-correct {
-  background: #EDF6F1;
+  background: var(--success-50);
   border-color: var(--success-600);
   color: var(--success-600);
   font-weight: 700;
 }
 
 .judge-btn.is-wrong {
-  background: #FBF0EF;
+  background: var(--danger-50);
   border-color: var(--danger-600);
   color: var(--danger-600);
   font-weight: 700;
@@ -769,12 +769,12 @@ onBeforeUnmount(() => {
 }
 
 .verdict.is-correct {
-  background: #EDF6F1;
+  background: var(--success-50);
   color: var(--success-600);
 }
 
 .verdict.is-wrong {
-  background: #FBF0EF;
+  background: var(--danger-50);
   color: var(--danger-600);
 }
 
@@ -841,10 +841,10 @@ onBeforeUnmount(() => {
 }
 
 .grade-btn.is-right { color: var(--success-600); }
-.grade-btn.is-right:hover:not(:disabled) { background: #EDF6F1; border-color: var(--success-600); }
+.grade-btn.is-right:hover:not(:disabled) { background: var(--success-50); border-color: var(--success-600); }
 
 .grade-btn.is-wrong { color: var(--danger-600); }
-.grade-btn.is-wrong:hover:not(:disabled) { background: #FBF0EF; border-color: var(--danger-600); }
+.grade-btn.is-wrong:hover:not(:disabled) { background: var(--danger-50); border-color: var(--danger-600); }
 
 .grade-btn:disabled { opacity: 0.6; cursor: wait; }
 

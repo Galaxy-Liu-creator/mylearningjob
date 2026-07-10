@@ -185,7 +185,7 @@ async function remove(item: FavoriteItemVO) {
 .action-btn.is-primary:hover:not(:disabled) { background: var(--primary-50); border-color: var(--primary-500); }
 
 .action-btn.is-muted { color: var(--text-500); }
-.action-btn.is-muted:hover:not(:disabled) { background: #FBF0EF; border-color: var(--danger-600); color: var(--danger-600); }
+.action-btn.is-muted:hover:not(:disabled) { background: var(--danger-50); border-color: var(--danger-600); color: var(--danger-600); }
 
 .action-btn:disabled { opacity: 0.5; cursor: wait; }
 

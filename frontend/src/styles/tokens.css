@@ -19,6 +19,10 @@
   --text-700:    #3D514D;    /* 正文 */
   --text-500:    #6B807C;    /* 次要文字 (对白底 4.6:1) */
   --success-600: #2E7D5B;  --danger-600: #C2483F;  --warning-600: #B97D24;
+  --success-50: #EDF6F1;   /* 成功淡底（答对项/正确态） */
+  --danger-50: #FBF0EF;    /* 危险淡底（答错项/危险 hover） */
+  --danger-200: #EFD2CF;   /* 危险淡边 */
+  --accent-700: #8A6519;   /* 金铜深字（金底徽章上的文字） */
   --on-dark:     #F2F7F5;    /* 深底上的文字 */
   --on-dark-muted: rgba(242,247,245,.64);
 
@@ -72,6 +76,10 @@ html.dark {
   --success-600: #4caf87;
   --danger-600:  #e07b72;
   --warning-600: #d9a254;
+  --success-50:  #123329;
+  --danger-50:   #3a2321;
+  --danger-200:  #5c3531;
+  --accent-700:  #e0bd77;
   --on-dark:     #f2f7f5;
   --on-dark-muted: rgba(242, 247, 245, 0.64);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);

@@ -64,7 +64,7 @@
                 :data="chapter.questions"
                 stripe
                 class="questions-table"
-                :header-cell-style="{ background: '#F9FAFB', color: '#374151', fontWeight: '600' }"
+                :header-cell-style="{ background: 'var(--bg-page)', color: 'var(--text-700)', fontWeight: '600' }"
               >
                 <el-table-column type="index" label="序号" width="70" align="center" />
                 <el-table-column prop="type" label="题型" width="100" align="center">
@@ -847,7 +847,7 @@ const goBack = () => {
   background: transparent;
   border-radius: 0;
   padding: 0 0 20px;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid var(--border-200);
   box-shadow: none;
 }
 
@@ -862,7 +862,7 @@ const goBack = () => {
 .task-title {
   font-size: 20px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-900);
   margin: 0;
   flex: 1;
 }
@@ -883,13 +883,13 @@ const goBack = () => {
 .section-title {
   font-size: 18px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-900);
   margin: 0 0 8px 0;
 }
 
 .section-subtitle {
   font-size: 14px;
-  color: #6B7280;
+  color: var(--text-500);
   margin: 4px 0;
 }
 
@@ -926,7 +926,7 @@ const goBack = () => {
 .knowledge-label {
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: var(--text-700);
   white-space: nowrap;
   line-height: 32px;
 }
@@ -964,7 +964,7 @@ const goBack = () => {
 .question-text {
   flex: 1;
   line-height: 1.6;
-  color: #374151;
+  color: var(--text-700);
 }
 
 .answer-tag {
@@ -1118,7 +1118,7 @@ const goBack = () => {
   left: 0;
   right: 0;
   background: #FFFFFF;
-  border-top: 1px solid #E5E7EB;
+  border-top: 1px solid var(--border-200);
   padding: 16px 24px;
   display: flex;
   justify-content: flex-end;
@@ -1140,13 +1140,13 @@ const goBack = () => {
 
 .edit-dialog :deep(.el-dialog__header) {
   padding: 24px 24px 16px;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid var(--border-200);
 }
 
 .edit-dialog :deep(.el-dialog__title) {
   font-size: 18px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-900);
 }
 
 .edit-dialog :deep(.el-dialog__body) {
@@ -1157,7 +1157,7 @@ const goBack = () => {
 
 .edit-form :deep(.el-form-item__label) {
   font-weight: 600;
-  color: #374151;
+  color: var(--text-700);
 }
 
 /* 选项编辑器 */

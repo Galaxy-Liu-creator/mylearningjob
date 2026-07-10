@@ -422,7 +422,7 @@ const getStatusText = (status: string) => {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.6;
-  color: #909399;
+  color: var(--text-500);
 }
 
 .task-progress {
@@ -432,7 +432,7 @@ const getStatusText = (status: string) => {
 .task-info {
   margin: 20px 0;
   padding: 15px;
-  background-color: #f5f7fa;
+  background-color: var(--primary-50);
   border-radius: 4px;
 }
 
@@ -441,7 +441,7 @@ const getStatusText = (status: string) => {
 }
 
 .error-message {
-  color: #f56c6c;
+  color: var(--danger-600);
 }
 
 .actions {

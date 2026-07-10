@@ -173,7 +173,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 .palette-cell.is-drafted {
   background: var(--accent-100);
   border-color: var(--accent-500);
-  color: #8A6519;
+  color: var(--accent-700);
   font-weight: 700;
 }
 

@@ -415,14 +415,14 @@ onMounted(load)
 }
 
 .judge-btn.is-correct {
-  background: #EDF6F1;
+  background: var(--success-50);
   border-color: var(--success-600);
   color: var(--success-600);
   font-weight: 700;
 }
 
 .judge-btn.is-wrong {
-  background: #FBF0EF;
+  background: var(--danger-50);
   border-color: var(--danger-600);
   color: var(--danger-600);
   font-weight: 700;
@@ -486,13 +486,13 @@ onMounted(load)
 }
 
 .quality-btn.is-good { color: var(--success-600); }
-.quality-btn.is-good:hover:not(:disabled) { background: #EDF6F1; border-color: var(--success-600); }
+.quality-btn.is-good:hover:not(:disabled) { background: var(--success-50); border-color: var(--success-600); }
 
-.quality-btn.is-mid { color: #8A6519; }
+.quality-btn.is-mid { color: var(--accent-700); }
 .quality-btn.is-mid:hover:not(:disabled) { background: var(--accent-100); border-color: var(--accent-500); }
 
 .quality-btn.is-bad { color: var(--danger-600); }
-.quality-btn.is-bad:hover:not(:disabled) { background: #FBF0EF; border-color: var(--danger-600); }
+.quality-btn.is-bad:hover:not(:disabled) { background: var(--danger-50); border-color: var(--danger-600); }
 
 .quality-btn:disabled { opacity: 0.6; cursor: wait; }
 
@@ -511,12 +511,12 @@ onMounted(load)
 }
 
 .verdict.is-correct {
-  background: #EDF6F1;
+  background: var(--success-50);
   color: var(--success-600);
 }
 
 .verdict.is-wrong {
-  background: #FBF0EF;
+  background: var(--danger-50);
   color: var(--danger-600);
 }
 

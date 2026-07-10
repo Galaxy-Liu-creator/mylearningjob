@@ -13,13 +13,16 @@ import EChart from '@/components/EChart.vue'
 import PathStepper, { type StepItem } from '@/components/PathStepper.vue'
 import SkeletonList from '@/components/SkeletonList.vue'
 import { usePracticeStore } from '@/stores/practice'
+import { usePreferenceStore } from '@/stores/preference'
 import { useUserStore } from '@/stores/user'
 import { greeting } from '@/utils/format'
+import { cssVar } from '@/utils/theme'
 import type { CategoryVO, StudyStatsVO } from '@/types/api'
 
 const router = useRouter()
 const userStore = useUserStore()
 const practiceStore = usePracticeStore()
+const preferenceStore = usePreferenceStore()
 
 const stats = ref<StudyStatsVO | null>(null)
 const timelineItems = ref<TimelineItem[]>([])
@@ -48,6 +51,7 @@ const steps = computed<StepItem[]>(() => {
 
 /* ---------- 近30天迷你柱状 ---------- */
 const dailyOption = computed<EChartsCoreOption>(() => {
+  void preferenceStore.effectiveDark // 依赖主题：切换日/夜后按新 token 重建
   const daily = stats.value?.daily ?? []
   return {
     grid: { left: 8, right: 8, top: 18, bottom: 22 },
@@ -64,8 +68,8 @@ const dailyOption = computed<EChartsCoreOption>(() => {
       type: 'category',
       data: daily.map((d) => d.date.slice(5)),
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: '#E2E9E7' } },
-      axisLabel: { color: '#6B807C', fontSize: 10, interval: 6 },
+      axisLine: { lineStyle: { color: cssVar('--border-200') } },
+      axisLabel: { color: cssVar('--text-500'), fontSize: 10, interval: 6 },
     },
     yAxis: { type: 'value', show: false },
     series: [
@@ -73,7 +77,7 @@ const dailyOption = computed<EChartsCoreOption>(() => {
         name: '答题数',
         type: 'bar',
         data: daily.map((d) => d.count),
-        itemStyle: { color: '#19685F', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: cssVar('--primary-600'), borderRadius: [3, 3, 0, 0] },
         barWidth: '55%',
       },
     ],
@@ -82,6 +86,7 @@ const dailyOption = computed<EChartsCoreOption>(() => {
 
 /* ---------- 未来7日复习到期条形 ---------- */
 const upcomingOption = computed<EChartsCoreOption>(() => {
+  void preferenceStore.effectiveDark // 依赖主题：切换日/夜后按新 token 重建
   const due = upcomingDue.value
   return {
     grid: { left: 8, right: 8, top: 18, bottom: 22 },
@@ -98,8 +103,8 @@ const upcomingOption = computed<EChartsCoreOption>(() => {
       type: 'category',
       data: due.map((d, i) => (i === 0 ? '今天' : d.date.slice(5))),
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: '#E2E9E7' } },
-      axisLabel: { color: '#6B807C', fontSize: 10 },
+      axisLine: { lineStyle: { color: cssVar('--border-200') } },
+      axisLabel: { color: cssVar('--text-500'), fontSize: 10 },
     },
     yAxis: { type: 'value', show: false, minInterval: 1 },
     series: [
@@ -107,7 +112,7 @@ const upcomingOption = computed<EChartsCoreOption>(() => {
         name: '到期卡片',
         type: 'bar',
         data: due.map((d) => d.count),
-        itemStyle: { color: '#C99845', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: cssVar('--accent-500'), borderRadius: [3, 3, 0, 0] },
         barWidth: '45%',
       },
     ],

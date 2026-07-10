@@ -146,9 +146,9 @@ onMounted(load)
   border-radius: 50%;
 }
 
-.result-icon.is-correct { background: #EDF6F1; color: var(--success-600); }
-.result-icon.is-wrong { background: #FBF0EF; color: var(--danger-600); }
-.result-icon.is-pending { background: var(--accent-100); color: #8A6519; }
+.result-icon.is-correct { background: var(--success-50); color: var(--success-600); }
+.result-icon.is-wrong { background: var(--danger-50); color: var(--danger-600); }
+.result-icon.is-pending { background: var(--accent-100); color: var(--accent-700); }
 
 .record-main { flex: 1; min-width: 0; }
 

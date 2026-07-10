@@ -7,6 +7,8 @@ import AppButton from '@/components/AppButton.vue'
 import EChart from '@/components/EChart.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { humanDuration } from '@/utils/format'
+import { cssVar } from '@/utils/theme'
+import { usePreferenceStore } from '@/stores/preference'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
@@ -29,7 +31,9 @@ const score = computed(() => {
   return Math.round((practiceStore.correctCount / session.value.questions.length) * 100)
 })
 
-const ringOption = computed<EChartsCoreOption>(() => ({
+const preferenceStore = usePreferenceStore()
+
+const ringOption = computed<EChartsCoreOption>(() => (void preferenceStore.effectiveDark, {
   series: [
     {
       type: 'gauge',
@@ -42,9 +46,9 @@ const ringOption = computed<EChartsCoreOption>(() => ({
         overlap: false,
         roundCap: true,
         clip: false,
-        itemStyle: { color: '#19685F' },
+        itemStyle: { color: cssVar('--primary-600') },
       },
-      axisLine: { lineStyle: { width: 14, color: [[1, '#EEF5F3']] } },
+      axisLine: { lineStyle: { width: 14, color: [[1, cssVar('--primary-50')]] } },
       splitLine: { show: false },
       axisTick: { show: false },
       axisLabel: { show: false },
@@ -58,7 +62,7 @@ const ringOption = computed<EChartsCoreOption>(() => ({
         fontSize: 30,
         fontWeight: 700,
         fontFamily: '"Noto Serif SC", serif',
-        color: '#15211F',
+        color: cssVar('--text-900'),
         formatter: '{value}%',
       },
     },
@@ -315,7 +319,7 @@ onMounted(() => {
 
 .chip.is-correct { background: var(--primary-600); border-color: var(--primary-600); color: #fff; }
 .chip.is-wrong { background: var(--danger-600); border-color: var(--danger-600); color: #fff; }
-.chip.is-pending { background: var(--accent-100); border-color: var(--accent-500); color: #8A6519; }
+.chip.is-pending { background: var(--accent-100); border-color: var(--accent-500); color: var(--accent-700); }
 
 .chips-legend {
   display: flex;

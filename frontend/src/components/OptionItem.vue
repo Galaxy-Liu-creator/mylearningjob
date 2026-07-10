@@ -126,7 +126,7 @@ function onClick() {
 
 /* 判分：正确 */
 .is-correct {
-  background: #EDF6F1;
+  background: var(--success-50);
   border-color: var(--success-600);
   color: var(--text-900);
   cursor: default;
@@ -144,7 +144,7 @@ function onClick() {
 
 /* 判分：错误 */
 .is-wrong {
-  background: #FBF0EF;
+  background: var(--danger-50);
   border-color: var(--danger-600);
   cursor: default;
 }

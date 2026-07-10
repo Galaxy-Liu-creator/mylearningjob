@@ -135,6 +135,10 @@ async function handleLogout() {
   transition: border-color var(--dur-base) var(--ease-out), backdrop-filter var(--dur-base) var(--ease-out);
 }
 
+html.dark .site-header {
+  background: rgba(11, 25, 23, 0.92); /* --bg-page 同色系半透明 */
+}
+
 .site-header.is-scrolled {
   border-bottom-color: var(--border-200);
   backdrop-filter: blur(10px);
@@ -307,7 +311,7 @@ async function handleLogout() {
 
 .logout-btn:hover {
   color: var(--danger-600);
-  background: #FBF0EF;
+  background: var(--danger-50);
 }
 
 .site-main {

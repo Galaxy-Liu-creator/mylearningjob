@@ -219,7 +219,7 @@ onMounted(() => {
 }
 
 .skeleton-banner {
-  background: linear-gradient(135deg, #e5e7eb 0%, #d1d5db 100%);
+  background: linear-gradient(135deg, var(--primary-50) 0%, var(--primary-100) 100%);
 }
 
 .skeleton-banner .banner-overlay {

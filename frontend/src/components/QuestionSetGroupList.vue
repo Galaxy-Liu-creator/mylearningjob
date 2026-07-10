@@ -116,7 +116,7 @@ const cards = computed<Card[]>(() =>
 
 .set-icon.is-ungrouped {
   background: var(--accent-100);
-  color: #8a6519;
+  color: var(--accent-700);
 }
 
 .set-main {

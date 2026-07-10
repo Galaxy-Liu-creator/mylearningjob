@@ -236,8 +236,8 @@ async function handleSubmit() {
   padding: 12px 14px;
   margin-bottom: 20px;
   border-radius: var(--radius-sm);
-  background: #FBF0EF;
-  border: 1px solid #EFD2CF;
+  background: var(--danger-50);
+  border: 1px solid var(--danger-200);
   color: var(--danger-600);
   font-size: 14px;
 }

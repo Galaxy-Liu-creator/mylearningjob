@@ -241,7 +241,7 @@ async function handleLogout() {
 
 .logout-btn:hover {
   color: var(--danger-600);
-  background: #FBF0EF;
+  background: var(--danger-50);
 }
 
 /* ---------- 主体两栏 ---------- */

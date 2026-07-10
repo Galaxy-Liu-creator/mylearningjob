@@ -34,10 +34,15 @@ defineProps<{ type: QuestionType }>()
   color: #3D5878;
 }
 
+html.dark .is-multiple {
+  background: #22334a;
+  color: #a9c0e2;
+}
+
 /* 判断：金色淡底 / 铜金字 */
 .is-judge {
   background: var(--accent-100);
-  color: #8A6519;
+  color: var(--accent-700);
 }
 
 /* 大题：深底白字 */
