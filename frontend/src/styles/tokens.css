@@ -63,6 +63,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
+  zoom: var(--ea-zoom, 1); /* 字号偏好：整体缩放（Chrome/Edge/Firefox 126+/Safari 已标准化） */
 }
 
 body {
