@@ -1,5 +1,7 @@
-import { get, put, upload } from '@/utils/request'
+import { del, get, post, put, upload } from '@/utils/request'
 import type { AvatarResultVO, ChangePasswordDTO, UpdateProfileDTO, UserVO } from '@/types/api'
+
+export type BindingChannel = 'EMAIL' | 'PHONE'
 
 /** 2.1 当前用户信息 */
 export function getMe(): Promise<UserVO> {
@@ -21,4 +23,19 @@ export function uploadAvatar(file: File): Promise<AvatarResultVO> {
   const form = new FormData()
   form.append('file', file)
   return upload<AvatarResultVO>('/api/users/me/avatar', form)
+}
+
+/** 2.5 发送绑定验证码（演示环境：验证码在后端日志查看） */
+export function sendVerifyCode(data: { channel: BindingChannel; target: string }): Promise<null> {
+  return post<null>('/api/users/me/verify-code', data)
+}
+
+/** 2.6 校验并绑定/更换 */
+export function bindAccount(data: { channel: BindingChannel; target: string; code: string }): Promise<UserVO> {
+  return post<UserVO>('/api/users/me/binding', data)
+}
+
+/** 2.7 解绑 */
+export function unbindAccount(channel: BindingChannel): Promise<UserVO> {
+  return del<UserVO>(`/api/users/me/binding/${channel}`)
 }

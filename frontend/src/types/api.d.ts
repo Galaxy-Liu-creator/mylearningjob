@@ -27,7 +27,12 @@ export interface UserVO {
   id: number
   username: string
   nickname: string
+  /** 后端脱敏返回，如 stu***@example.com */
   email: string | null
+  /** 后端脱敏返回，如 138****0000 */
+  phone: string | null
+  emailVerified: boolean
+  phoneVerified: boolean
   avatar: string | null
   role: Role
   createdAt: string
@@ -100,7 +105,6 @@ export interface RefreshResultVO {
 
 export interface UpdateProfileDTO {
   nickname?: string
-  email?: string
 }
 
 export interface ChangePasswordDTO {
