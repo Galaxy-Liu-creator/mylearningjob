@@ -9,13 +9,17 @@ import {
   History,
   LayoutDashboard,
   LogOut,
+  Moon,
   Settings,
+  Sun,
   Upload,
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
+import { usePreferenceStore } from '@/stores/preference'
 
 const router = useRouter()
 const userStore = useUserStore()
+const preferenceStore = usePreferenceStore()
 
 const menus = [
   { to: '/study/dashboard', label: '学习总览', icon: LayoutDashboard },
@@ -50,6 +54,15 @@ async function handleLogout() {
         </nav>
 
         <div class="topbar-user">
+          <button
+            type="button"
+            class="theme-toggle"
+            :aria-label="preferenceStore.effectiveDark ? '切换到日间模式' : '切换到夜间模式'"
+            @click="preferenceStore.toggleDark()"
+          >
+            <Sun v-if="preferenceStore.effectiveDark" :size="18" :stroke-width="1.75" />
+            <Moon v-else :size="18" :stroke-width="1.75" />
+          </button>
           <RouterLink to="/study/profile" class="user-chip">
             <img
               v-if="userStore.userInfo?.avatar"
@@ -163,6 +176,22 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--text-500);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.theme-toggle:hover {
+  color: var(--primary-600);
+  background: var(--primary-50);
 }
 
 .user-chip {

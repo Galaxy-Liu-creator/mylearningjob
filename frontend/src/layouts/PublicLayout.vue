@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { GraduationCap, LogOut, Grid } from 'lucide-vue-next'
+import { GraduationCap, LogOut, Grid, Moon, Sun } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
+import { usePreferenceStore } from '@/stores/preference'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const preferenceStore = usePreferenceStore()
 const scrolled = ref(false)
 
 // 产品介绍页脚仅营销页（首页）渲染；学科中心等功能页不渲染，让主体内容占满视口
@@ -50,6 +52,15 @@ async function handleLogout() {
         </nav>
 
         <div class="header-actions">
+          <button
+            type="button"
+            class="theme-toggle"
+            :aria-label="preferenceStore.effectiveDark ? '切换到日间模式' : '切换到夜间模式'"
+            @click="preferenceStore.toggleDark()"
+          >
+            <Sun v-if="preferenceStore.effectiveDark" :size="18" :stroke-width="1.75" />
+            <Moon v-else :size="18" :stroke-width="1.75" />
+          </button>
           <template v-if="userStore.isLoggedIn">
             <RouterLink :to="userStore.isAdmin ? '/admin' : '/study/dashboard'" class="user-chip">
               <span class="user-avatar" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span>
@@ -210,6 +221,22 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--text-500);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.theme-toggle:hover {
+  color: var(--primary-600);
+  background: var(--primary-50);
 }
 
 .login-link {
