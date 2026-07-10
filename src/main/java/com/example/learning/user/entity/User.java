@@ -39,6 +39,15 @@ public class User {
     @Column(length = 255)
     private String avatar;
 
+    @Column(length = 20)
+    private String phone;
+
+    @Column(name = "email_verified", nullable = false)
+    private Boolean emailVerified = false;
+
+    @Column(name = "phone_verified", nullable = false)
+    private Boolean phoneVerified = false;
+
     /** ROLE_USER / ROLE_ADMIN */
     @Column(nullable = false, length = 20)
     private String role;
