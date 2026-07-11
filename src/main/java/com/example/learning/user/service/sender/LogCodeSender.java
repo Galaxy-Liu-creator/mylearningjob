@@ -1,0 +1,18 @@
+package com.example.learning.user.service.sender;
+
+import com.example.learning.user.dto.BindingChannel;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+/** 未配置邮箱时的兜底：验证码打印到后端日志（演示环境） */
+@Slf4j
+@Component
+@ConditionalOnProperty(name = "app.mail.enabled", havingValue = "false", matchIfMissing = true)
+public class LogCodeSender implements CodeSender {
+
+    @Override
+    public void send(BindingChannel channel, String target, String code) {
+        log.info("[MOCK-VERIFY] channel={} target={} code={}", channel, target, code);
+    }
+}

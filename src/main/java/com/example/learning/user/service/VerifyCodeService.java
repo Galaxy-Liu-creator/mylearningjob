@@ -11,7 +11,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 
 /**
- * 账号绑定验证码服务（演示环境 mock 发送：验证码打印到后端日志，不接真实邮件/短信）。
+ * 账号绑定验证码服务。发送渠道由 CodeSender 决定：SMTP 真实发码或日志打码兜底。
  * Redis 键：learning:verify:code|cooldown|tries:{channel}:{target}
  */
 @Slf4j
@@ -27,10 +27,13 @@ public class VerifyCodeService {
     private static final String TRIES_KEY = "learning:verify:tries:%s:%s";
 
     private final StringRedisTemplate redisTemplate;
+    private final com.example.learning.user.service.sender.CodeSender codeSender;
     private final SecureRandom random = new SecureRandom();
 
-    public VerifyCodeService(StringRedisTemplate redisTemplate) {
+    public VerifyCodeService(StringRedisTemplate redisTemplate,
+                             com.example.learning.user.service.sender.CodeSender codeSender) {
         this.redisTemplate = redisTemplate;
+        this.codeSender = codeSender;
     }
 
     /** 发送验证码：60s 冷却（setIfAbsent 原子占位），重置错误计数 */
@@ -43,7 +46,7 @@ public class VerifyCodeService {
         String code = "%06d".formatted(random.nextInt(1_000_000));
         redisTemplate.opsForValue().set(CODE_KEY.formatted(channel, target), code, CODE_TTL);
         redisTemplate.delete(TRIES_KEY.formatted(channel, target));
-        log.info("[MOCK-VERIFY] channel={} target={} code={}", channel, target, code);
+        codeSender.send(channel, target, code);
     }
 
     /** 校验验证码：错误累计 ≥5 次作废该码；成功后立即删除（一次性） */

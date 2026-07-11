@@ -31,12 +31,15 @@ class VerifyCodeServiceTest {
     @Mock
     private ValueOperations<String, String> valueOps;
 
+    @Mock
+    private com.example.learning.user.service.sender.CodeSender codeSender;
+
     private VerifyCodeService service;
 
     @BeforeEach
     void setUp() {
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        service = new VerifyCodeService(redisTemplate);
+        service = new VerifyCodeService(redisTemplate, codeSender);
     }
 
     // ===== 发送 =====
@@ -49,6 +52,7 @@ class VerifyCodeServiceTest {
 
         verify(valueOps).set(eq(CODE_KEY), matches("\\d{6}"), eq(Duration.ofMinutes(10)));
         verify(redisTemplate).delete(TRIES_KEY);
+        verify(codeSender).send(eq(BindingChannel.EMAIL), eq("a@b.com"), matches("\\d{6}"));
     }
 
     @Test
