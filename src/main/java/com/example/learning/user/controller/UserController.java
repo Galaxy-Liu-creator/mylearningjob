@@ -78,4 +78,10 @@ public class UserController {
     public Result<UserVO> unbind(@PathVariable BindingChannel channel) {
         return Result.ok(userService.unbind(SecurityUtils.currentUserId(), channel));
     }
+
+    /** 2.8 最近登录记录（最多 5 条） */
+    @GetMapping("/me/login-logs")
+    public Result<java.util.List<com.example.learning.user.dto.LoginLogVO>> loginLogs() {
+        return Result.ok(userService.recentLoginLogs(SecurityUtils.currentUserId()));
+    }
 }

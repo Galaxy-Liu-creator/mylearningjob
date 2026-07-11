@@ -60,6 +60,10 @@ public class User {
     @Column(nullable = false)
     private Integer status;
 
+    /** 软删除标记 0=正常 1=已注销 */
+    @Column(nullable = false)
+    private Integer deleted = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

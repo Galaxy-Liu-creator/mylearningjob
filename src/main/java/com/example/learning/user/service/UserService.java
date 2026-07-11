@@ -33,13 +33,23 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final FileStorage fileStorage;
     private final VerifyCodeService verifyCodeService;
+    private final com.example.learning.user.repository.LoginLogRepository loginLogRepository;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       FileStorage fileStorage, VerifyCodeService verifyCodeService) {
+                       FileStorage fileStorage, VerifyCodeService verifyCodeService,
+                       com.example.learning.user.repository.LoginLogRepository loginLogRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorage = fileStorage;
         this.verifyCodeService = verifyCodeService;
+        this.loginLogRepository = loginLogRepository;
+    }
+
+    /** 最近 5 条登录记录 */
+    public java.util.List<com.example.learning.user.dto.LoginLogVO> recentLoginLogs(Long userId) {
+        return loginLogRepository.findTop5ByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(com.example.learning.user.dto.LoginLogVO::from)
+                .toList();
     }
 
     public UserVO getMe(Long userId) {

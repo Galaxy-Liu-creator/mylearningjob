@@ -38,11 +38,14 @@ class UserServiceTest {
     @Mock
     private VerifyCodeService verifyCodeService;
 
+    @Mock
+    private com.example.learning.user.repository.LoginLogRepository loginLogRepository;
+
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService);
+        userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService, loginLogRepository);
     }
 
     private User user(Long id) {

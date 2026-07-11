@@ -34,10 +34,18 @@ public class AuthController {
         return Result.ok();
     }
 
-    /** 1.2 登录 */
+    /** 1.2 登录（记录 IP/UA 登录日志） */
     @PostMapping("/login")
-    public Result<LoginVO> login(@Valid @RequestBody LoginRequest request) {
-        return Result.ok(authService.login(request));
+    public Result<LoginVO> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return Result.ok(authService.login(request, extractClientIp(http), http.getHeader("User-Agent")));
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     /** 1.3 刷新（双 token 轮换） */

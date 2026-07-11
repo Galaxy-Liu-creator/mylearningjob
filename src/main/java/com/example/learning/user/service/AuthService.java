@@ -29,15 +29,18 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenStore refreshTokenStore;
     private final TokenBlacklist tokenBlacklist;
+    private final com.example.learning.user.repository.LoginLogRepository loginLogRepository;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtTokenProvider jwtTokenProvider, RefreshTokenStore refreshTokenStore,
-                       TokenBlacklist tokenBlacklist) {
+                       TokenBlacklist tokenBlacklist,
+                       com.example.learning.user.repository.LoginLogRepository loginLogRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenStore = refreshTokenStore;
         this.tokenBlacklist = tokenBlacklist;
+        this.loginLogRepository = loginLogRepository;
     }
 
     @Transactional
@@ -55,17 +58,30 @@ public class AuthService {
         userRepository.save(user);
     }
 
-    public LoginVO login(LoginRequest request) {
+    public LoginVO login(LoginRequest request, String ip, String userAgent) {
         User user = userRepository.findByUsername(request.username())
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误"));
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+        }
+        if (Integer.valueOf(1).equals(user.getDeleted())) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
         }
         if (user.getStatus() == null || user.getStatus() == 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已被封禁");
         }
         TokenVO tokens = issueTokens(user);
+        recordLogin(user.getId(), ip, userAgent);
         return new LoginVO(tokens.accessToken(), tokens.refreshToken(), UserVO.from(user));
+    }
+
+    private void recordLogin(Long userId, String ip, String userAgent) {
+        com.example.learning.user.entity.LoginLog entry = new com.example.learning.user.entity.LoginLog();
+        entry.setUserId(userId);
+        entry.setIp(ip);
+        entry.setUserAgent(userAgent != null && userAgent.length() > 500
+                ? userAgent.substring(0, 500) : userAgent);
+        loginLogRepository.save(entry);
     }
 
     /** 轮换式刷新：校验旧 refreshToken（签名 + Redis 原子 rotate）→ 签发新双 token */

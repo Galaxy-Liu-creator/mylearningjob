@@ -54,12 +54,15 @@ class AuthServiceTest {
     @Mock
     private TokenBlacklist tokenBlacklist;
 
+    @Mock
+    private com.example.learning.user.repository.LoginLogRepository loginLogRepository;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, passwordEncoder,
-                jwtTokenProvider, refreshTokenStore, tokenBlacklist);
+                jwtTokenProvider, refreshTokenStore, tokenBlacklist, loginLogRepository);
     }
 
     private User user(Long id, String username, Integer status) {
@@ -125,13 +128,20 @@ class AuthServiceTest {
         when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER")).thenReturn("RT");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
 
-        LoginVO vo = authService.login(new LoginRequest("alice", "pw123456"));
+        LoginVO vo = authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA");
 
         assertEquals("AT", vo.accessToken());
         assertEquals("RT", vo.refreshToken());
         assertEquals(1L, vo.user().id());
         assertEquals("alice", vo.user().username());
         verify(refreshTokenStore).save(1L, "RT", REFRESH_TTL);
+
+        ArgumentCaptor<com.example.learning.user.entity.LoginLog> logCaptor =
+                ArgumentCaptor.forClass(com.example.learning.user.entity.LoginLog.class);
+        verify(loginLogRepository).save(logCaptor.capture());
+        assertEquals(1L, logCaptor.getValue().getUserId());
+        assertEquals("1.2.3.4", logCaptor.getValue().getIp());
+        assertEquals("TestUA", logCaptor.getValue().getUserAgent());
     }
 
     @Test
@@ -139,7 +149,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authService.login(new LoginRequest("ghost", "pw123456")));
+                () -> authService.login(new LoginRequest("ghost", "pw123456"), "1.2.3.4", "TestUA"));
 
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
     }
@@ -150,7 +160,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong", "ENCODED")).thenReturn(false);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authService.login(new LoginRequest("alice", "wrong")));
+                () -> authService.login(new LoginRequest("alice", "wrong"), "1.2.3.4", "TestUA"));
 
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
         verifyNoInteractions(jwtTokenProvider, refreshTokenStore);
@@ -162,7 +172,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("pw123456", "ENCODED")).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authService.login(new LoginRequest("alice", "pw123456")));
+                () -> authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA"));
 
         assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
         verifyNoInteractions(jwtTokenProvider, refreshTokenStore);
