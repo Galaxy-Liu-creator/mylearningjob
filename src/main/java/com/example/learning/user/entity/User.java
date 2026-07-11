@@ -60,8 +60,9 @@ public class User {
     @Column(nullable = false)
     private Integer status;
 
-    /** 软删除标记 0=正常 1=已注销 */
+    /** 软删除标记 0=正常 1=已注销（DB 为 TINYINT，显式声明 JDBC 类型以通过 validate） */
     @Column(nullable = false)
+    @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.TINYINT)
     private Integer deleted = 0;
 
     @Column(name = "created_at", nullable = false, updatable = false)
