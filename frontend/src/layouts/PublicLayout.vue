@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { GraduationCap, LogOut, Grid, Moon, Sun } from 'lucide-vue-next'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { GraduationCap, Moon, Sun } from 'lucide-vue-next'
+import UserMenu from '@/components/UserMenu.vue'
 import { useUserStore } from '@/stores/user'
 import { usePreferenceStore } from '@/stores/preference'
 
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 const preferenceStore = usePreferenceStore()
 const scrolled = ref(false)
@@ -26,11 +26,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
 })
-
-async function handleLogout() {
-  await userStore.logout()
-  router.push('/')
-}
 </script>
 
 <template>
@@ -62,13 +57,7 @@ async function handleLogout() {
             <Moon v-else :size="18" :stroke-width="1.75" />
           </button>
           <template v-if="userStore.isLoggedIn">
-            <RouterLink :to="userStore.isAdmin ? '/admin' : '/study/dashboard'" class="user-chip">
-              <span class="user-avatar" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span>
-              <span class="user-name">{{ userStore.displayName }}</span>
-            </RouterLink>
-            <button type="button" class="logout-btn" aria-label="退出登录" @click="handleLogout">
-              <LogOut :size="18" :stroke-width="1.75" />
-            </button>
+            <UserMenu logout-to="/" />
           </template>
           <template v-else>
             <RouterLink to="/login" class="login-link">登录</RouterLink>
@@ -102,7 +91,7 @@ async function handleLogout() {
           <h4>学习</h4>
           <RouterLink to="/study/records">学习记录</RouterLink>
           <RouterLink to="/study/favorites">我的收藏</RouterLink>
-          <RouterLink to="/study/profile">个人设置</RouterLink>
+          <RouterLink to="/settings/profile">个人设置</RouterLink>
         </nav>
         <nav class="footer-col" aria-label="关于">
           <h4>关于</h4>
@@ -268,50 +257,6 @@ html.dark .site-header {
   background: var(--primary-700);
   transform: translateY(-1px);
   box-shadow: var(--shadow-lift);
-}
-
-.user-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  border: 1px solid var(--border-200);
-  color: var(--text-900);
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-.user-chip:hover { background: var(--primary-50); }
-
-.user-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--primary-600);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.user-name { font-size: 14px; font-weight: 500; }
-
-.logout-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-sm);
-  color: var(--text-500);
-  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-}
-
-.logout-btn:hover {
-  color: var(--danger-600);
-  background: var(--danger-50);
 }
 
 .site-main {

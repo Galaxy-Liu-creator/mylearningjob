@@ -82,10 +82,40 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '套题记录' },
       },
       {
+        // 旧个人设置页：整体迁移至 /settings/*，按 tab 参数兼容跳转
         path: 'profile',
-        name: 'study-profile',
-        component: () => import('@/views/study/ProfileView.vue'),
-        meta: { title: '个人设置' },
+        redirect: (to) => {
+          const tab = to.query.tab
+          if (tab === 'security' || tab === 'binding') return { path: '/settings/security', query: {} }
+          if (tab === 'preference') return { path: '/settings/preference', query: {} }
+          return { path: '/settings/profile', query: {} }
+        },
+      },
+    ],
+  },
+  {
+    path: '/settings',
+    component: () => import('@/layouts/SettingsLayout.vue'),
+    meta: { requiresAuth: true },
+    children: [
+      { path: '', redirect: '/settings/profile' },
+      {
+        path: 'profile',
+        name: 'settings-profile',
+        component: () => import('@/views/settings/ProfileSettings.vue'),
+        meta: { title: '个人资料' },
+      },
+      {
+        path: 'security',
+        name: 'settings-security',
+        component: () => import('@/views/settings/SecuritySettings.vue'),
+        meta: { title: '账号与安全' },
+      },
+      {
+        path: 'preference',
+        name: 'settings-preference',
+        component: () => import('@/views/settings/PreferenceSettings.vue'),
+        meta: { title: '偏好设置' },
       },
     ],
   },

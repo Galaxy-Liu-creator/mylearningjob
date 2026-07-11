@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
 import {
   BookMarked,
   CalendarClock,
@@ -8,17 +8,13 @@ import {
   Grid,
   History,
   LayoutDashboard,
-  LogOut,
   Moon,
-  Settings,
   Sun,
   Upload,
 } from 'lucide-vue-next'
-import { useUserStore } from '@/stores/user'
+import UserMenu from '@/components/UserMenu.vue'
 import { usePreferenceStore } from '@/stores/preference'
 
-const router = useRouter()
-const userStore = useUserStore()
 const preferenceStore = usePreferenceStore()
 
 const menus = [
@@ -28,13 +24,7 @@ const menus = [
   { to: '/study/review', label: '今日复习', icon: CalendarClock },
   { to: '/study/records', label: '学习记录', icon: History },
   { to: '/import/upload', label: '上传题库', icon: Upload },
-  { to: '/study/profile', label: '个人设置', icon: Settings },
 ]
-
-async function handleLogout() {
-  await userStore.logout()
-  router.push('/login')
-}
 </script>
 
 <template>
@@ -63,19 +53,7 @@ async function handleLogout() {
             <Sun v-if="preferenceStore.effectiveDark" :size="18" :stroke-width="1.75" />
             <Moon v-else :size="18" :stroke-width="1.75" />
           </button>
-          <RouterLink to="/study/profile" class="user-chip">
-            <img
-              v-if="userStore.userInfo?.avatar"
-              :src="userStore.userInfo.avatar"
-              alt=""
-              class="user-avatar-img"
-            />
-            <span v-else class="user-avatar" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span>
-            <span class="user-name">{{ userStore.displayName }}</span>
-          </RouterLink>
-          <button type="button" class="logout-btn" aria-label="退出登录" @click="handleLogout">
-            <LogOut :size="18" :stroke-width="1.75" />
-          </button>
+          <UserMenu />
         </div>
       </div>
     </header>
@@ -192,56 +170,6 @@ async function handleLogout() {
 .theme-toggle:hover {
   color: var(--primary-600);
   background: var(--primary-50);
-}
-
-.user-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  border: 1px solid var(--border-200);
-  color: var(--text-900);
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-.user-chip:hover { background: var(--primary-50); }
-
-.user-avatar,
-.user-avatar-img {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-
-.user-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-600);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.user-avatar-img { object-fit: cover; }
-
-.user-name { font-size: 14px; font-weight: 500; }
-
-.logout-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-sm);
-  color: var(--text-500);
-  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-}
-
-.logout-btn:hover {
-  color: var(--danger-600);
-  background: var(--danger-50);
 }
 
 /* ---------- 主体两栏 ---------- */
