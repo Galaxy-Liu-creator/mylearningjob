@@ -34,15 +34,39 @@ public class UserService {
     private final FileStorage fileStorage;
     private final VerifyCodeService verifyCodeService;
     private final com.example.learning.user.repository.LoginLogRepository loginLogRepository;
+    private final com.example.learning.security.RefreshTokenStore refreshTokenStore;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        FileStorage fileStorage, VerifyCodeService verifyCodeService,
-                       com.example.learning.user.repository.LoginLogRepository loginLogRepository) {
+                       com.example.learning.user.repository.LoginLogRepository loginLogRepository,
+                       com.example.learning.security.RefreshTokenStore refreshTokenStore) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.fileStorage = fileStorage;
         this.verifyCodeService = verifyCodeService;
         this.loginLogRepository = loginLogRepository;
+        this.refreshTokenStore = refreshTokenStore;
+    }
+
+    /** 注销账号：软删除 + 唯一键改写（原值#deleted{id}，释放用户名/邮箱/手机号）+ refresh token 全部失效 */
+    @Transactional
+    public void deleteAccount(Long userId, String password) {
+        User user = getUser(userId);
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "密码不正确");
+        }
+        String suffix = "#deleted" + user.getId();
+        user.setDeleted(1);
+        user.setStatus(0);
+        user.setUsername(user.getUsername() + suffix);
+        if (user.getEmail() != null) {
+            user.setEmail(user.getEmail() + suffix);
+        }
+        if (user.getPhone() != null) {
+            user.setPhone(user.getPhone() + suffix);
+        }
+        userRepository.save(user);
+        refreshTokenStore.delete(userId);
     }
 
     /** 最近 5 条登录记录 */

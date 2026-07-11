@@ -84,4 +84,11 @@ public class UserController {
     public Result<java.util.List<com.example.learning.user.dto.LoginLogVO>> loginLogs() {
         return Result.ok(userService.recentLoginLogs(SecurityUtils.currentUserId()));
     }
+
+    /** 2.9 注销账号（软删除，需密码确认） */
+    @DeleteMapping("/me")
+    public Result<Void> deleteMe(@Valid @RequestBody com.example.learning.user.dto.DeleteAccountRequest request) {
+        userService.deleteAccount(SecurityUtils.currentUserId(), request.password());
+        return Result.ok();
+    }
 }

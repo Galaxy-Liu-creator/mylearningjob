@@ -41,11 +41,15 @@ class UserServiceTest {
     @Mock
     private com.example.learning.user.repository.LoginLogRepository loginLogRepository;
 
+    @Mock
+    private com.example.learning.security.RefreshTokenStore refreshTokenStore;
+
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService, loginLogRepository);
+        userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService,
+                loginLogRepository, refreshTokenStore);
     }
 
     private User user(Long id) {
@@ -175,6 +179,41 @@ class UserServiceTest {
         userService.updateProfile(1L, new com.example.learning.user.dto.UpdateProfileRequest("昵称", null));
 
         assertEquals("原简介", u.getBio());
+    }
+
+    // ===== 注销账号 =====
+
+    @Test
+    void deleteAccount_softDeletesAndRewritesUniqueKeys() {
+        User u = user(7L);
+        u.setEmail("a@qq.com");
+        u.setPhone("13800000000");
+        when(userRepository.findById(7L)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("pw123456", "ENCODED")).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        userService.deleteAccount(7L, "pw123456");
+
+        assertEquals(1, u.getDeleted());
+        assertEquals(0, u.getStatus());
+        assertEquals("alice#deleted7", u.getUsername());
+        assertEquals("a@qq.com#deleted7", u.getEmail());
+        assertEquals("13800000000#deleted7", u.getPhone());
+        verify(refreshTokenStore).delete(7L);
+    }
+
+    @Test
+    void deleteAccount_wrongPassword_throwsParamError() {
+        User u = user(7L);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("bad", "ENCODED")).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.deleteAccount(7L, "bad"));
+
+        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
+        assertEquals(0, u.getDeleted());
+        verify(userRepository, never()).save(any());
     }
 
     // ===== 脱敏 =====
