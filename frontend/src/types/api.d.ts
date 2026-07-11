@@ -34,6 +34,8 @@ export interface UserVO {
   emailVerified: boolean
   phoneVerified: boolean
   avatar: string | null
+  /** 个人简介（≤200 字） */
+  bio: string | null
   role: Role
   createdAt: string
 }
@@ -105,6 +107,15 @@ export interface RefreshResultVO {
 
 export interface UpdateProfileDTO {
   nickname?: string
+  bio?: string
+}
+
+/** 2.8 最近登录记录 */
+export interface LoginLogVO {
+  id: number
+  ip: string | null
+  userAgent: string | null
+  createdAt: string
 }
 
 export interface ChangePasswordDTO {

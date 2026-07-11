@@ -1,5 +1,5 @@
 import { del, get, post, put, upload } from '@/utils/request'
-import type { AvatarResultVO, ChangePasswordDTO, UpdateProfileDTO, UserVO } from '@/types/api'
+import type { AvatarResultVO, ChangePasswordDTO, LoginLogVO, UpdateProfileDTO, UserVO } from '@/types/api'
 
 export type BindingChannel = 'EMAIL' | 'PHONE'
 
@@ -38,4 +38,14 @@ export function bindAccount(data: { channel: BindingChannel; target: string; cod
 /** 2.7 解绑 */
 export function unbindAccount(channel: BindingChannel): Promise<UserVO> {
   return del<UserVO>(`/api/users/me/binding/${channel}`)
+}
+
+/** 2.8 最近登录记录（最多 5 条） */
+export function getLoginLogs(): Promise<LoginLogVO[]> {
+  return get<LoginLogVO[]>('/api/users/me/login-logs')
+}
+
+/** 2.9 注销账号（需密码确认） */
+export function deleteAccount(password: string): Promise<null> {
+  return del<null>('/api/users/me', { data: { password } })
 }
