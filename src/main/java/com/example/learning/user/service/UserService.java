@@ -52,6 +52,9 @@ public class UserService {
         if (request.nickname() != null && !request.nickname().isBlank()) {
             user.setNickname(request.nickname());
         }
+        if (request.bio() != null) {
+            user.setBio(request.bio().trim());
+        }
         return UserVO.from(userRepository.save(user));
     }
 

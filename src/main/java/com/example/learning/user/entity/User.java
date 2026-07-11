@@ -39,6 +39,10 @@ public class User {
     @Column(length = 255)
     private String avatar;
 
+    /** 个人简介（≤200 字） */
+    @Column(length = 200)
+    private String bio;
+
     @Column(length = 20)
     private String phone;
 

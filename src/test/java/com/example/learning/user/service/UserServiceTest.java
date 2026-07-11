@@ -145,6 +145,35 @@ class UserServiceTest {
         assertNull(vo.email());
     }
 
+    // ===== 资料更新（bio） =====
+
+    @Test
+    void updateProfile_updatesNicknameAndBio() {
+        User u = user(1L);
+        u.setNickname("旧昵称");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(u));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserVO vo = userService.updateProfile(1L,
+                new com.example.learning.user.dto.UpdateProfileRequest("新昵称", "热爱学习的工程师"));
+
+        assertEquals("新昵称", u.getNickname());
+        assertEquals("热爱学习的工程师", u.getBio());
+        assertEquals("热爱学习的工程师", vo.bio());
+    }
+
+    @Test
+    void updateProfile_nullBio_keepsExisting() {
+        User u = user(1L);
+        u.setBio("原简介");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(u));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        userService.updateProfile(1L, new com.example.learning.user.dto.UpdateProfileRequest("昵称", null));
+
+        assertEquals("原简介", u.getBio());
+    }
+
     // ===== 脱敏 =====
 
     @Test
