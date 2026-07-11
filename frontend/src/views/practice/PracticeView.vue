@@ -23,11 +23,13 @@ import OptionItem from '@/components/OptionItem.vue'
 import QuestionPalette from '@/components/QuestionPalette.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import { usePracticeStore } from '@/stores/practice'
+import { usePreferenceStore } from '@/stores/preference'
 import { cnIndex, questionTypeLabel } from '@/utils/format'
 import type { QuestionType } from '@/types/api'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
+const preferenceStore = usePreferenceStore()
 
 const session = computed(() => practiceStore.session)
 const question = computed(() => practiceStore.currentQuestion)
@@ -144,7 +146,15 @@ async function saveCurrent(): Promise<void> {
   try {
     const timeSpent = Math.max(1, Math.round((Date.now() - enteredAt) / 1000))
     const result = await practiceStore.submitAt(currentIndex.value, timeSpent)
-    if (result?.correct === true) justCorrect.value = true
+    if (result?.correct === true) {
+      justCorrect.value = true
+      // 偏好开启"答对自动跳题"：给动效留 600ms 后进入下一题
+      if (preferenceStore.autoAdvance && !isLast.value) {
+        window.setTimeout(() => {
+          if (justCorrect.value) go(1)
+        }, 600)
+      }
+    }
   } catch {
     // 拦截器已 Toast
   } finally {

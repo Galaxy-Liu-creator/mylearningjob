@@ -185,8 +185,12 @@ onMounted(load)
           <div class="ea-stat-strip dash-stats">
             <div class="ea-stat-strip__item">
               <p class="ea-stat-strip__label">今日已答</p>
-              <p class="ea-stat-strip__value">{{ stats?.todayAnswered ?? 0 }}</p>
-              <p class="ea-stat-strip__sub">保持节奏，稳步推进</p>
+              <p class="ea-stat-strip__value">
+                {{ stats?.todayAnswered ?? 0 }}<span class="goal-total"> / {{ preferenceStore.dailyGoal }} 题</span>
+              </p>
+              <p class="ea-stat-strip__sub">
+                {{ (stats?.todayAnswered ?? 0) >= preferenceStore.dailyGoal ? '今日目标已达成 ✓' : '保持节奏，稳步推进' }}
+              </p>
             </div>
             <div class="ea-stat-strip__item">
               <p class="ea-stat-strip__label">总正确率</p>
@@ -477,5 +481,10 @@ onMounted(load)
 @media (max-width: 768px) {
   .recommend-grid { grid-template-columns: 1fr; }
   .greeting-title { font-size: 26px; }
+}
+.goal-total {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-500);
 }
 </style>

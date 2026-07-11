@@ -34,13 +34,16 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { usePracticeStore } from '@/stores/practice'
+import { usePreferenceStore } from '@/stores/preference'
 
 const route = useRoute()
 const router = useRouter()
 const practiceStore = usePracticeStore()
+const preferenceStore = usePreferenceStore()
 
 const subjectId = computed(() => Number(route.params.subjectId))
-const count = ref(10)
+// 默认题数取自偏好设置（/settings/preference）
+const count = ref<number>(preferenceStore.practiceCount)
 const types = ref<string[]>([])
 const starting = ref(false)
 
