@@ -2,13 +2,15 @@
 import { reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, Moon, Sun } from 'lucide-vue-next'
 import * as authApi from '@/api/auth'
 import AuthAside from '@/components/AuthAside.vue'
 import AuthTabs from '@/components/AuthTabs.vue'
+import { usePreferenceStore } from '@/stores/preference'
 import { ApiError } from '@/utils/request'
 
 const router = useRouter()
+const preferenceStore = usePreferenceStore()
 
 const form = reactive({ username: '', password: '', confirm: '', nickname: '' })
 const fieldErrors = reactive({ username: '', password: '', confirm: '' })
@@ -81,7 +83,18 @@ async function handleSubmit() {
       <div class="auth-form-wrap">
         <div class="auth-topbar">
           <AuthTabs active="register" />
-          <RouterLink to="/" class="auth-home-link">返回首页</RouterLink>
+          <div class="auth-topbar-actions">
+            <button
+              type="button"
+              class="auth-theme-toggle"
+              :aria-label="preferenceStore.effectiveDark ? '切换到日间模式' : '切换到夜间模式'"
+              @click="preferenceStore.toggleDark()"
+            >
+              <Sun v-if="preferenceStore.effectiveDark" :size="16" :stroke-width="1.75" />
+              <Moon v-else :size="16" :stroke-width="1.75" />
+            </button>
+            <RouterLink to="/" class="auth-home-link">返回首页</RouterLink>
+          </div>
         </div>
 
         <h1 class="auth-title font-display">创建账号</h1>
@@ -215,6 +228,28 @@ async function handleSubmit() {
 }
 
 .auth-home-link:hover { color: var(--primary-600); }
+
+.auth-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-500);
+  transition: all var(--dur-fast) var(--ease-out);
+}
+
+.auth-theme-toggle:hover {
+  color: var(--primary-600);
+  background: var(--primary-50);
+}
 
 .auth-title {
   font-size: 34px;
