@@ -70,14 +70,15 @@ app:
     dir: ./upload
     url-prefix: /upload
   ai:
-    # AI 中转站（anyrouter.top，Anthropic 原生端点）。base-url 不含 /v1，
-    # 由 AiClient 拼接 /v1/messages，最终端点：https://anyrouter.top/v1/messages。
-    # 该站仅支持 Claude 系模型，且强制 1M 上下文（见 anthropic-beta 头）。
+    # Anthropic 兼容端点（当前为 Moonshot，经 .env 覆盖）。base-url 不含 /v1，
+    # 由 AiClient 拼接 /v1/messages。
     base-url: ${AI_BASE_URL:https://anyrouter.top}
     api-key: ${AI_API_KEY:}
     model: ${AI_MODEL:claude-haiku-4-5-20251001}
     user-agent: ${AI_USER_AGENT:EliteAcademy/1.0}
     timeout: ${AI_TIMEOUT:300000}
+    # 分块抽取并发上限，需匹配服务商并发限额（Moonshot Tier0 并发 1 时设为 1）
+    extract-concurrency: ${AI_EXTRACT_CONCURRENCY:4}
   cors:
     allowed-origins: http://localhost:5173
 

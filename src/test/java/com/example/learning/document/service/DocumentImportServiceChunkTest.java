@@ -19,6 +19,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,8 +58,9 @@ class DocumentImportServiceChunkTest {
 
     @BeforeEach
     void setUp() {
+        // 同步执行器：分块并行逻辑退化为顺序执行，保证 Mockito 桩按序命中
         service = new DocumentImportService(taskRepository, chunkRepository,
-                parserService, aiExtractionService, objectMapper);
+                parserService, aiExtractionService, objectMapper, Runnable::run);
     }
 
     private DocumentImportTask task(ImportType type, String text) {
@@ -146,6 +152,37 @@ class DocumentImportServiceChunkTest {
         assertEquals(ErrorCode.AI_EXTRACT_FAILED, ex.getErrorCode());
         assertEquals(TaskStatus.FAILED, task.getStatus());
         assertNotNull(task.getErrorMessage());
+    }
+
+    // ---- 并行性回归：所有分块必须先全部提交再收集结果 ----
+
+    @Test
+    void longText_chunksRunConcurrently() {
+        String text = ("段落内容。\n").repeat(2600); // 约 15600 字符 → 恰好 2 块
+        DocumentImportTask task = task(ImportType.QUESTION_BANK, text);
+
+        // 两块的桩互相等待对方到场：若实现退化为串行，首块等待超时失败，结果只剩一块
+        CountDownLatch bothArrived = new CountDownLatch(2);
+        AtomicInteger calls = new AtomicInteger();
+        when(aiExtractionService.extractQuestions(anyString(), eq(SUBJECT))).thenAnswer(inv -> {
+            int n = calls.incrementAndGet();
+            bothArrived.countDown();
+            assertTrue(bothArrived.await(5, TimeUnit.SECONDS), "分块未并行执行");
+            return bankResult("第" + n + "章", "题目" + n);
+        });
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            DocumentImportService parallelService = new DocumentImportService(taskRepository, chunkRepository,
+                    parserService, aiExtractionService, objectMapper, pool);
+            parallelService.aiExtract(TASK_ID, SUBJECT);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertEquals(TaskStatus.REVIEWING, task.getStatus());
+        assertTrue(task.getAiResult().contains("题目1"));
+        assertTrue(task.getAiResult().contains("题目2"));
     }
 
     // ---- 学习资源分块合并 ----

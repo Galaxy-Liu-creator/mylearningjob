@@ -14,8 +14,8 @@ import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,13 +26,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.function.Function;
 
 /**
  * 文档导入任务服务
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class DocumentImportService {
 
@@ -46,6 +48,21 @@ public class DocumentImportService {
     private final DocumentParserService parserService;
     private final AiExtractionService aiExtractionService;
     private final ObjectMapper objectMapper;
+    private final Executor aiChunkExecutor;
+
+    public DocumentImportService(DocumentImportTaskRepository taskRepository,
+                                 DocumentChunkRepository chunkRepository,
+                                 DocumentParserService parserService,
+                                 AiExtractionService aiExtractionService,
+                                 ObjectMapper objectMapper,
+                                 @Qualifier(AsyncConfig.AI_CHUNK_EXECUTOR) Executor aiChunkExecutor) {
+        this.taskRepository = taskRepository;
+        this.chunkRepository = chunkRepository;
+        this.parserService = parserService;
+        this.aiExtractionService = aiExtractionService;
+        this.objectMapper = objectMapper;
+        this.aiChunkExecutor = aiChunkExecutor;
+    }
 
     /** 正在后台抽取的任务，防重复触发 */
     private final Set<Long> runningExtractions = ConcurrentHashMap.newKeySet();
@@ -141,7 +158,7 @@ public class DocumentImportService {
     }
 
     /**
-     * AI抽取（同步核心逻辑）。超长文本自动分块（落 document_chunk 表）逐块抽取后合并。
+     * AI抽取（同步核心逻辑）。超长文本自动分块（落 document_chunk 表）并行抽取后合并。
      * 注意：不加 @Transactional，原因同 parseDocument —— 保证失败状态能落库。
      */
     public void aiExtract(Long taskId, String subjectName) {
@@ -189,40 +206,51 @@ public class DocumentImportService {
         }
     }
 
-    /** 分块抽取题库：逐块调 AI，按章节名合并；允许个别块失败，但要求至少一块成功 */
+    /** 分块抽取题库：各块并行调 AI，按章节名合并；允许个别块失败，但要求至少一块成功 */
     private QuestionBankExtractionResult extractQuestionsChunked(DocumentImportTask task, String subjectName) {
         List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
-        List<QuestionBankExtractionResult> parts = new ArrayList<>();
-        int failed = 0;
-        for (int i = 0; i < chunks.size(); i++) {
-            try {
-                log.info("分块题目抽取 {}/{}, taskId={}", i + 1, chunks.size(), task.getId());
-                parts.add(aiExtractionService.extractQuestions(chunks.get(i), subjectName));
-            } catch (Exception e) {
-                failed++;
-                log.warn("分块 {}/{} 抽取失败, taskId={}: {}", i + 1, chunks.size(), task.getId(), e.getMessage());
-            }
-        }
-        requireAnySuccess(parts.size(), failed);
+        List<QuestionBankExtractionResult> parts = extractChunksParallel(chunks, task.getId(), "题目抽取",
+                chunk -> aiExtractionService.extractQuestions(chunk, subjectName));
         return mergeQuestionResults(parts, subjectName);
     }
 
-    /** 分块提炼学习资源：逐块调 AI，板块顺序拼接 */
+    /** 分块提炼学习资源：各块并行调 AI，板块按块顺序拼接 */
     private LearningResourceExtractionResult extractResourceChunked(DocumentImportTask task, String subjectName) {
         List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
-        List<LearningResourceExtractionResult> parts = new ArrayList<>();
-        int failed = 0;
+        List<LearningResourceExtractionResult> parts = extractChunksParallel(chunks, task.getId(), "资源提炼",
+                chunk -> aiExtractionService.extractLearningResource(chunk, subjectName));
+        return mergeResourceResults(parts, subjectName, task.getFileName());
+    }
+
+    /**
+     * 并行抽取所有分块：提交到 aiChunkExecutor（线程数即并发上限，防服务商限流），
+     * 总耗时从"各块之和"降为"最慢一块"。按提交顺序收集结果保证合并顺序稳定；
+     * 保留"允许个别块失败"的语义，全部失败才抛错。
+     */
+    private <T> List<T> extractChunksParallel(List<String> chunks, Long taskId, String label,
+                                              Function<String, T> extractor) {
+        List<CompletableFuture<T>> futures = new ArrayList<>(chunks.size());
         for (int i = 0; i < chunks.size(); i++) {
+            final int index = i;
+            futures.add(CompletableFuture.supplyAsync(() -> {
+                log.info("分块{} {}/{}, taskId={}", label, index + 1, chunks.size(), taskId);
+                return extractor.apply(chunks.get(index));
+            }, aiChunkExecutor));
+        }
+
+        List<T> parts = new ArrayList<>(futures.size());
+        int failed = 0;
+        for (int i = 0; i < futures.size(); i++) {
             try {
-                log.info("分块资源提炼 {}/{}, taskId={}", i + 1, chunks.size(), task.getId());
-                parts.add(aiExtractionService.extractLearningResource(chunks.get(i), subjectName));
+                parts.add(futures.get(i).join());
             } catch (Exception e) {
                 failed++;
-                log.warn("分块 {}/{} 提炼失败, taskId={}: {}", i + 1, chunks.size(), task.getId(), e.getMessage());
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                log.warn("分块{} {}/{} 失败, taskId={}: {}", label, i + 1, futures.size(), taskId, cause.getMessage());
             }
         }
         requireAnySuccess(parts.size(), failed);
-        return mergeResourceResults(parts, subjectName, task.getFileName());
+        return parts;
     }
 
     private void requireAnySuccess(int succeeded, int failed) {

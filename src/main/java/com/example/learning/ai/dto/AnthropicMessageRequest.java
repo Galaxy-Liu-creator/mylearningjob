@@ -43,6 +43,20 @@ public class AnthropicMessageRequest {
     /** 流式输出（SSE）。中转站网关对非流式长请求会超时，统一走流式 */
     private Boolean stream;
 
+    /**
+     * 思考模式开关。Kimi/DeepSeek 等 Anthropic 兼容端点默认开启思维链，
+     * 思考内容按输出计费且会耗尽 max_tokens 导致 JSON 截断，故显式关闭；
+     * Anthropic 官方端点同样接受 {"type":"disabled"}（即其默认值），可安全携带。
+     */
+    private Thinking thinking;
+
+    /** 思考模式：{"type":"enabled"} / {"type":"disabled"} */
+    public record Thinking(String type) {
+        public static Thinking disabled() {
+            return new Thinking("disabled");
+        }
+    }
+
     @Data
     @Builder
     @NoArgsConstructor

@@ -50,8 +50,9 @@ class DocumentImportServiceStateTest {
 
     @BeforeEach
     void setUp() {
+        // 同步执行器：分块并行逻辑退化为顺序执行，保证 Mockito 桩按序命中
         service = new DocumentImportService(taskRepository, chunkRepository,
-                parserService, aiExtractionService, new ObjectMapper());
+                parserService, aiExtractionService, new ObjectMapper(), Runnable::run);
     }
 
     private DocumentImportTask uploadedTask() {

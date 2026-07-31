@@ -18,7 +18,8 @@ public class AiExtractionService {
     private final AiClient aiClient; // AI客户端
 
     /**
-     * 从文本中抽取题目
+     * 从文本中抽取题目。
+     * 不让模型新写解析（输出 tokens 约减半，提速省费）；详细讲解由学生答题后的流式解析按需生成。
      */
     public QuestionBankExtractionResult extractQuestions(String text, String subject) {
         String systemPrompt = """
@@ -29,7 +30,7 @@ public class AiExtractionService {
                 2. 题型只能是 SINGLE、MULTIPLE、JUDGE、ESSAY。
                 3. 单选和多选必须包含 options。
                 4. answer 必须尽量从原文判断；无法判断时标记为 null。
-                5. analysis 需要给出简明解析。
+                5. 不要自己撰写解析：原文没有解析时 analysis 填 null；原文附带解析时，将原文解析原样抄录到 analysis，不要改写或扩写。
                 6. knowledgePoints 提取 1-5 个。
                 7. difficulty 为 1-5。
                 8. 输出格式必须严格符合以下JSON Schema：
@@ -45,7 +46,7 @@ public class AiExtractionService {
                           "content": "题目内容",
                           "options": [{"label": "A", "content": "选项A"}],
                           "answer": "A",
-                          "analysis": "解析内容",
+                          "analysis": null,
                           "difficulty": 1,
                           "knowledge_points": ["知识点"],
                           "page_no": 1

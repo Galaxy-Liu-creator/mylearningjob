@@ -122,6 +122,8 @@ public class AiClient {
                 .maxTokens(16384)
                 .temperature(1.0)
                 .stream(true)
+                // 关闭思维链：Kimi/DeepSeek 兼容端点默认开启，思考会拖慢响应并挤占输出预算
+                .thinking(AnthropicMessageRequest.Thinking.disabled())
                 .build();
     }
 
