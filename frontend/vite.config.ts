@@ -29,6 +29,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // 端口被占时直接报错退出，而不是悄悄换端口——
+    // 后端 CORS 白名单只放行 5173，换端口会导致所有 API 请求 403（前端表现为"网络异常"）
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
