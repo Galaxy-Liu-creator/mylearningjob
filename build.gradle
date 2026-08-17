@@ -44,7 +44,7 @@ dependencies {
     // Excel 批量导入导出（FastExcel 是 EasyExcel 的官方延续项目，API 兼容）
     implementation 'cn.idev.excel:fastexcel:1.2.0'
     // OpenAPI / Swagger UI（适配 Spring Boot 4 的 springdoc 3.x）
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
     // Apache Tika：文档解析（PDF/Word/PPT/Excel）
     implementation 'org.apache.tika:tika-core:3.0.0'
     implementation 'org.apache.tika:tika-parsers-standard-package:3.0.0'
