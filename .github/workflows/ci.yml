@@ -74,6 +74,7 @@ jobs:
       SPRING_PROFILES_ACTIVE: dev
       DB_PASSWORD: root
       JWT_SECRET: ci-only-randomized-jwt-key-material-32-bytes-minimum
+      MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
