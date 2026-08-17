@@ -27,7 +27,7 @@ legacy_upload_status="$(status /upload/security-probe.html "$tmp_dir/legacy-uplo
 missing_file_status="$(status /api/files/999999999/download "$tmp_dir/file.json")"
 reset_status="$(curl -sS -o "$tmp_dir/reset.json" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
-  -d '{"identifier":"does-not-exist@example.invalid"}' \
+  -d '{"email":"does-not-exist@example.invalid"}' \
   "$base_url/api/auth/password-reset/request")"
 
 expect_status '未认证用户资料接口' "$users_status" '401'
