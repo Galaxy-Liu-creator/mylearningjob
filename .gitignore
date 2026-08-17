@@ -62,6 +62,7 @@ lerna-debug.log*
 # Generated test and browser artifacts
 /frontend/coverage/
 /output/playwright/
+/output/zap-current/
 /playwright-report/
 /test-results/
 /frontend/playwright-report/
