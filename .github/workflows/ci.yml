@@ -82,9 +82,15 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: Start application
-        run: ./gradlew bootRun > /tmp/learning-app.log 2>&1 &
+        run: |
+          RUNNER_TRACKING_ID="" nohup ./gradlew bootRun > /tmp/learning-app.log 2>&1 &
+          echo $! > /tmp/learning-app.pid
       - name: Wait for application
-        run: timeout 120 bash -c 'until curl -fsS http://localhost:8080/actuator/health; do sleep 2; done'
+        run: |
+          if ! timeout 120 bash -c 'until curl -fsS http://localhost:8080/actuator/health; do sleep 2; done'; then
+            cat /tmp/learning-app.log
+            exit 1
+          fi
       - name: Security contract smoke test
         run: bash scripts/security-baseline-check.sh http://localhost:8080
       - name: OWASP ZAP baseline
@@ -92,3 +98,9 @@ jobs:
         with:
           target: http://localhost:8080/swagger-ui/index.html
           fail_action: true
+      - name: Stop application
+        if: always()
+        run: |
+          if [ -f /tmp/learning-app.pid ]; then
+            kill "$(cat /tmp/learning-app.pid)" 2>/dev/null || true
+          fi
