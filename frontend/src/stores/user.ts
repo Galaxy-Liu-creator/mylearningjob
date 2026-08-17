@@ -25,12 +25,12 @@ export const useUserStore = defineStore('user', {
   },
 
   actions: {
-    setAuth(payload: LoginResultVO) {
+    setAuth(payload: LoginResultVO, remember = false) {
       this.accessToken = payload.accessToken
       this.refreshToken = payload.refreshToken
       this.userInfo = payload.user
-      setTokens(payload.accessToken, payload.refreshToken)
-      setStoredUser(payload.user)
+      setTokens(payload.accessToken, payload.refreshToken, remember)
+      setStoredUser(payload.user, remember)
     },
 
     setUser(user: UserVO) {

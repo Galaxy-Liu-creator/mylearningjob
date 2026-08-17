@@ -5,14 +5,17 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.Result;
 import com.example.learning.document.dto.CreateImportTaskRequest;
 import com.example.learning.document.dto.ImportTaskVO;
+import com.example.learning.document.dto.UpdateImportPreviewRequest;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.service.DocumentImportService;
 import com.example.learning.document.service.PublishImportService;
+import com.example.learning.security.AuthUser;
+import com.example.learning.security.SecurityUtils;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,20 +32,19 @@ public class DocumentImportController {
     private final PublishImportService publishImportService;
     private final SubjectRepository subjectRepository;
 
-    @Value("${app.upload.dir}")
-    private String uploadDir;
-
     /**
      * 创建导入任务
      */
     @PostMapping
     public Result<ImportTaskVO> createTask(@Valid @RequestBody CreateImportTaskRequest request) {
+        AuthUser actor = SecurityUtils.currentUser();
         DocumentImportTask task = importService.createTask(
                 request.fileName(),
-                request.fileUrl(),
+                request.storedFileId(),
                 request.importType(),
                 request.subjectId(),
-                request.categoryId()
+                request.categoryId(),
+                actor.id()
         );
         return Result.ok(toVO(task));
     }
@@ -52,8 +54,9 @@ public class DocumentImportController {
      */
     @PostMapping("/{id}/parse")
     public Result<ImportTaskVO> parseDocument(@PathVariable Long id) {
-        importService.parseDocument(id, uploadDir);
-        DocumentImportTask task = importService.getTask(id);
+        AuthUser actor = SecurityUtils.currentUser();
+        importService.parseDocument(id, actor.id(), isAdmin(actor));
+        DocumentImportTask task = requireTaskAccess(id);
         return Result.ok(toVO(task));
     }
 
@@ -63,13 +66,14 @@ public class DocumentImportController {
      */
     @PostMapping("/{id}/ai-extract")
     public Result<ImportTaskVO> aiExtract(@PathVariable Long id) {
-        DocumentImportTask task = importService.getTask(id);
+        AuthUser actor = SecurityUtils.currentUser();
+        DocumentImportTask task = importService.getTaskForActor(id, actor.id(), isAdmin(actor));
         Subject subject = subjectRepository.findById(task.getSubjectId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
-        importService.prepareAiExtract(id);
-        importService.aiExtractAsync(id, subject.getName());
-        return Result.ok(toVO(importService.getTask(id)));
+        importService.prepareAiExtract(id, actor.id(), isAdmin(actor));
+        importService.aiExtractAsync(id, subject.getName(), actor.id());
+        return Result.ok(toVO(requireTaskAccess(id)));
     }
 
     /**
@@ -77,7 +81,7 @@ public class DocumentImportController {
      */
     @GetMapping("/{id}/preview")
     public Result<ImportTaskVO> getTaskPreview(@PathVariable Long id) {
-        DocumentImportTask task = importService.getTask(id);
+        DocumentImportTask task = requireTaskAccess(id);
         return Result.ok(toVO(task));
     }
 
@@ -86,7 +90,9 @@ public class DocumentImportController {
      */
     @GetMapping
     public Result<List<ImportTaskVO>> getTasksBySubject(@RequestParam Long subjectId) {
-        List<DocumentImportTask> tasks = importService.getTasksBySubject(subjectId);
+        AuthUser actor = SecurityUtils.currentUser();
+        List<DocumentImportTask> tasks = importService.getTasksBySubjectForActor(
+                subjectId, actor.id(), isAdmin(actor));
         return Result.ok(tasks.stream().map(this::toVO).toList());
     }
 
@@ -94,14 +100,19 @@ public class DocumentImportController {
      * 发布任务（将AI抽取结果发布为正式题目或学习资源）
      */
     @PostMapping("/{id}/publish")
+    @PreAuthorize("hasAnyRole('REVIEWER','ADMIN')")
     public Result<Void> publishTask(@PathVariable Long id) {
-        publishImportService.publishTask(id);
+        AuthUser actor = SecurityUtils.currentUser();
+        publishImportService.publishTask(id, actor.id(), true);
         return Result.ok(null);
     }
 
     private ImportTaskVO toVO(DocumentImportTask task) {
         return new ImportTaskVO(
                 task.getId(),
+                task.getOwnerUserId(),
+                task.getReviewerUserId(),
+                task.getStoredFileId(),
                 task.getFileName(),
                 task.getFileUrl(),
                 task.getFileType(),
@@ -111,8 +122,29 @@ public class DocumentImportController {
                 task.getStatus(),
                 task.getErrorMessage(),
                 task.getAiResult(),
+                task.getVersion(),
+                task.getPublishedAt(),
                 task.getCreatedAt(),
                 task.getUpdatedAt()
         );
     }
+
+    @PatchMapping("/{id}/preview")
+    public Result<ImportTaskVO> updateTaskPreview(@PathVariable Long id,
+                                                  @Valid @RequestBody UpdateImportPreviewRequest request) {
+        AuthUser actor = SecurityUtils.currentUser();
+        DocumentImportTask task = importService.updatePreview(
+                id, actor.id(), isAdmin(actor), request.version(), request.aiResult());
+        return Result.ok(toVO(task));
+    }
+
+    private DocumentImportTask requireTaskAccess(Long taskId) {
+        AuthUser actor = SecurityUtils.currentUser();
+        return importService.getTaskForActor(taskId, actor.id(), isAdmin(actor));
+    }
+
+    private boolean isAdmin(AuthUser actor) {
+        return "ROLE_ADMIN".equals(actor.role()) || "ROLE_REVIEWER".equals(actor.role());
+    }
+
 }

@@ -11,6 +11,7 @@ import {
   DAILY_GOAL_OPTIONS,
 } from '@/stores/preference'
 import type { FontScale, ThemePreference } from '@/stores/preference'
+import { downloadCsv } from '@/utils/csv'
 
 const preferenceStore = usePreferenceStore()
 
@@ -35,20 +36,6 @@ const TYPE_LABEL: Record<string, string> = {
   MULTIPLE: '多选',
   JUDGE: '判断',
   ESSAY: '简答',
-}
-
-function downloadCsv(filename: string, header: string[], rows: string[][]) {
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`
-  const content = [header, ...rows].map((r) => r.map(escape).join(',')).join('\r\n')
-  const blob = new Blob(['﻿' + content], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
 }
 
 const exportingWrong = ref(false)

@@ -11,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
@@ -64,12 +65,21 @@ public class LocalFileStorage implements FileStorage {
     }
 
     @Override
+    public void storeAs(MultipartFile file, String storageKey) {
+        Path target = safeTarget(storageKey, false);
+        try {
+            Files.createDirectories(target.getParent());
+            rejectSymbolicLinks(target.getParent());
+            file.transferTo(target.toFile());
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "文件保存失败");
+        }
+    }
+
+    @Override
     public Resource load(String relativePath) {
         try {
-            Path target = root.resolve(relativePath).normalize();
-            if (!target.startsWith(root) || !Files.exists(target)) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
-            }
+            Path target = path(relativePath);
             return new UrlResource(target.toUri());
         } catch (MalformedURLException e) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
@@ -79,12 +89,51 @@ public class LocalFileStorage implements FileStorage {
     @Override
     public void delete(String relativePath) {
         try {
-            Path target = root.resolve(relativePath).normalize();
-            if (target.startsWith(root)) {
-                Files.deleteIfExists(target);
-            }
+            Path target = safeTarget(relativePath, false);
+            rejectSymbolicLinks(target.getParent());
+            Files.deleteIfExists(target);
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "文件删除失败");
+        }
+    }
+
+    @Override
+    public Path path(String storageKey) {
+        Path target = safeTarget(storageKey, true);
+        try {
+            rejectSymbolicLinks(target);
+            Path realRoot = root.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            Path realTarget = target.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            if (!realTarget.startsWith(realRoot) || !Files.isRegularFile(realTarget, LinkOption.NOFOLLOW_LINKS)) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
+            }
+            return realTarget;
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
+        }
+    }
+
+    private Path safeTarget(String storageKey, boolean mustExist) {
+        if (storageKey == null || storageKey.isBlank() || storageKey.indexOf('\0') >= 0
+                || storageKey.contains("\\") || Paths.get(storageKey).isAbsolute()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的存储路径");
+        }
+        Path target = root.resolve(storageKey).normalize();
+        if (!target.startsWith(root) || (mustExist && !Files.exists(target, LinkOption.NOFOLLOW_LINKS))) {
+            throw new BusinessException(mustExist ? ErrorCode.NOT_FOUND : ErrorCode.PARAM_ERROR, "非法的存储路径");
+        }
+        return target;
+    }
+
+    private void rejectSymbolicLinks(Path target) throws IOException {
+        if (target == null) return;
+        Path current = root;
+        Path relative = root.relativize(target.toAbsolutePath().normalize());
+        for (Path segment : relative) {
+            current = current.resolve(segment);
+            if (Files.isSymbolicLink(current)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "禁止使用符号链接路径");
+            }
         }
     }
 }

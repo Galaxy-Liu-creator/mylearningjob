@@ -468,7 +468,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Close } from '@element-plus/icons-vue'
-import { getTaskPreview, publishTask, type ImportTaskVO } from '@/api/import'
+import { getTaskPreview, publishTask, updateTaskPreview, type ImportTaskVO } from '@/api/import'
 
 // 路由
 const route = useRoute()
@@ -529,12 +529,14 @@ const activeChapter = ref('0')
 const editQuestionDialogVisible = ref(false)
 const editingQuestion = ref<QuestionDraft | null>(null)
 const editingChapter = ref<Chapter | null>(null)
+const editingQuestionTarget = ref<QuestionDraft | null>(null)
 const showKnowledgePointInput = ref(false)
 const newKnowledgePoint = ref('')
 
 // 编辑知识板块相关状态
 const editBlockDialogVisible = ref(false)
 const editingBlock = ref<Block | null>(null)
+const editingBlockTarget = ref<Block | null>(null)
 
 // 计算属性
 const canPublish = computed(() => {
@@ -640,6 +642,7 @@ const getQuestionTypeColor = (type: string) => {
 // 编辑题目相关函数
 const editQuestion = (chapter: Chapter, question: QuestionDraft) => {
   editingChapter.value = chapter
+  editingQuestionTarget.value = question
   const draft: QuestionDraft = JSON.parse(JSON.stringify(question))
 
   // 确保必要字段有默认值
@@ -655,6 +658,7 @@ const closeEditQuestionDialog = () => {
   editQuestionDialogVisible.value = false
   editingQuestion.value = null
   editingChapter.value = null
+  editingQuestionTarget.value = null
   showKnowledgePointInput.value = false
   newKnowledgePoint.value = ''
 }
@@ -663,12 +667,8 @@ const saveQuestion = () => {
   if (!editingQuestion.value || !editingChapter.value) return
 
   // 找到原始题目并更新
-  const originalQuestion = editingChapter.value.questions.find(
-    q => q.content === editingQuestion.value?.content || q === editingQuestion.value
-  )
-
-  if (originalQuestion) {
-    Object.assign(originalQuestion, editingQuestion.value)
+  if (editingQuestionTarget.value) {
+    Object.assign(editingQuestionTarget.value, editingQuestion.value)
   }
 
   ElMessage.success('题目已保存')
@@ -715,6 +715,7 @@ const removeKnowledgePoint = (index: number) => {
 
 // 编辑知识板块相关函数
 const editBlock = (block: Block) => {
+  editingBlockTarget.value = block
   const draft: Block = JSON.parse(JSON.stringify(block))
 
   // 确保数组字段存在
@@ -728,18 +729,15 @@ const editBlock = (block: Block) => {
 const closeEditBlockDialog = () => {
   editBlockDialogVisible.value = false
   editingBlock.value = null
+  editingBlockTarget.value = null
 }
 
 const saveBlock = () => {
   if (!editingBlock.value || !learningResourceData.value) return
 
   // 找到原始板块并更新
-  const originalBlock = learningResourceData.value.blocks.find(
-    b => b.title === editingBlock.value?.title
-  )
-
-  if (originalBlock) {
-    Object.assign(originalBlock, editingBlock.value)
+  if (editingBlockTarget.value) {
+    Object.assign(editingBlockTarget.value, editingBlock.value)
   }
 
   ElMessage.success('板块已保存')
@@ -770,8 +768,13 @@ const handlePublish = async () => {
         updatedResult = learningResourceData.value
       }
 
-      // 这里可以添加更新aiResult的API调用
-      // await updateTaskAiResult(task.value.id, JSON.stringify(updatedResult))
+      if (updatedResult) {
+        task.value = await updateTaskPreview(
+          task.value.id,
+          JSON.stringify(updatedResult),
+          task.value.version,
+        )
+      }
     }
 
     await publishTask(Number(route.params.taskId))

@@ -5,19 +5,21 @@ import { ElMessage } from 'element-plus'
 import { Document, Reading } from '@element-plus/icons-vue'
 import { getSubjects } from '@/api/subject'
 import type { SubjectVO } from '@/api/subject'
+import { GENERAL_SUBJECT_COVER, resolveSubjectVisual } from '@/utils/subjectVisual'
 
 const router = useRouter()
 const loading = ref(false)
 const subjects = ref<SubjectVO[]>([])
+const failedCoverIds = ref<Set<number>>(new Set())
 
-// 渐变色组
-const gradients = [
-  '#667eea,#764ba2',
-  '#f093fb,#f5576c',
-  '#4facfe,#00f2fe',
-  '#43e97b,#38f9d7',
-  '#fa709a,#fee140',
-]
+const cardCover = (subject: SubjectVO) =>
+  failedCoverIds.value.has(subject.id)
+    ? GENERAL_SUBJECT_COVER
+    : resolveSubjectVisual(subject).coverUrl
+
+const handleCoverError = (subjectId: number) => {
+  failedCoverIds.value = new Set(failedCoverIds.value).add(subjectId)
+}
 
 // 获取学科列表
 const fetchSubjects = async () => {
@@ -82,7 +84,7 @@ onMounted(() => {
     <!-- 学科列表 -->
     <el-row v-else-if="subjects.length > 0" :gutter="24">
       <el-col
-        v-for="(subject, index) in subjects"
+        v-for="subject in subjects"
         :key="subject.id"
         :xs="24"
         :sm="12"
@@ -90,18 +92,15 @@ onMounted(() => {
         :lg="6"
       >
         <div class="subject-card" @click="handleCardClick(subject.id)">
-          <div
-            class="subject-cover"
-            :style="{
-              background: subject.coverUrl
-                ? `url(${subject.coverUrl}) center/cover`
-                : `linear-gradient(135deg, ${gradients[index % gradients.length]})`
-            }"
-          >
-            <span v-if="!subject.coverUrl" class="cover-text">
-              {{ subject.name.charAt(0) }}
-            </span>
-            <img v-else :src="subject.coverUrl" :alt="subject.name" class="cover-img" />
+          <div class="subject-cover">
+            <img
+              :src="cardCover(subject)"
+              alt=""
+              aria-hidden="true"
+              class="cover-img"
+              @error="handleCoverError(subject.id)"
+            />
+            <span class="cover-name font-display">{{ subject.name }}</span>
           </div>
           <div class="subject-content">
             <h3 class="subject-name">{{ subject.name }}</h3>
@@ -218,13 +217,15 @@ onMounted(() => {
   justify-content: center;
   position: relative;
   overflow: hidden;
+  background: #0b2422;
 }
 
-.cover-text {
-  color: white;
-  font-size: 48px;
-  font-weight: bold;
-  z-index: 2;
+.subject-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, transparent 32%, rgba(5, 21, 20, 0.88) 100%);
 }
 
 .cover-img {
@@ -234,6 +235,24 @@ onMounted(() => {
   object-fit: cover;
   top: 0;
   left: 0;
+  transition: transform 360ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+.subject-card:hover .cover-img {
+  transform: scale(1.035);
+}
+
+.cover-name {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  color: #f2f7f5;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
 }
 
 .subject-content {
@@ -314,8 +333,12 @@ onMounted(() => {
     height: 140px;
   }
 
-  .cover-text {
-    font-size: 40px;
-  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subject-card,
+  .cover-img { transition: none; }
+  .subject-card:hover { transform: none; }
+  .subject-card:hover .cover-img { transform: none; }
 }
 </style>

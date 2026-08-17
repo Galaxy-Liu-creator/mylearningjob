@@ -13,6 +13,10 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import com.example.learning.user.entity.User;
+import com.example.learning.user.repository.UserRepository;
+import com.example.learning.security.session.SessionVersionService;
+import com.example.learning.security.session.AuthSessionService;
 
 import java.io.IOException;
 import java.util.List;
@@ -32,10 +36,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklist tokenBlacklist;
+    private final UserRepository userRepository;
+    private final SessionVersionService sessionVersionService;
+    private final AuthSessionService authSessionService;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, TokenBlacklist tokenBlacklist) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, TokenBlacklist tokenBlacklist,
+                                   UserRepository userRepository, SessionVersionService sessionVersionService,
+                                   AuthSessionService authSessionService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.tokenBlacklist = tokenBlacklist;
+        this.userRepository = userRepository;
+        this.sessionVersionService = sessionVersionService;
+        this.authSessionService = authSessionService;
     }
 
     @Override
@@ -51,15 +63,36 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     request.setAttribute(AUTH_ERROR_ATTRIBUTE, ErrorCode.UNAUTHORIZED);
                 } else {
                     String role = claims.get(JwtTokenProvider.CLAIM_ROLE, String.class);
+                    Long uid = jwtTokenProvider.getUid(claims);
+                    String sid = jwtTokenProvider.getSessionId(claims);
+                    User user = uid == null ? null : userRepository.findById(uid).orElse(null);
+                    long currentVersion = user == null ? 0L : sessionVersionService.currentVersion(user);
+                    boolean userInvalid = user == null
+                            || user.getStatus() == null || user.getStatus() == 0
+                            || Integer.valueOf(1).equals(user.getDeleted())
+                            || !user.getRole().equals(role)
+                            || jwtTokenProvider.getSessionVersion(claims) != currentVersion
+                            || sid == null || !authSessionService.isActive(sid, uid);
+                    if (userInvalid) {
+                        request.setAttribute(AUTH_ERROR_ATTRIBUTE, ErrorCode.UNAUTHORIZED);
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     AuthUser principal = new AuthUser(
-                            jwtTokenProvider.getUid(claims),
+                            uid,
                             claims.getSubject(),
                             role,
                             claims.getId(),
-                            claims.getExpiration().toInstant());
+                            claims.getExpiration().toInstant(),
+                            sid);
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             principal, token, List.of(new SimpleGrantedAuthority(role)));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+                    if (Boolean.TRUE.equals(user.getMustChangePassword()) && !allowedWhilePasswordChangeRequired(request)) {
+                        SecurityContextHolder.clearContext();
+                        SecurityResponseWriter.write(response, ErrorCode.MUST_CHANGE_PASSWORD);
+                        return;
+                    }
                 }
             } catch (ExpiredJwtException e) {
                 request.setAttribute(AUTH_ERROR_ATTRIBUTE, ErrorCode.TOKEN_EXPIRED);
@@ -68,5 +101,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean allowedWhilePasswordChangeRequired(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return ("PUT".equals(request.getMethod()) && "/api/users/me/password".equals(path))
+                || ("POST".equals(request.getMethod()) && "/api/auth/logout".equals(path))
+                || "OPTIONS".equals(request.getMethod());
     }
 }

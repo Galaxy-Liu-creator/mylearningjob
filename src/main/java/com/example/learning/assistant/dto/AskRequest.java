@@ -22,7 +22,10 @@ public record AskRequest(
     public record HistoryItem(String q, String a) {
     }
 
-    /** 附件引用：url 为上传接口返回的 /upload/... 相对地址 */
-    public record AttachmentRef(String url, String name) {
+    /** 新客户端传服务端文件 id；url 仅用于旧客户端兼容。 */
+    public record AttachmentRef(Long id, String url, String name) {
+        public AttachmentRef(String url, String name) {
+            this(null, url, name);
+        }
     }
 }

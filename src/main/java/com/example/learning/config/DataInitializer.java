@@ -4,17 +4,21 @@ import com.example.learning.user.entity.User;
 import com.example.learning.user.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 种子数据（仅当 user 表为空时注入）：
+ * 开发环境演示数据（仅显式开启且 user 表为空时注入）：
  * admin/admin123(ROLE_ADMIN)、student/student123(ROLE_USER)。
  * 题库内容不再预置演示数据，统一通过智能导入功能创建。
  */
 @Slf4j
 @Component
+@Profile("dev")
+@ConditionalOnProperty(prefix = "app.bootstrap", name = "demo-data", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;

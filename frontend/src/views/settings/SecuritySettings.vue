@@ -27,8 +27,12 @@ async function changePassword() {
     pwdError.value = '请输入当前密码'
     return
   }
-  if (pwdForm.newPassword.length < 6 || pwdForm.newPassword.length > 32) {
-    pwdError.value = '新密码长度需为 6-32 位'
+  if (pwdForm.newPassword.length < 12 || pwdForm.newPassword.length > 128) {
+    pwdError.value = '新密码长度需为 12-128 位'
+    return
+  }
+  if (!/^[A-Za-z0-9#&_]+$/.test(pwdForm.newPassword)) {
+    pwdError.value = '仅允许字母、数字及特定字符#&_'
     return
   }
   if (pwdForm.newPassword !== pwdForm.confirm) {
@@ -41,10 +45,12 @@ async function changePassword() {
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword,
     })
-    ElMessage.success('密码已修改，下次登录请使用新密码')
+    ElMessage.success('密码已修改，请使用新密码重新登录')
     pwdForm.oldPassword = ''
     pwdForm.newPassword = ''
     pwdForm.confirm = ''
+    userStore.clear()
+    await router.replace('/login')
   } catch (err) {
     if (err instanceof ApiError && err.code === 40000) {
       pwdError.value = '当前密码不正确'
@@ -313,7 +319,7 @@ async function deleteAccount() {
         </div>
         <div class="ea-field">
           <label class="ea-label" for="pwd-new">新密码</label>
-          <input id="pwd-new" v-model="pwdForm.newPassword" class="ea-input" type="password" autocomplete="new-password" placeholder="6-32 位" />
+          <input id="pwd-new" v-model="pwdForm.newPassword" class="ea-input" type="password" autocomplete="new-password" placeholder="12-128 位，仅允许字母、数字及 #&_" maxlength="128" pattern="[A-Za-z0-9#&amp;_]+" />
         </div>
         <div class="ea-field">
           <label class="ea-label" for="pwd-confirm">确认新密码</label>

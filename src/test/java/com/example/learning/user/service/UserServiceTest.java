@@ -44,12 +44,15 @@ class UserServiceTest {
     @Mock
     private com.example.learning.security.RefreshTokenStore refreshTokenStore;
 
+    @Mock
+    private com.example.learning.security.password.PasswordPolicyService passwordPolicyService;
+
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService,
-                loginLogRepository, refreshTokenStore);
+                loginLogRepository, refreshTokenStore, passwordPolicyService);
     }
 
     private User user(Long id) {

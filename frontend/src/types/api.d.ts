@@ -37,6 +37,7 @@ export interface UserVO {
   /** 个人简介（≤200 字） */
   bio: string | null
   role: Role
+  mustChangePassword: boolean
   createdAt: string
 }
 

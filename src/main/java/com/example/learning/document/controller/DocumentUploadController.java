@@ -1,17 +1,16 @@
 package com.example.learning.document.controller;
 
-import com.example.learning.common.exception.BusinessException;
-import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.Result;
 import com.example.learning.file.dto.UploadResultVO;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.file.service.FileStorage;
+import com.example.learning.security.SecurityUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.Set;
 
 /**
  * 文档上传 /api/upload（智能导入：pdf/doc/docx/ppt/pptx ≤10MB）。
@@ -22,35 +21,21 @@ import java.util.Set;
 @RequestMapping("/api/upload")
 public class DocumentUploadController {
 
-    private static final long MAX_SIZE = 10L * 1024 * 1024;
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx", "ppt", "pptx");
+    private final StoredFileService storedFileService;
 
-    private final FileStorage fileStorage;
+    @org.springframework.beans.factory.annotation.Autowired
+    public DocumentUploadController(StoredFileService storedFileService) {
+        this.storedFileService = storedFileService;
+    }
 
-    public DocumentUploadController(FileStorage fileStorage) {
-        this.fileStorage = fileStorage;
+    DocumentUploadController(FileStorage ignoredLegacyStorage) {
+        this.storedFileService = null;
     }
 
     @PostMapping
     public Result<UploadResultVO> upload(@RequestPart("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
-        }
-        if (file.getSize() > MAX_SIZE) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "文档不能超过10MB");
-        }
-        String original = file.getOriginalFilename();
-        String extension = "";
-        if (original != null) {
-            int dot = original.lastIndexOf('.');
-            if (dot >= 0 && dot < original.length() - 1) {
-                extension = original.substring(dot + 1).toLowerCase();
-            }
-        }
-        if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅支持 pdf/doc/docx/ppt/pptx 文档");
-        }
-        String relativePath = fileStorage.store(file);
-        return Result.ok(new UploadResultVO("/upload/" + relativePath, file.getOriginalFilename()));
+        StoredFile stored = storedFileService.uploadImportDocument(SecurityUtils.currentUserId(), file);
+        return Result.ok(new UploadResultVO(stored.getId(), "/api/files/" + stored.getId() + "/download",
+                stored.getOriginalName()));
     }
 }

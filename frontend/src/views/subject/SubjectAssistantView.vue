@@ -255,8 +255,8 @@ interface PendingMessage {
 const ACCEPT_TYPES = [
   '.md', '.markdown', '.txt', '.log', '.rtf',
   '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.csv',
-  '.c', '.h', '.cpp', '.hpp', '.cc', '.java', '.go', '.py', '.js', '.ts', '.jsx', '.tsx', '.vue',
-  '.json', '.xml', '.yml', '.yaml', '.sql', '.sh', '.bat', '.html', '.css', '.kt', '.rs', '.rb', '.php', '.cs',
+  '.c', '.h', '.cpp', '.hpp', '.cc', '.java', '.go', '.py', '.ts', '.tsx', '.vue',
+  '.json', '.xml', '.yml', '.yaml', '.sql', '.sh', '.bat', '.kt', '.rs', '.rb', '.php', '.cs',
   '.png', '.jpg', '.jpeg', '.gif', '.webp',
 ].join(',')
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
@@ -487,7 +487,7 @@ function dispatch(message: PendingMessage): void {
     question: message.question,
     sessionId: sessionId.value,
     history,
-    attachments: message.attachments.map((a) => ({ url: a.url, name: a.name })),
+    attachments: message.attachments.map((a) => ({ id: a.id, url: a.url, name: a.name })),
   }
   start(assistantAskUrl(subjectId.value), body, {
     onEvent(event, data) {

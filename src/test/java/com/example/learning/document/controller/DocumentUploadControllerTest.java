@@ -1,100 +1,50 @@
 package com.example.learning.document.controller;
 
-import com.example.learning.common.exception.BusinessException;
-import com.example.learning.common.result.ErrorCode;
-import com.example.learning.common.result.Result;
-import com.example.learning.file.dto.UploadResultVO;
-import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.StoredFileService;
+import com.example.learning.security.AuthUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * DocumentUploadController 纯单元测试：直接 new Controller + mock FileStorage，
- * 用 MockMultipartFile 覆盖大小/扩展名校验，不启动 Spring 上下文。
- */
 @ExtendWith(MockitoExtension.class)
 class DocumentUploadControllerTest {
-
     @Mock
-    private FileStorage fileStorage;
-
+    private StoredFileService storedFileService;
     private DocumentUploadController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new DocumentUploadController(fileStorage);
-    }
-
-    private MockMultipartFile file(String fileName, byte[] content) {
-        return new MockMultipartFile("file", fileName, "application/octet-stream", content);
-    }
-
-    @Test
-    void upload_pdf_success_returnsUploadUrlAndFileName() {
-        MockMultipartFile pdf = file("讲义.pdf", "pdf-bytes".getBytes(StandardCharsets.UTF_8));
-        when(fileStorage.store(pdf)).thenReturn("2026/06/13/uuid.pdf");
-
-        Result<UploadResultVO> result = controller.upload(pdf);
-
-        assertEquals(200, result.code());
-        assertNotNull(result.data());
-        assertTrue(result.data().url().startsWith("/upload/"), "url 应以 /upload/ 开头");
-        assertEquals("/upload/2026/06/13/uuid.pdf", result.data().url());
-        assertEquals("讲义.pdf", result.data().filename());
-        verify(fileStorage).store(pdf);
+        controller = new DocumentUploadController(storedFileService);
+        AuthUser actor = new AuthUser(7L, "alice", "ROLE_USER", "jti", Instant.now().plusSeconds(60), "sid");
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(actor, "token", List.of()));
     }
 
     @Test
-    void upload_emptyFile_throwsBusinessException() {
-        MockMultipartFile empty = file("empty.pdf", new byte[0]);
+    void upload_returnsProtectedFileReference() {
+        MockMultipartFile pdf = new MockMultipartFile("file", "讲义.pdf", "application/pdf", "%PDF-1.7".getBytes());
+        StoredFile stored = new StoredFile();
+        stored.setId(42L);
+        stored.setOriginalName("讲义.pdf");
+        when(storedFileService.uploadImportDocument(7L, pdf)).thenReturn(stored);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> controller.upload(empty));
-        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
-        verify(fileStorage, never()).store(any());
-    }
+        var result = controller.upload(pdf);
 
-    @Test
-    void upload_fileOver10MB_throwsBusinessException() {
-        byte[] oversized = new byte[10 * 1024 * 1024 + 1];
-        MockMultipartFile big = file("big.pdf", oversized);
-
-        BusinessException ex = assertThrows(BusinessException.class, () -> controller.upload(big));
-        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
-        verify(fileStorage, never()).store(any());
-    }
-
-    @Test
-    void upload_disallowedExtension_throwsBusinessException() {
-        MockMultipartFile exe = file("virus.exe", "MZ".getBytes(StandardCharsets.UTF_8));
-        BusinessException exeEx = assertThrows(BusinessException.class, () -> controller.upload(exe));
-        assertEquals(ErrorCode.PARAM_ERROR, exeEx.getErrorCode());
-
-        MockMultipartFile png = file("image.png", "png-bytes".getBytes(StandardCharsets.UTF_8));
-        BusinessException pngEx = assertThrows(BusinessException.class, () -> controller.upload(png));
-        assertEquals(ErrorCode.PARAM_ERROR, pngEx.getErrorCode());
-
-        verify(fileStorage, never()).store(any());
-    }
-
-    @Test
-    void upload_uppercasePdfExtension_allowed() {
-        MockMultipartFile upperPdf = file("REPORT.PDF", "pdf-bytes".getBytes(StandardCharsets.UTF_8));
-        when(fileStorage.store(upperPdf)).thenReturn("2026/06/13/uuid.pdf");
-
-        Result<UploadResultVO> result = controller.upload(upperPdf);
-
-        assertEquals(200, result.code());
-        assertEquals("/upload/2026/06/13/uuid.pdf", result.data().url());
-        assertEquals("REPORT.PDF", result.data().filename());
+        assertEquals(42L, result.data().id());
+        assertEquals("/api/files/42/download", result.data().url());
+        verify(storedFileService).uploadImportDocument(7L, pdf);
     }
 }

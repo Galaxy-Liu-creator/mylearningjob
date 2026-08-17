@@ -2,14 +2,25 @@
   <div class="subject-detail-view">
     <!-- 学科横幅 -->
     <div v-if="subject" class="subject-banner" :style="bannerStyle">
-      <!-- 有封面图时，学科名/简介已绘制在图内，不再叠加文字，避免与图中文案重叠 -->
-      <div v-if="!hasCover" class="banner-overlay"></div>
+      <img
+        :src="bannerCoverUrl"
+        alt=""
+        aria-hidden="true"
+        class="banner-image"
+        @error="handleCoverError"
+      />
+      <div class="banner-overlay" aria-hidden="true"></div>
       <div class="banner-content">
-        <!-- 有封面图时学科名/简介已绘制在图内；无封面时展示文字。统计数据已移至内容区标题旁 -->
-        <div v-if="!hasCover" class="banner-left">
-          <h1 class="subject-title">{{ subject.name }}</h1>
+        <div class="banner-left">
+          <p class="banner-kicker">
+            <span>学科中心</span>
+            <span aria-hidden="true">/</span>
+            <span>{{ subjectVisual.label }}</span>
+          </p>
+          <h1 class="subject-title font-display">{{ subject.name }}</h1>
           <p v-if="subject.description" class="subject-desc">{{ subject.description }}</p>
         </div>
+        <span class="banner-mark font-display" aria-hidden="true">{{ subject.name.charAt(0) }}</span>
       </div>
     </div>
 
@@ -78,11 +89,13 @@ import { ElMessage } from 'element-plus'
 import { Reading, Document, Edit, Warning, Clock, ChatDotRound } from '@element-plus/icons-vue'
 import { getSubjectDetail } from '@/api/subject'
 import type { SubjectVO } from '@/api/subject'
+import { GENERAL_SUBJECT_COVER, resolveSubjectVisual } from '@/utils/subjectVisual'
 
 const route = useRoute()
 
 const subject = ref<SubjectVO | null>(null)
 const loading = ref(false)
+const coverLoadFailed = ref(false)
 
 // 向子视图（学习资源/题库等）下发学科信息，供其在内容区标题旁展示题目数/资源数
 provide('subjectInfo', subject)
@@ -99,32 +112,25 @@ const activeMenu = computed(() => {
   return route.path
 })
 
-// 渐变色组
-const gradients = [
-  'linear-gradient(135deg, #19685F 0%, #0B2422 100%)',
-  'linear-gradient(135deg, #2A8074 0%, #103834 100%)',
-  'linear-gradient(135deg, #14554E 0%, #0B2422 100%)',
-  'linear-gradient(135deg, #1F6F5C 0%, #0E2F2B 100%)',
-  'linear-gradient(135deg, #2A8074 0%, #123F39 100%)',
-]
+const subjectVisual = computed(() =>
+  subject.value
+    ? resolveSubjectVisual(subject.value)
+    : { coverUrl: GENERAL_SUBJECT_COVER, accent: '#9bd6cc', label: 'SUBJECT' },
+)
 
-// 是否有封面图：有则横幅以图为主、不再叠加学科名/简介（图内已含），无则回退渐变 + 文字
-const hasCover = computed(() => !!subject.value?.coverUrl)
+const bannerCoverUrl = computed(() =>
+  coverLoadFailed.value ? GENERAL_SUBJECT_COVER : subjectVisual.value.coverUrl,
+)
 
 const bannerStyle = computed(() => {
-  if (subject.value?.coverUrl) {
-    return {
-      backgroundImage: `url(${subject.value.coverUrl})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    }
-  }
-  // 根据学科ID选择渐变色
-  const gradientIndex = (subject.value?.id || 0) % gradients.length
   return {
-    background: gradients[gradientIndex],
+    '--subject-accent': subjectVisual.value.accent,
   }
 })
+
+const handleCoverError = () => {
+  coverLoadFailed.value = true
+}
 
 const fetchSubjectDetail = async () => {
   if (!subjectId.value || isNaN(subjectId.value)) {
@@ -148,6 +154,7 @@ watch(
   () => route.params.subjectId,
   (newId) => {
     if (newId) {
+      coverLoadFailed.value = false
       fetchSubjectDetail()
     }
   },
@@ -168,31 +175,55 @@ onMounted(() => {
 /* ---------- 学科横幅 ---------- */
 .subject-banner {
   position: relative;
-  /* 垂直居中横幅内容，配合 min-height 让封面图文字稳定落在可见的中段，不被裁切 */
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 260px;
-  padding: 48px 32px;
+  align-items: center;
+  min-height: 196px;
   color: white;
   overflow: hidden;
+  isolation: isolate;
+  background: #0b2422;
+  border-bottom: 1px solid color-mix(in srgb, var(--subject-accent) 30%, transparent);
+}
+
+.banner-image {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.015);
 }
 
 .banner-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.3);
-  z-index: 1;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(90deg, rgba(5, 21, 20, 0.96) 0%, rgba(5, 21, 20, 0.82) 42%, rgba(5, 21, 20, 0.24) 76%, rgba(5, 21, 20, 0.12) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.32));
+}
+
+.subject-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 0.6px, transparent 0.6px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 68%);
 }
 
 .banner-content {
   position: relative;
-  z-index: 2;
+  z-index: 1;
+  width: 100%;
   max-width: 1400px;
   margin: 0 auto;
+  padding: 32px 40px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -201,21 +232,48 @@ onMounted(() => {
 
 .banner-left {
   flex: 1;
+  min-width: 0;
+}
+
+.banner-kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  color: var(--subject-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .subject-title {
-  font-size: 36px;
-  font-weight: 700;
-  margin: 0 0 12px 0;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  margin: 0 0 9px;
+  color: #f2f7f5;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.28);
 }
 
 .subject-desc {
-  font-size: 16px;
+  font-size: 14px;
   margin: 0;
-  opacity: 0.95;
-  line-height: 1.6;
-  max-width: 600px;
+  color: rgba(226, 240, 236, 0.76);
+  line-height: 1.65;
+  max-width: 680px;
+}
+
+.banner-mark {
+  flex: 0 0 auto;
+  padding-right: 10px;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--subject-accent) 46%, transparent);
+  font-size: 92px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.54;
 }
 
 .skeleton-banner {
@@ -277,24 +335,42 @@ onMounted(() => {
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1024px) {
-  .banner-content {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .subject-title {
-    font-size: 28px;
-  }
-
-  .subject-desc {
-    font-size: 14px;
-  }
+  .banner-content { padding-inline: 28px; }
+  .banner-mark { font-size: 72px; }
 }
 
 @media (max-width: 768px) {
   .subject-banner {
-    min-height: auto;
-    padding: 32px 16px;
+    min-height: 142px;
+  }
+
+  .banner-content {
+    padding: 22px 18px;
+  }
+
+  .banner-kicker {
+    margin-bottom: 8px;
+    font-size: 9px;
+  }
+
+  .subject-title {
+    font-size: 26px;
+    margin-bottom: 5px;
+  }
+
+  .subject-desc {
+    max-width: calc(100vw - 82px);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .banner-mark {
+    padding-right: 0;
+    font-size: 54px;
+    opacity: 0.42;
   }
 
   .detail-container {
@@ -324,8 +400,9 @@ onMounted(() => {
     padding: 16px;
   }
 
-  .subject-title {
-    font-size: 24px;
-  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner-image { transform: none; }
 }
 </style>

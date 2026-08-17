@@ -6,7 +6,9 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.question.repository.AnswerRecordRepository;
-import com.example.learning.security.RefreshTokenStore;
+import com.example.learning.security.password.PasswordPolicyService;
+import com.example.learning.security.session.AuthSessionService;
+import com.example.learning.security.session.SessionVersionService;
 import com.example.learning.user.entity.User;
 import com.example.learning.user.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -26,22 +28,28 @@ import java.util.Map;
 @Service
 public class AdminUserService {
 
-    private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789#&_";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final AnswerRecordRepository answerRecordRepository;
     private final PasswordEncoder passwordEncoder;
-    private final RefreshTokenStore refreshTokenStore;
+    private final PasswordPolicyService passwordPolicyService;
+    private final AuthSessionService authSessionService;
+    private final SessionVersionService sessionVersionService;
 
     public AdminUserService(UserRepository userRepository,
                             AnswerRecordRepository answerRecordRepository,
                             PasswordEncoder passwordEncoder,
-                            RefreshTokenStore refreshTokenStore) {
+                            PasswordPolicyService passwordPolicyService,
+                            AuthSessionService authSessionService,
+                            SessionVersionService sessionVersionService) {
         this.userRepository = userRepository;
         this.answerRecordRepository = answerRecordRepository;
         this.passwordEncoder = passwordEncoder;
-        this.refreshTokenStore = refreshTokenStore;
+        this.passwordPolicyService = passwordPolicyService;
+        this.authSessionService = authSessionService;
+        this.sessionVersionService = sessionVersionService;
     }
 
     /** 5.2.1 用户列表 */
@@ -83,10 +91,10 @@ public class AdminUserService {
     public void updateStatus(Long id, Integer status) {
         User user = getUser(id);
         user.setStatus(status);
+        revokeSessions(user);
         userRepository.save(user);
-        if (status != null && status == 0) {
-            refreshTokenStore.delete(id);
-        }
+        authSessionService.revokeAll(id);
+        sessionVersionService.evict(id);
     }
 
     /** 5.2.3 设置角色 */
@@ -94,25 +102,37 @@ public class AdminUserService {
     public void updateRole(Long id, String role) {
         User user = getUser(id);
         user.setRole(role);
+        revokeSessions(user);
         userRepository.save(user);
+        authSessionService.revokeAll(id);
+        sessionVersionService.evict(id);
     }
 
-    /** 5.2.4 重置密码（随机8位，仅此次返回） */
+    /** 5.2.4 重置密码（随机16位，仅此次返回） */
     @Transactional
     public PasswordResetVO resetPassword(Long id) {
         User user = getUser(id);
-        StringBuilder builder = new StringBuilder(8);
-        for (int i = 0; i < 8; i++) {
+        StringBuilder builder = new StringBuilder(16);
+        for (int i = 0; i < 16; i++) {
             builder.append(PASSWORD_CHARS.charAt(RANDOM.nextInt(PASSWORD_CHARS.length())));
         }
         String newPassword = builder.toString();
+        passwordPolicyService.validatePrivilegedPassword(newPassword, user.getUsername());
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(true);
+        revokeSessions(user);
         userRepository.save(user);
+        authSessionService.revokeAll(id);
+        sessionVersionService.evict(id);
         return new PasswordResetVO(newPassword);
     }
 
     private User getUser(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "用户不存在"));
+    }
+
+    private void revokeSessions(User user) {
+        user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1);
     }
 }

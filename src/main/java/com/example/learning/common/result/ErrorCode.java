@@ -17,6 +17,8 @@ public enum ErrorCode {
     TOKEN_EXPIRED(40101, 401, "登录凭证已过期"),
     /** refreshToken 过期/已注销 */
     REFRESH_TOKEN_INVALID(40102, 401, "刷新凭证已失效，请重新登录"),
+    /** 首次或安全重置后必须先修改密码 */
+    MUST_CHANGE_PASSWORD(40301, 403, "必须先修改初始密码"),
     /** 无权限 */
     FORBIDDEN(40300, 403, "无权限访问"),
     /** 资源不存在 */
@@ -40,6 +42,16 @@ public enum ErrorCode {
     /** 业务逻辑错误 */
     INVALID_OPERATION(40001, 400, "操作无效"),
     DATA_NOT_READY(40002, 400, "数据未就绪"),
+
+    /** 密码策略 */
+    PASSWORD_TOO_SHORT(40010, 400, "密码至少需要12个字符"),
+    PASSWORD_TOO_LONG(40011, 400, "密码不能超过128个字符"),
+    PASSWORD_INVALID_CHARACTERS(40012, 400, "密码包含不允许的字符"),
+    PASSWORD_TOO_WEAK(40013, 400, "密码较容易被猜到，请更换"),
+    PASSWORD_TOO_COMMON(40014, 400, "该密码过于常见，请更换"),
+    PASSWORD_COMPROMISED(40015, 400, "该密码曾出现在公开泄露数据中，请勿继续使用"),
+    PASSWORD_CONTAINS_ACCOUNT_INFO(40016, 400, "密码与账号信息过于相似，请更换"),
+    PASSWORD_CHECK_TEMPORARILY_UNAVAILABLE(40017, 503, "密码安全检查暂时不可用，请稍后再试"),
 
     /** 账号绑定 */
     VERIFY_CODE_INVALID(40003, 400, "验证码错误或已失效"),

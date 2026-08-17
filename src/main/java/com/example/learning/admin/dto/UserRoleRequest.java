@@ -8,6 +8,6 @@ import jakarta.validation.constraints.Pattern;
  */
 public record UserRoleRequest(
         @NotBlank(message = "role不能为空")
-        @Pattern(regexp = "^(ROLE_USER|ROLE_ADMIN)$", message = "role须为ROLE_USER或ROLE_ADMIN")
+        @Pattern(regexp = "^(ROLE_USER|ROLE_REVIEWER|ROLE_ADMIN)$", message = "role须为ROLE_USER、ROLE_REVIEWER或ROLE_ADMIN")
         String role) {
 }

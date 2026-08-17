@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="抽象计算机芯片与电路图形">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102e2c"/><stop offset="1" stop-color="#071b1a"/></linearGradient>
+    <radialGradient id="glow" cx="82%" cy="20%" r="70%"><stop stop-color="#236e69" stop-opacity=".78"/><stop offset="1" stop-color="#236e69" stop-opacity="0"/></radialGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70ccbd"/><stop offset="1" stop-color="#2f8279"/></linearGradient>
+  </defs>
+  <rect width="1200" height="360" fill="url(#bg)"/><rect width="1200" height="360" fill="url(#glow)"/>
+  <g fill="none" stroke="#85d4c8" stroke-width="3" stroke-opacity=".64"><path d="M650 90h90l55 55h78M650 270h102l43-43h78M1050 90h-74l-42 42M1050 270h-74l-42-42"/><path d="M700 180h80M1020 180h88"/></g>
+  <g fill="#d6ad63"><circle cx="650" cy="90" r="6"/><circle cx="650" cy="270" r="6"/><circle cx="1108" cy="180" r="6"/><circle cx="1050" cy="90" r="6"/><circle cx="1050" cy="270" r="6"/></g>
+  <rect x="780" y="82" width="196" height="196" rx="28" fill="#092321" stroke="url(#chip)" stroke-width="5"/>
+  <rect x="825" y="127" width="106" height="106" rx="15" fill="url(#chip)" fill-opacity=".28" stroke="#8ce0d1" stroke-width="3"/>
+  <g stroke="#d6ad63" stroke-width="5"><path d="M814 72v-31M852 72v-31M890 72v-31M928 72v-31M814 288v31M852 288v31M890 288v31M928 288v31"/></g>
+  <circle cx="878" cy="180" r="29" fill="none" stroke="#d6ad63" stroke-width="4" stroke-dasharray="5 8"/>
+</svg>

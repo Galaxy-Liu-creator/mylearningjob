@@ -4,7 +4,17 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.Result;
 import com.example.learning.file.dto.UploadResultVO;
-import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.StoredFileService;
+import com.example.learning.security.AuthUser;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,15 +31,12 @@ import java.util.Set;
 @RequestMapping("/api/files")
 public class FileController {
 
-    private static final long MAX_SIZE = 5L * 1024 * 1024;
     private static final Set<String> SCENES = Set.of("question", "avatar");
-    private static final Set<String> IMAGE_CONTENT_TYPES =
-            Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
 
-    private final FileStorage fileStorage;
+    private final StoredFileService storedFileService;
 
-    public FileController(FileStorage fileStorage) {
-        this.fileStorage = fileStorage;
+    public FileController(StoredFileService storedFileService) {
+        this.storedFileService = storedFileService;
     }
 
     /** 6.1 通用上传（scene=question|avatar，图片≤5MB） */
@@ -39,16 +46,27 @@ public class FileController {
         if (!SCENES.contains(scene)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "scene 仅支持 question/avatar");
         }
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
-        }
-        if (file.getSize() > MAX_SIZE) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "图片不能超过5MB");
-        }
-        if (file.getContentType() == null || !IMAGE_CONTENT_TYPES.contains(file.getContentType())) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅支持 jpg/png/webp/gif 图片");
-        }
-        String relativePath = fileStorage.store(file);
-        return Result.ok(new UploadResultVO("/upload/" + relativePath, file.getOriginalFilename()));
+        StoredFile stored = storedFileService.uploadImage(com.example.learning.security.SecurityUtils.currentUserId(), file);
+        return Result.ok(new UploadResultVO(stored.getId(), "/api/files/" + stored.getId() + "/download",
+                stored.getOriginalName()));
+    }
+
+    @GetMapping("/{id}/download")
+    public ResponseEntity<Resource> download(@PathVariable Long id,
+                                             @RequestParam(value = "inline", defaultValue = "false") boolean inline,
+                                             @AuthenticationPrincipal AuthUser actor) {
+        boolean admin = actor != null && "ROLE_ADMIN".equals(actor.role());
+        StoredFileService.Downloadable downloadable = storedFileService.download(id, actor == null ? null : actor.id(), admin);
+        StoredFile metadata = downloadable.metadata();
+        boolean allowInline = inline && metadata.getPurpose() == StoredFile.Purpose.IMAGE;
+        ContentDisposition disposition = (allowInline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(metadata.getOriginalName(), java.nio.charset.StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .contentType(MediaType.parseMediaType(metadata.getDetectedMediaType()))
+                .contentLength(metadata.getSizeBytes())
+                .body(downloadable.resource());
     }
 }

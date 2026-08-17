@@ -48,6 +48,8 @@ dependencies {
     // Apache Tika：文档解析（PDF/Word/PPT/Excel）
     implementation 'org.apache.tika:tika-core:3.0.0'
     implementation 'org.apache.tika:tika-parsers-standard-package:3.0.0'
+    // 服务端密码猜测难度评估（zxcvbn 思路的 Java 实现）
+    implementation 'me.gosimple:nbvcxz:1.5.1'
     // WebClient：用于调用中转站API（Spring Boot已包含）
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     compileOnly 'org.projectlombok:lombok'

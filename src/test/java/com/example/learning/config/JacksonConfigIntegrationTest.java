@@ -18,7 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * HTTP 层实际使用 Boot 4 自动装配的 Jackson 3 JsonMapper（customizer 叠加格式）；
  * Jackson 2 ObjectMapper 供显式注入方使用，两边格式必须一致。
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.jwt.secret=test-only-jwt-secret-at-least-32-bytes-long-for-unit-contexts",
+        "app.security.password.pwned-check-enabled=false"
+})
 @ContextConfiguration(initializers = DotenvApplicationInitializer.class)
 class JacksonConfigIntegrationTest {
 

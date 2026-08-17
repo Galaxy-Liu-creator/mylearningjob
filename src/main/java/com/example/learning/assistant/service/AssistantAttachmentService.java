@@ -6,7 +6,9 @@ import com.example.learning.assistant.dto.AttachmentUploadVO;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.service.DocumentParserService;
+import com.example.learning.file.entity.StoredFile;
 import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.service.StoredFileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
@@ -30,7 +32,6 @@ import java.util.Set;
 @Slf4j
 public class AssistantAttachmentService {
 
-    private static final String URL_PREFIX = "/upload/";
     private static final long MAX_DOC_SIZE = 10L * 1024 * 1024;
     private static final long MAX_IMAGE_SIZE = 5L * 1024 * 1024;
     /** 单附件抽取文本上限（字符），避免提示词失控 */
@@ -43,14 +44,8 @@ public class AssistantAttachmentService {
             "gif", "image/gif",
             "webp", "image/webp");
 
-    private static final Set<String> DOCUMENT_EXTENSIONS = Set.of(
-            "md", "markdown", "txt", "log", "rtf",
-            "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "csv",
-            "c", "h", "cpp", "hpp", "cc", "java", "go", "py", "js", "ts", "jsx", "tsx", "vue",
-            "json", "xml", "yml", "yaml", "sql", "sh", "bat", "html", "css",
-            "kt", "rs", "rb", "php", "cs");
-
     private final FileStorage fileStorage;
+    private final StoredFileService storedFileService;
     private final DocumentParserService documentParserService;
 
     /** 上传附件：按扩展名区分图片/文档并校验大小，按用户分目录存储后返回 /upload/... 地址 */
@@ -58,19 +53,11 @@ public class AssistantAttachmentService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
         }
-        String extension = extensionOf(file.getOriginalFilename());
-        boolean isImage = IMAGE_MEDIA_TYPES.containsKey(extension);
-        if (!isImage && !DOCUMENT_EXTENSIONS.contains(extension)) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "不支持的附件类型: " + extension);
-        }
-        long maxSize = isImage ? MAX_IMAGE_SIZE : MAX_DOC_SIZE;
-        if (file.getSize() > maxSize) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR,
-                    isImage ? "图片不能超过5MB" : "文件不能超过10MB");
-        }
-        String relativePath = fileStorage.store(file, userDir(userId));
-        return new AttachmentUploadVO(URL_PREFIX + relativePath, file.getOriginalFilename(),
-                isImage ? "image" : "document", file.getSize());
+        StoredFile stored = storedFileService.uploadAssistantAttachment(userId, file);
+        boolean isImage = stored.getDetectedMediaType().startsWith("image/");
+        String url = "/api/files/" + stored.getId() + "/download";
+        return new AttachmentUploadVO(stored.getId(), url, stored.getOriginalName(),
+                isImage ? "image" : "document", stored.getSizeBytes());
     }
 
     /** 附件构建出的 AI 上下文：text 拼入用户提示词，imageBlocks 作为多模态 content block */
@@ -94,9 +81,11 @@ public class AssistantAttachmentService {
             AskRequest.AttachmentRef ref = attachments.get(i);
             String name = ref.name() == null ? "未命名" : ref.name();
             try {
-                Resource resource = loadResource(userId, ref.url());
-                String extension = extensionOf(ref.url());
-                String mediaType = IMAGE_MEDIA_TYPES.get(extension);
+                StoredFile stored = storedFileService.requireSafe(resolveId(ref), userId,
+                        StoredFile.Purpose.ASSISTANT_ATTACHMENT, false);
+                Resource resource = fileStorage.load(stored.getStorageKey());
+                String mediaType = stored.getDetectedMediaType().startsWith("image/")
+                        ? stored.getDetectedMediaType() : null;
                 if (mediaType != null) {
                     imageBlocks.add(toImageBlock(resource, mediaType));
                     text.append("附件[").append(i + 1).append("]（文件名：").append(name)
@@ -119,16 +108,13 @@ public class AssistantAttachmentService {
      * 防止把上传根目录里他人的文件（含导入的教学文档）喂给模型造成越权读取。
      * FileStorage.load 另有目录穿越与存在性检查。
      */
-    private Resource loadResource(Long userId, String url) {
-        String ownedPrefix = URL_PREFIX + userDir(userId) + "/";
-        if (url == null || !url.startsWith(ownedPrefix)) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的附件地址");
+    private Long resolveId(AskRequest.AttachmentRef ref) {
+        if (ref.id() != null) return ref.id();
+        if (ref.url() != null && ref.url().matches("/api/files/\\d+/download")) {
+            String value = ref.url().substring("/api/files/".length(), ref.url().lastIndexOf('/'));
+            return Long.valueOf(value);
         }
-        return fileStorage.load(url.substring(URL_PREFIX.length()));
-    }
-
-    private String userDir(Long userId) {
-        return "assistant/" + userId;
+        throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的附件引用");
     }
 
     private Object toImageBlock(Resource resource, String mediaType) throws Exception {

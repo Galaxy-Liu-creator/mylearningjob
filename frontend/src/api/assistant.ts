@@ -21,6 +21,7 @@ export interface AskHistoryItem {
 
 /** 已上传附件（与后端 AttachmentUploadVO 对应） */
 export interface AssistantAttachment {
+  id: number
   url: string
   name: string
   kind: 'image' | 'document'

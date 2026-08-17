@@ -12,6 +12,9 @@ import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.service.StoredFileService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +23,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,19 +52,39 @@ public class DocumentImportService {
     private final AiExtractionService aiExtractionService;
     private final ObjectMapper objectMapper;
     private final Executor aiChunkExecutor;
+    private final StoredFileService storedFileService;
+    private final FileStorage fileStorage;
+    private final ImportTaskAuditService auditService;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public DocumentImportService(DocumentImportTaskRepository taskRepository,
                                  DocumentChunkRepository chunkRepository,
                                  DocumentParserService parserService,
                                  AiExtractionService aiExtractionService,
                                  ObjectMapper objectMapper,
-                                 @Qualifier(AsyncConfig.AI_CHUNK_EXECUTOR) Executor aiChunkExecutor) {
+                                 @Qualifier(AsyncConfig.AI_CHUNK_EXECUTOR) Executor aiChunkExecutor,
+                                 StoredFileService storedFileService,
+                                 FileStorage fileStorage,
+                                 ImportTaskAuditService auditService) {
         this.taskRepository = taskRepository;
         this.chunkRepository = chunkRepository;
         this.parserService = parserService;
         this.aiExtractionService = aiExtractionService;
         this.objectMapper = objectMapper;
         this.aiChunkExecutor = aiChunkExecutor;
+        this.storedFileService = storedFileService;
+        this.fileStorage = fileStorage;
+        this.auditService = auditService;
+    }
+
+    DocumentImportService(DocumentImportTaskRepository taskRepository,
+                          DocumentChunkRepository chunkRepository,
+                          DocumentParserService parserService,
+                          AiExtractionService aiExtractionService,
+                          ObjectMapper objectMapper,
+                          Executor aiChunkExecutor) {
+        this(taskRepository, chunkRepository, parserService, aiExtractionService, objectMapper, aiChunkExecutor,
+                null, null, null);
     }
 
     /** 正在后台抽取的任务，防重复触发 */
@@ -73,15 +96,44 @@ public class DocumentImportService {
     @Transactional
     public DocumentImportTask createTask(String fileName, String fileUrl, ImportType importType,
                                           Long subjectId, Long categoryId) {
+        return createTask(fileName, fileUrl, importType, subjectId, categoryId, null);
+    }
+
+    @Transactional
+    public DocumentImportTask createTask(String fileName, String fileUrl, ImportType importType,
+                                          Long subjectId, Long categoryId, Long ownerUserId) {
         DocumentImportTask task = new DocumentImportTask();
         task.setFileName(fileName);
         task.setFileUrl(fileUrl);
         task.setImportType(importType);
         task.setSubjectId(subjectId);
         task.setCategoryId(categoryId);
+        task.setOwnerUserId(ownerUserId);
         task.setStatus(TaskStatus.UPLOADED);
 
         return taskRepository.save(task);
+    }
+
+    @Transactional
+    public DocumentImportTask createTask(String fileName, Long storedFileId, ImportType importType,
+                                         Long subjectId, Long categoryId, Long ownerUserId) {
+        if (ownerUserId == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        StoredFile stored = storedFileService.requireSafe(storedFileId, ownerUserId,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false);
+        DocumentImportTask task = new DocumentImportTask();
+        task.setFileName(fileName == null || fileName.isBlank() ? stored.getOriginalName() : fileName);
+        task.setStoredFileId(stored.getId());
+        task.setFileUrl("/api/files/" + stored.getId() + "/download");
+        task.setFileType(stored.getDetectedMediaType());
+        task.setImportType(importType);
+        task.setSubjectId(subjectId);
+        task.setCategoryId(categoryId);
+        task.setOwnerUserId(ownerUserId);
+        task.setStatus(TaskStatus.UPLOADED);
+        DocumentImportTask saved = taskRepository.save(task);
+        storedFileService.retain(storedFileId, ownerUserId);
+        audit(saved.getId(), ownerUserId, "CREATE", null, saved.getStatus().name());
+        return saved;
     }
 
     /**
@@ -89,25 +141,42 @@ public class DocumentImportService {
      * 注意：不加 @Transactional —— 失败时需要把 FAILED 状态落库，
      * 若整个方法在一个事务里，抛异常会连同状态更新一起回滚。
      */
-    public void parseDocument(Long taskId, String uploadDir) {
+    void parseDocument(Long taskId, String uploadDir) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+        Path filePath = resolveUploadPath(uploadDir, task.getFileUrl());
+
+        parseAtPath(task, filePath, task.getOwnerUserId());
+    }
+
+    public void parseDocument(Long taskId, Long actorId, boolean admin) {
+        DocumentImportTask task = getTaskForActor(taskId, actorId, admin);
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "旧版文件引用不能继续解析，请重新上传");
+        }
+        StoredFile stored = storedFileService.requireSafe(task.getStoredFileId(), actorId,
+                StoredFile.Purpose.IMPORT_DOCUMENT, admin);
+        parseAtPath(task, fileStorage.path(stored.getStorageKey()), actorId);
+    }
+
+    private void parseAtPath(DocumentImportTask task, Path filePath, Long actorId) {
+        Long taskId = task.getId();
 
         try {
             // 更新状态为解析中
             task.setStatus(TaskStatus.PARSING);
             taskRepository.save(task);
 
-            // 构建完整文件路径
-            String filePath = uploadDir + File.separator + task.getFileUrl().replace("/upload/", "");
-
             // 使用Tika解析文档
-            String extractedText = parserService.parseDocument(filePath);
+            String extractedText = parserService.parseDocument(filePath.toString());
 
             // 保存提取的文本
             task.setExtractedText(extractedText);
             task.setStatus(TaskStatus.AI_EXTRACTING);
             taskRepository.save(task);
+            if (actorId != null) {
+                audit(taskId, actorId, "PARSE", "UPLOADED", "AI_EXTRACTING");
+            }
 
             log.info("文档解析完成, taskId={}, 文本长度={}", taskId, extractedText.length());
         } catch (Exception e) {
@@ -119,10 +188,31 @@ public class DocumentImportService {
         }
     }
 
+    static Path resolveUploadPath(String uploadDir, String fileUrl) {
+        if (fileUrl == null || !fileUrl.startsWith("/upload/")) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
+        }
+
+        String relativeValue = fileUrl.substring("/upload/".length()).replace('\\', '/');
+        Path relativePath;
+        try {
+            relativePath = Path.of(relativeValue).normalize();
+        } catch (RuntimeException e) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
+        }
+
+        Path uploadRoot = Path.of(uploadDir).toAbsolutePath().normalize();
+        Path resolved = uploadRoot.resolve(relativePath).normalize();
+        if (relativeValue.isBlank() || relativePath.isAbsolute() || !resolved.startsWith(uploadRoot)) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
+        }
+        return resolved;
+    }
+
     /**
      * 触发 AI 抽取前的校验与状态落库（同步执行，HTTP 响应立即可见 AI_EXTRACTING 状态）。
      */
-    public void prepareAiExtract(Long taskId) {
+    void prepareAiExtract(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
 
@@ -138,18 +228,32 @@ public class DocumentImportService {
         taskRepository.save(task);
     }
 
+    public void prepareAiExtract(Long taskId, Long actorId, boolean admin) {
+        getTaskForActor(taskId, actorId, admin);
+        prepareAiExtract(taskId);
+        audit(taskId, actorId, "AI_EXTRACT_START", null, "AI_EXTRACTING");
+    }
+
     /**
      * 后台执行 AI 抽取（最长可达数分钟）。失败状态已由 {@link #aiExtract} 落库，
      * 这里吞掉异常避免污染异步线程日志语义；前端通过轮询任务状态感知结果。
      */
     @Async(AsyncConfig.AI_EXECUTOR)
-    public void aiExtractAsync(Long taskId, String subjectName) {
+    void aiExtractAsync(Long taskId, String subjectName) {
+        aiExtractAsync(taskId, subjectName, null);
+    }
+
+    @Async(AsyncConfig.AI_EXECUTOR)
+    public void aiExtractAsync(Long taskId, String subjectName, Long actorId) {
         if (!runningExtractions.add(taskId)) {
             log.warn("任务已在抽取中，忽略重复触发, taskId={}", taskId);
             return;
         }
         try {
             aiExtract(taskId, subjectName);
+            if (actorId != null) {
+                audit(taskId, actorId, "AI_EXTRACT_COMPLETE", "AI_EXTRACTING", "REVIEWING");
+            }
         } catch (Exception e) {
             log.error("后台AI抽取失败, taskId={}: {}", taskId, e.getMessage());
         } finally {
@@ -161,7 +265,7 @@ public class DocumentImportService {
      * AI抽取（同步核心逻辑）。超长文本自动分块（落 document_chunk 表）并行抽取后合并。
      * 注意：不加 @Transactional，原因同 parseDocument —— 保证失败状态能落库。
      */
-    public void aiExtract(Long taskId, String subjectName) {
+    void aiExtract(Long taskId, String subjectName) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
 
@@ -331,6 +435,14 @@ public class DocumentImportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
     }
 
+    public DocumentImportTask getTaskForActor(Long taskId, Long actorUserId, boolean admin) {
+        DocumentImportTask task = getTask(taskId);
+        if (!admin && (task.getOwnerUserId() == null || !task.getOwnerUserId().equals(actorUserId))) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return task;
+    }
+
     /**
      * 查询学科下的所有任务
      */
@@ -338,15 +450,59 @@ public class DocumentImportService {
         return taskRepository.findBySubjectIdOrderByCreatedAtDesc(subjectId);
     }
 
+    public List<DocumentImportTask> getTasksBySubjectForActor(Long subjectId, Long actorUserId, boolean admin) {
+        return admin
+                ? getTasksBySubject(subjectId)
+                : taskRepository.findBySubjectIdAndOwnerUserIdOrderByCreatedAtDesc(subjectId, actorUserId);
+    }
+
+    @Transactional
+    public DocumentImportTask updatePreview(Long taskId, Long actorUserId, boolean admin,
+                                            Long expectedVersion, String aiResult) {
+        DocumentImportTask task = getTaskForActor(taskId, actorUserId, admin);
+        if (task.getStatus() != TaskStatus.REVIEWING) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核任务可以修改预览");
+        }
+        if (!task.getVersion().equals(expectedVersion)) {
+            throw new BusinessException(ErrorCode.CONFLICT, "任务已被其他操作更新，请刷新后重试");
+        }
+        try {
+            objectMapper.readTree(aiResult);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "预览数据不是有效 JSON");
+        }
+        task.setAiResult(aiResult);
+        DocumentImportTask saved = taskRepository.saveAndFlush(task);
+        audit(taskId, actorUserId, "EDIT_PREVIEW", "version=" + expectedVersion,
+                "version=" + saved.getVersion());
+        return saved;
+    }
+
     /**
      * 标记任务为已发布
      */
     @Transactional
-    public void markAsPublished(Long taskId) {
-        DocumentImportTask task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+    public void markAsPublished(Long taskId, Long reviewerId) {
+        DocumentImportTask task = getTask(taskId);
+        if (task.getStatus() != TaskStatus.REVIEWING) {
+            throw new BusinessException(ErrorCode.CONFLICT, "任务状态已变化，不能重复发布");
+        }
+        task.setStatus(TaskStatus.PUBLISHED);
+        task.setReviewerUserId(reviewerId);
+        task.setPublishedAt(java.time.LocalDateTime.now());
+        taskRepository.save(task);
+        audit(taskId, reviewerId, "PUBLISH", "REVIEWING", "PUBLISHED");
+    }
 
+    void markAsPublished(Long taskId) {
+        DocumentImportTask task = getTask(taskId);
         task.setStatus(TaskStatus.PUBLISHED);
         taskRepository.save(task);
+    }
+
+    private void audit(Long taskId, Long actorId, String action, String before, String after) {
+        if (auditService != null && actorId != null) {
+            auditService.record(taskId, actorId, action, before, after, null);
+        }
     }
 }

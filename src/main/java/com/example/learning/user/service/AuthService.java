@@ -3,8 +3,11 @@ package com.example.learning.user.service;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.security.JwtTokenProvider;
+import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.security.RefreshTokenStore;
 import com.example.learning.security.TokenBlacklist;
+import com.example.learning.security.session.AuthSessionService;
+import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
 import com.example.learning.user.dto.RegisterRequest;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -27,20 +31,47 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenStore refreshTokenStore;
     private final TokenBlacklist tokenBlacklist;
     private final com.example.learning.user.repository.LoginLogRepository loginLogRepository;
+    private final PasswordPolicyService passwordPolicyService;
+    private final AuthSessionService authSessionService;
+    private final SecurityRateLimiter rateLimiter;
+    private final RefreshTokenStore legacyRefreshTokenStore;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       JwtTokenProvider jwtTokenProvider, RefreshTokenStore refreshTokenStore,
+                       JwtTokenProvider jwtTokenProvider,
                        TokenBlacklist tokenBlacklist,
-                       com.example.learning.user.repository.LoginLogRepository loginLogRepository) {
+                       com.example.learning.user.repository.LoginLogRepository loginLogRepository,
+                       PasswordPolicyService passwordPolicyService,
+                       AuthSessionService authSessionService,
+                       SecurityRateLimiter rateLimiter) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
-        this.refreshTokenStore = refreshTokenStore;
         this.tokenBlacklist = tokenBlacklist;
         this.loginLogRepository = loginLogRepository;
+        this.passwordPolicyService = passwordPolicyService;
+        this.authSessionService = authSessionService;
+        this.rateLimiter = rateLimiter;
+        this.legacyRefreshTokenStore = null;
+    }
+
+    /** 仅供旧单元测试与迁移期构造；生产容器使用多设备会话构造器。 */
+    AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                JwtTokenProvider jwtTokenProvider, RefreshTokenStore refreshTokenStore,
+                TokenBlacklist tokenBlacklist,
+                com.example.learning.user.repository.LoginLogRepository loginLogRepository,
+                PasswordPolicyService passwordPolicyService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtTokenProvider = jwtTokenProvider;
+        this.tokenBlacklist = tokenBlacklist;
+        this.loginLogRepository = loginLogRepository;
+        this.passwordPolicyService = passwordPolicyService;
+        this.authSessionService = null;
+        this.rateLimiter = null;
+        this.legacyRefreshTokenStore = refreshTokenStore;
     }
 
     @Transactional
@@ -48,6 +79,7 @@ public class AuthService {
         if (userRepository.existsByUsername(request.username())) {
             throw new BusinessException(ErrorCode.CONFLICT, "用户名已存在");
         }
+        passwordPolicyService.validateUserPassword(request.password(), request.username(), request.nickname());
         User user = new User();
         user.setUsername(request.username());
         user.setPassword(passwordEncoder.encode(request.password()));
@@ -59,9 +91,14 @@ public class AuthService {
     }
 
     public LoginVO login(LoginRequest request, String ip, String userAgent) {
-        User user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误"));
+        if (rateLimiter != null) rateLimiter.assertLoginAllowed(request.username(), ip);
+        User user = userRepository.findByUsername(request.username()).orElse(null);
+        if (user == null) {
+            if (rateLimiter != null) rateLimiter.recordLoginFailure(request.username(), ip);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            if (rateLimiter != null) rateLimiter.recordLoginFailure(request.username(), ip);
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
         }
         if (Integer.valueOf(1).equals(user.getDeleted())) {
@@ -70,7 +107,8 @@ public class AuthService {
         if (user.getStatus() == null || user.getStatus() == 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已被封禁");
         }
-        TokenVO tokens = issueTokens(user);
+        if (rateLimiter != null) rateLimiter.clearLoginFailures(request.username());
+        TokenVO tokens = issueTokens(user, ip, userAgent);
         recordLogin(user.getId(), ip, userAgent);
         return new LoginVO(tokens.accessToken(), tokens.refreshToken(), UserVO.from(user));
     }
@@ -102,17 +140,31 @@ public class AuthService {
         User user = userRepository.findById(uid)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
         if (user.getStatus() == null || user.getStatus() == 0) {
-            refreshTokenStore.delete(uid);
+            if (authSessionService != null) authSessionService.revokeAll(uid); else legacyRefreshTokenStore.delete(uid);
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已被封禁");
         }
-
-        // 生成新 token，然后原子轮换：若 rotate 返回 false，说明旧 token 已失效或发生并发重放
-        String newAccessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getUsername(), user.getRole());
-        String newRefreshToken = jwtTokenProvider.createRefreshToken(user.getId(), user.getUsername(), user.getRole());
-        boolean rotated = refreshTokenStore.rotate(uid, refreshToken, newRefreshToken, jwtTokenProvider.getRefreshTokenTtl());
-        if (!rotated) {
-            throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID, "refresh token 已失效或重复使用");
+        if (jwtTokenProvider.getSessionVersion(claims) != sessionVersion(user)) {
+            if (authSessionService != null) authSessionService.revokeAll(uid); else legacyRefreshTokenStore.delete(uid);
+            throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
+
+        if (legacyRefreshTokenStore != null) {
+            String newAccessToken = jwtTokenProvider.createAccessToken(
+                    user.getId(), user.getUsername(), user.getRole(), sessionVersion(user));
+            String newRefreshToken = jwtTokenProvider.createRefreshToken(
+                    user.getId(), user.getUsername(), user.getRole(), sessionVersion(user));
+            if (!legacyRefreshTokenStore.rotate(uid, refreshToken, newRefreshToken, jwtTokenProvider.getRefreshTokenTtl())) {
+                throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID, "refresh token 已失效或重复使用");
+            }
+            return new TokenVO(newAccessToken, newRefreshToken);
+        }
+        String sid = jwtTokenProvider.getSessionId(claims);
+        if (sid == null) throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
+        String newAccessToken = jwtTokenProvider.createAccessToken(
+                user.getId(), user.getUsername(), user.getRole(), sessionVersion(user), sid);
+        String newRefreshToken = jwtTokenProvider.createRefreshToken(
+                user.getId(), user.getUsername(), user.getRole(), sessionVersion(user), sid);
+        authSessionService.rotate(sid, uid, refreshToken, newRefreshToken, jwtTokenProvider.getRefreshTokenTtl());
         return new TokenVO(newAccessToken, newRefreshToken);
     }
 
@@ -125,7 +177,12 @@ public class AuthService {
             Claims claims = jwtTokenProvider.parse(accessToken);
             Long uid = jwtTokenProvider.getUid(claims);
             if (uid != null) {
-                refreshTokenStore.delete(uid);
+                if (legacyRefreshTokenStore != null) {
+                    legacyRefreshTokenStore.delete(uid);
+                } else {
+                    String sid = jwtTokenProvider.getSessionId(claims);
+                    if (sid != null) authSessionService.revokeOne(uid, sid);
+                }
             }
             Duration remaining = Duration.between(Instant.now(), claims.getExpiration().toInstant());
             tokenBlacklist.add(claims.getId(), remaining);
@@ -134,10 +191,26 @@ public class AuthService {
         }
     }
 
-    private TokenVO issueTokens(User user) {
-        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getUsername(), user.getRole());
-        String refreshToken = jwtTokenProvider.createRefreshToken(user.getId(), user.getUsername(), user.getRole());
-        refreshTokenStore.save(user.getId(), refreshToken, jwtTokenProvider.getRefreshTokenTtl());
+    private TokenVO issueTokens(User user, String ip, String userAgent) {
+        if (legacyRefreshTokenStore != null) {
+            String accessToken = jwtTokenProvider.createAccessToken(
+                    user.getId(), user.getUsername(), user.getRole(), sessionVersion(user));
+            String refreshToken = jwtTokenProvider.createRefreshToken(
+                    user.getId(), user.getUsername(), user.getRole(), sessionVersion(user));
+            legacyRefreshTokenStore.save(user.getId(), refreshToken, jwtTokenProvider.getRefreshTokenTtl());
+            return new TokenVO(accessToken, refreshToken);
+        }
+        String sid = UUID.randomUUID().toString();
+        String accessToken = jwtTokenProvider.createAccessToken(
+                user.getId(), user.getUsername(), user.getRole(), sessionVersion(user), sid);
+        String refreshToken = jwtTokenProvider.createRefreshToken(
+                user.getId(), user.getUsername(), user.getRole(), sessionVersion(user), sid);
+        authSessionService.createWithSid(sid, user.getId(), refreshToken,
+                jwtTokenProvider.getRefreshTokenTtl(), ip, userAgent);
         return new TokenVO(accessToken, refreshToken);
+    }
+
+    private long sessionVersion(User user) {
+        return user.getSessionVersion() == null ? 0L : user.getSessionVersion();
     }
 }

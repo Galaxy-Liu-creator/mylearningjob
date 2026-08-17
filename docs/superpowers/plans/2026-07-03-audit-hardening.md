@@ -37,7 +37,7 @@ Expected: vue-tsc 无报错，vite build 成功
 
 ### Task 2: DB 密码脱敏
 
-`application.yml:10` 现为 `password: ${DB_PASSWORD:Lh060612#}`，真实个人密码作为默认值躺在仓库里（且已进 git 历史）。`.env` 已含 `DB_PASSWORD=Lh060612#`，spring-dotenv 会注入，去掉默认值不影响本机启动。
+`application.yml:10` 曾把真实个人密码作为默认值写入仓库（且已进 git 历史）。本地 `.env` 已配置 `DB_PASSWORD`，spring-dotenv 会注入，去掉默认值不影响本机启动。密码值不得继续出现在文档或示例中，并应完成轮换。
 
 **Files:**
 - Modify: `src/main/resources/application.yml:10`
@@ -262,7 +262,7 @@ git commit -m "docs(plan): 全仓体检收尾推进计划(已执行)"
 
 1. **Task 2 发现隐藏缺陷并顺势修复**：去掉 yml 默认密码后 contextLoads 失败，排查出两层问题——
    - spring-dotenv 经 `SpringApplicationRunListener` 注入 .env，`@SpringBootTest` 不走该监听器 → 给 `LearningApplicationTests` 挂 `DotenvApplicationInitializer`；
-   - dotenv 解析器把值内 `#` 后内容当注释截断（`Lh060612#`→`Lh060612`）→ `.env` 值加双引号，`.env.example` 补提示。
+   - dotenv 解析器会把未加引号的值中 `#` 后内容当作注释截断 → 含 `#` 的本地 `.env` 值必须加双引号，`.env.example` 补充了提示。
    结论：此前测试与 .env 链路从未真正打通，全靠 yml 硬编码默认值掩盖。
 2. **Task 5 扩展到启动脚本**：`start.sh`/`start.ps1` 会在未设环境变量时强制 `export AI_BASE_URL=https://muyuan.do/v1`（旧站+带 /v1，会拼出 /v1/v1 错误端点，覆盖 .env 正确配置），已移除强制导出并对齐端口 5173，单独提交 `fix(scripts)`。
 3. 最终回归：`./gradlew test` BUILD SUCCESSFUL（10 个测试类，集成测试 5 例按设计跳过）；`npm run build` 成功。

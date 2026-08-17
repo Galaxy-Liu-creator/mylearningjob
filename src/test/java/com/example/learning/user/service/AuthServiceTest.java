@@ -5,6 +5,7 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.security.JwtTokenProvider;
 import com.example.learning.security.RefreshTokenStore;
 import com.example.learning.security.TokenBlacklist;
+import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
 import com.example.learning.user.dto.RegisterRequest;
@@ -57,12 +58,15 @@ class AuthServiceTest {
     @Mock
     private com.example.learning.user.repository.LoginLogRepository loginLogRepository;
 
+    @Mock
+    private PasswordPolicyService passwordPolicyService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, passwordEncoder,
-                jwtTokenProvider, refreshTokenStore, tokenBlacklist, loginLogRepository);
+                jwtTokenProvider, refreshTokenStore, tokenBlacklist, loginLogRepository, passwordPolicyService);
     }
 
     private User user(Long id, String username, Integer status) {
@@ -124,8 +128,8 @@ class AuthServiceTest {
         User user = user(1L, "alice", 1);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("pw123456", "ENCODED")).thenReturn(true);
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER")).thenReturn("AT");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER")).thenReturn("RT");
+        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT");
+        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
 
         LoginVO vo = authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA");
@@ -193,8 +197,8 @@ class AuthServiceTest {
     void refresh_validToken_rotatesAndReturnsNewPair() {
         refreshClaims(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "alice", 1)));
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER")).thenReturn("AT2");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER")).thenReturn("RT2");
+        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT2");
+        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT2");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
         when(refreshTokenStore.rotate(1L, "OLD_RT", "RT2", REFRESH_TTL)).thenReturn(true);
 
@@ -233,8 +237,8 @@ class AuthServiceTest {
     void refresh_rotateRejected_throwsRefreshTokenInvalid() {
         refreshClaims(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "alice", 1)));
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER")).thenReturn("AT2");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER")).thenReturn("RT2");
+        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT2");
+        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT2");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
         when(refreshTokenStore.rotate(1L, "OLD_RT", "RT2", REFRESH_TTL)).thenReturn(false);
 

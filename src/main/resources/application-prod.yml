@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DB}
+
+app:
+  mail:
+    enabled: true
+  jwt:
+    secret: ${JWT_SECRET}
+  upload:
+    clamav:
+      enabled: true
+      required: true
+      host: ${CLAMAV_HOST}
+      port: ${CLAMAV_PORT}
+    cleanup:
+      dry-run: false
+  bootstrap:
+    demo-data: false
+    admin:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED}
+  security:
+    bcrypt-strength: ${BCRYPT_STRENGTH:12}
+    trusted-proxies: ${TRUSTED_PROXIES}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

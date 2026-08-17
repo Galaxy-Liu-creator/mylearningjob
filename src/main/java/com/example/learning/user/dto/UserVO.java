@@ -9,13 +9,14 @@ import java.time.LocalDateTime;
  */
 public record UserVO(Long id, String username, String nickname, String email, String phone,
                      boolean emailVerified, boolean phoneVerified,
-                     String avatar, String bio, String role, LocalDateTime createdAt) {
+                     String avatar, String bio, String role, boolean mustChangePassword, LocalDateTime createdAt) {
 
     public static UserVO from(User user) {
         return new UserVO(user.getId(), user.getUsername(), user.getNickname(),
                 maskEmail(user.getEmail()), maskPhone(user.getPhone()),
                 Boolean.TRUE.equals(user.getEmailVerified()), Boolean.TRUE.equals(user.getPhoneVerified()),
-                user.getAvatar(), user.getBio(), user.getRole(), user.getCreatedAt());
+                user.getAvatar(), user.getBio(), user.getRole(), Boolean.TRUE.equals(user.getMustChangePassword()),
+                user.getCreatedAt());
     }
 
     public static String maskEmail(String email) {

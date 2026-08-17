@@ -57,6 +57,16 @@ lerna-debug.log*
 # Local tool state
 /.claude/
 /.playwright-mcp/
+/.playwright-cli/
+
+# Generated test and browser artifacts
+/frontend/coverage/
+/output/playwright/
+/playwright-report/
+/test-results/
+/frontend/playwright-report/
+/frontend/test-results/
+*.lcov
 
 # Local screenshots and design iteration exports (root only; Pictures/ 参考图仍入库)
 /*.png

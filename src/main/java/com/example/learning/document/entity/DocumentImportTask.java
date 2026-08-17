@@ -11,6 +11,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -32,10 +33,23 @@ public class DocumentImportTask {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "owner_user_id", nullable = false)
+    private Long ownerUserId;
+
+    @Column(name = "reviewer_user_id")
+    private Long reviewerUserId;
+
+    @Column(name = "stored_file_id")
+    private Long storedFileId;
+
+    @Version
+    @Column(nullable = false)
+    private Long version = 0L;
+
     @Column(name = "file_name", nullable = false, length = 255)
     private String fileName;
 
-    @Column(name = "file_url", nullable = false, length = 500)
+    @Column(name = "file_url", length = 500)
     private String fileUrl;
 
     @Column(name = "file_type", length = 50)
@@ -71,6 +85,9 @@ public class DocumentImportTask {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
 
     @PrePersist
     void onCreate() {

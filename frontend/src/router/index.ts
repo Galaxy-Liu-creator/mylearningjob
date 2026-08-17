@@ -317,6 +317,11 @@ router.beforeEach((to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
 
+  // 生产引导管理员必须先修改一次性密码，其他业务页面暂不可访问。
+  if (userStore.isLoggedIn && userStore.userInfo?.mustChangePassword && to.name !== 'settings-security') {
+    return { name: 'settings-security', query: { forcePasswordChange: '1' } }
+  }
+
   // 已登录访问登录/注册页 → 按角色落地
   if ((to.name === 'login' || to.name === 'register') && userStore.isLoggedIn) {
     return userStore.isAdmin ? '/admin' : '/study'

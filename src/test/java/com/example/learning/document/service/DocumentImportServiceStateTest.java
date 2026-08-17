@@ -16,7 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -88,7 +88,7 @@ class DocumentImportServiceStateTest {
     void parseDocument_success_advancesToAiExtractingAndStoresText() {
         DocumentImportTask task = uploadedTask();
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
-        String expectedPath = UPLOAD_DIR + File.separator + "doc.pdf";
+        String expectedPath = Path.of(UPLOAD_DIR).toAbsolutePath().normalize().resolve("doc.pdf").toString();
         when(parserService.parseDocument(expectedPath)).thenReturn("解析出的正文");
 
         service.parseDocument(TASK_ID, UPLOAD_DIR);
@@ -127,6 +127,70 @@ class DocumentImportServiceStateTest {
 
         assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
         verifyNoInteractions(parserService);
+    }
+
+    @Test
+    void parseDocument_pathTraversal_isRejectedBeforeParserAccess() {
+        DocumentImportTask task = uploadedTask();
+        task.setFileUrl("/upload/../../application.yml");
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+
+        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
+        verifyNoInteractions(parserService);
+    }
+
+    @Test
+    void getTaskForActor_nonOwner_isForbidden() {
+        DocumentImportTask task = uploadedTask();
+        task.setOwnerUserId(10L);
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.getTaskForActor(TASK_ID, 11L, false));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
+    }
+
+    @Test
+    void getTaskForActor_admin_canReadLegacyOwnerlessTask() {
+        DocumentImportTask task = uploadedTask();
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        assertSame(task, service.getTaskForActor(TASK_ID, 99L, true));
+    }
+
+    @Test
+    void updatePreview_ownerWithMatchingVersion_persistsJson() {
+        DocumentImportTask task = uploadedTask();
+        task.setOwnerUserId(10L);
+        task.setVersion(2L);
+        task.setStatus(TaskStatus.REVIEWING);
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        when(taskRepository.saveAndFlush(task)).thenReturn(task);
+
+        DocumentImportTask updated = service.updatePreview(
+                TASK_ID, 10L, false, 2L, "{\"chapters\":[]}");
+
+        assertEquals("{\"chapters\":[]}", updated.getAiResult());
+        verify(taskRepository).saveAndFlush(task);
+    }
+
+    @Test
+    void updatePreview_staleVersion_isRejected() {
+        DocumentImportTask task = uploadedTask();
+        task.setOwnerUserId(10L);
+        task.setVersion(3L);
+        task.setStatus(TaskStatus.REVIEWING);
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.updatePreview(TASK_ID, 10L, false, 2L, "{}"));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
+        verify(taskRepository, never()).saveAndFlush(any());
     }
 
     // ===== markAsPublished =====

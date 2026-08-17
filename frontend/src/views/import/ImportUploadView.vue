@@ -63,7 +63,7 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="上传文件" prop="fileUrl">
+        <el-form-item label="上传文件" prop="storedFileId">
           <el-upload
             ref="uploadRef"
             :http-request="doUpload"
@@ -146,7 +146,7 @@ const form = reactive({
   categoryId: undefined as number | string | undefined,
   importType: 'QUESTION_BANK' as ImportType,
   fileName: '',
-  fileUrl: '',
+  storedFileId: undefined as number | undefined,
 })
 
 /** 分类树拍平为「父 / 子」下拉选项，供 allow-create 下拉选择 */
@@ -164,15 +164,15 @@ const flatCategories = computed(() => {
 const rules: FormRules = {
   subjectId: [{ required: true, message: '请选择学科', trigger: 'change' }],
   importType: [{ required: true, message: '请选择导入类型', trigger: 'change' }],
-  fileUrl: [{ required: true, message: '请上传文件', trigger: 'change' }],
+  storedFileId: [{ required: true, message: '请上传文件', trigger: 'change' }],
 }
 
 // 走 axios 上传（拦截器提供 40101 静默刷新重试；el-upload 自带 XHR 没有这层）
 const doUpload = async (options: UploadRequestOptions) => {
   const formData = new FormData()
   formData.append('file', options.file)
-  const data = await upload<{ url: string }>('/api/upload', formData)
-  form.fileUrl = data.url
+  const data = await upload<{ id: number; url: string }>('/api/upload', formData)
+  form.storedFileId = data.id
   ElMessage.success('文件上传成功')
   return data
 }
@@ -254,7 +254,7 @@ const handleSubmit = async () => {
       // 1. 创建导入任务
       const taskRes = await createImportTask({
         fileName: form.fileName,
-        fileUrl: form.fileUrl,
+        storedFileId: form.storedFileId!,
         importType: form.importType,
         subjectId,
         categoryId,

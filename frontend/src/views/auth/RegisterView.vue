@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, Moon, Sun } from 'lucide-vue-next'
 import * as authApi from '@/api/auth'
 import AuthAside from '@/components/AuthAside.vue'
 import AuthTabs from '@/components/AuthTabs.vue'
+import PasswordStrengthMeter from '@/components/auth/PasswordStrengthMeter.vue'
+import { PASSWORD_CHARACTER_RULE_TEXT, usePasswordStrength } from '@/composables/usePasswordStrength'
 import { usePreferenceStore } from '@/stores/preference'
 import { ApiError } from '@/utils/request'
 
@@ -17,6 +19,9 @@ const fieldErrors = reactive({ username: '', password: '', confirm: '' })
 const formError = ref('')
 const showPassword = ref(false)
 const loading = ref(false)
+const passwordInput = ref<HTMLInputElement | null>(null)
+const passwordUserInputs = computed(() => [form.username, form.nickname])
+const passwordStrength = usePasswordStrength(computed(() => form.password), passwordUserInputs)
 
 function validateUsername(): boolean {
   const value = form.username.trim()
@@ -28,7 +33,19 @@ function validateUsername(): boolean {
 
 function validatePassword(): boolean {
   if (!form.password) fieldErrors.password = '请输入密码'
-  else if (form.password.length < 6 || form.password.length > 32) fieldErrors.password = '密码长度 6-32 位'
+  else if (passwordStrength.characterCount.value < passwordStrength.minLength) {
+    fieldErrors.password = `密码至少需要 ${passwordStrength.minLength} 个字符`
+  } else if (passwordStrength.characterCount.value > passwordStrength.maxLength) {
+    fieldErrors.password = `密码不能超过 ${passwordStrength.maxLength} 个字符`
+  } else if (!passwordStrength.characterSetOk.value) {
+    fieldErrors.password = PASSWORD_CHARACTER_RULE_TEXT
+  } else if (!passwordStrength.accountInfoOk.value) {
+    fieldErrors.password = '密码不能包含用户名或昵称'
+  } else if (passwordStrength.score.value === null || passwordStrength.evaluating.value) {
+    fieldErrors.password = '正在检测密码强度，请稍候'
+  } else if (!passwordStrength.meetsRequirement.value) {
+    fieldErrors.password = '密码强度不足，请根据下方建议调整'
+  }
   else fieldErrors.password = ''
   return !fieldErrors.password
 }
@@ -42,8 +59,12 @@ function validateConfirm(): boolean {
 
 async function handleSubmit() {
   formError.value = ''
+  await passwordStrength.evaluateNow()
   const ok = [validateUsername(), validatePassword(), validateConfirm()].every(Boolean)
-  if (!ok) return
+  if (!ok) {
+    if (fieldErrors.password) passwordInput.value?.focus()
+    return
+  }
 
   loading.value = true
   try {
@@ -60,6 +81,7 @@ async function handleSubmit() {
         error.code === 40900
           ? '该用户名已被占用，换一个试试。'
           : error.message || '注册失败，请稍后重试。'
+      if (error.code >= 40010 && error.code <= 40019) passwordInput.value?.focus()
     } else {
       formError.value = '网络异常，请稍后重试。'
     }
@@ -67,6 +89,21 @@ async function handleSubmit() {
     loading.value = false
   }
 }
+
+watch(
+  () => form.password,
+  () => {
+    if (fieldErrors.password) fieldErrors.password = ''
+    if (form.confirm && fieldErrors.confirm) validateConfirm()
+  },
+)
+
+watch(
+  () => passwordStrength.evaluating.value,
+  (evaluating, wasEvaluating) => {
+    if (wasEvaluating && !evaluating && fieldErrors.password) validatePassword()
+  },
+)
 </script>
 
 <template>
@@ -138,11 +175,14 @@ async function handleSubmit() {
             <div class="password-wrap">
               <input
                 id="reg-password"
+                ref="passwordInput"
                 v-model="form.password"
                 class="auth-input"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
-                placeholder="6-32 位"
+                placeholder="至少 12 个字符"
+                maxlength="128"
+                pattern="[A-Za-z0-9#&amp;_]+"
                 :aria-invalid="fieldErrors.password ? 'true' : 'false'"
                 @blur="validatePassword"
               />
@@ -157,6 +197,16 @@ async function handleSubmit() {
               </button>
             </div>
             <p v-if="fieldErrors.password" class="ea-error-text" role="alert">{{ fieldErrors.password }}</p>
+            <PasswordStrengthMeter
+              :score="passwordStrength.score.value"
+              :level="passwordStrength.level.value"
+              :feedback="passwordStrength.feedback.value"
+              :evaluating="passwordStrength.evaluating.value"
+              :length-ok="passwordStrength.lengthOk.value"
+              :character-set-ok="passwordStrength.characterSetOk.value"
+              :account-info-ok="passwordStrength.accountInfoOk.value"
+              :character-count="passwordStrength.characterCount.value"
+            />
           </div>
 
           <div class="auth-field">
@@ -278,7 +328,7 @@ async function handleSubmit() {
 }
 
 /* ---------- 大圆角输入（参考稿风格：柔和底 + 大圆角） ---------- */
-.auth-field { margin-bottom: 18px; }
+.auth-field { margin-bottom: 16px; }
 
 .auth-label {
   display: block;
@@ -390,5 +440,14 @@ async function handleSubmit() {
 @media (max-width: 768px) {
   .auth-panel { padding: 40px 20px; }
   .auth-topbar { margin-bottom: 32px; }
+}
+
+@media (max-height: 920px) and (min-width: 769px) {
+  .auth-panel { padding-block: 28px; }
+  .auth-topbar { margin-bottom: 24px; }
+  .auth-sub { margin-bottom: 20px; }
+  .auth-field { margin-bottom: 13px; }
+  .auth-submit { margin-top: 20px; }
+  .auth-switch { margin-top: 18px; }
 }
 </style>

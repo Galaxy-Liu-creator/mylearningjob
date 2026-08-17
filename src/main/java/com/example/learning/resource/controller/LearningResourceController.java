@@ -50,6 +50,7 @@ public class LearningResourceController {
     /**
      * 编辑资源基本信息（标题/摘要）
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public Result<ResourceVO> updateResource(@PathVariable Long id,
                                              @Valid @RequestBody UpdateResourceRequest request) {
@@ -57,7 +58,7 @@ public class LearningResourceController {
     }
 
     /**
-     * 删除资源（仅管理员；资源本体无归属字段，标题/摘要编辑仍开放给登录用户）
+     * 删除资源（仅管理员）
      */
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")

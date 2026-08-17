@@ -37,6 +37,25 @@ check_env() {
     fi
 
     echo ""
+
+    if [ "${SPRING_PROFILES_ACTIVE:-}" = "prod" ]; then
+        required_vars="DB_HOST DB_PORT DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD REDIS_DB JWT_SECRET ADMIN_BOOTSTRAP_ENABLED CLAMAV_HOST CLAMAV_PORT TRUSTED_PROXIES MAIL_USERNAME MAIL_AUTH_CODE"
+        missing=""
+        for name in $required_vars; do
+            eval "value=\${$name:-}"
+            if [ -z "$value" ]; then
+                missing="$missing $name"
+            fi
+        done
+        if [ -n "$missing" ]; then
+            echo -e "${RED}生产环境缺少必要配置:$missing${NC}"
+            exit 1
+        fi
+        if [ "${CLAMAV_ENABLED:-}" != "true" ] || [ "${CLAMAV_REQUIRED:-}" != "true" ]; then
+            echo -e "${RED}生产环境必须启用并强制 ClamAV 扫描${NC}"
+            exit 1
+        fi
+    fi
 }
 
 # 启动后端

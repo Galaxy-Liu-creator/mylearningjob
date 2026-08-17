@@ -2,7 +2,12 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.file.service.FileStorage;
+import com.example.learning.security.RefreshTokenStore;
+import com.example.learning.security.session.AuthSessionService;
+import com.example.learning.security.session.SessionVersionService;
 import com.example.learning.user.dto.AvatarVO;
 import com.example.learning.user.dto.BindAccountRequest;
 import com.example.learning.user.dto.BindingChannel;
@@ -31,21 +36,48 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final FileStorage fileStorage;
+    private final StoredFileService storedFileService;
     private final VerifyCodeService verifyCodeService;
     private final com.example.learning.user.repository.LoginLogRepository loginLogRepository;
-    private final com.example.learning.security.RefreshTokenStore refreshTokenStore;
+    private final com.example.learning.security.password.PasswordPolicyService passwordPolicyService;
+    private final AuthSessionService authSessionService;
+    private final SessionVersionService sessionVersionService;
+    private final FileStorage legacyFileStorage;
+    private final RefreshTokenStore legacyRefreshTokenStore;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       FileStorage fileStorage, VerifyCodeService verifyCodeService,
+                       StoredFileService storedFileService, VerifyCodeService verifyCodeService,
                        com.example.learning.user.repository.LoginLogRepository loginLogRepository,
-                       com.example.learning.security.RefreshTokenStore refreshTokenStore) {
+                       com.example.learning.security.password.PasswordPolicyService passwordPolicyService,
+                       AuthSessionService authSessionService, SessionVersionService sessionVersionService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.fileStorage = fileStorage;
+        this.storedFileService = storedFileService;
         this.verifyCodeService = verifyCodeService;
         this.loginLogRepository = loginLogRepository;
-        this.refreshTokenStore = refreshTokenStore;
+        this.passwordPolicyService = passwordPolicyService;
+        this.authSessionService = authSessionService;
+        this.sessionVersionService = sessionVersionService;
+        this.legacyFileStorage = null;
+        this.legacyRefreshTokenStore = null;
+    }
+
+    UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                FileStorage fileStorage, VerifyCodeService verifyCodeService,
+                com.example.learning.user.repository.LoginLogRepository loginLogRepository,
+                RefreshTokenStore refreshTokenStore,
+                com.example.learning.security.password.PasswordPolicyService passwordPolicyService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.storedFileService = null;
+        this.verifyCodeService = verifyCodeService;
+        this.loginLogRepository = loginLogRepository;
+        this.passwordPolicyService = passwordPolicyService;
+        this.authSessionService = null;
+        this.sessionVersionService = null;
+        this.legacyFileStorage = fileStorage;
+        this.legacyRefreshTokenStore = refreshTokenStore;
     }
 
     /** 注销账号：软删除 + 唯一键改写（原值#deleted{id}，释放用户名/邮箱/手机号）+ refresh token 全部失效 */
@@ -58,6 +90,7 @@ public class UserService {
         String suffix = "#deleted" + user.getId();
         user.setDeleted(1);
         user.setStatus(0);
+        user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1);
         user.setUsername(user.getUsername() + suffix);
         if (user.getEmail() != null) {
             user.setEmail(user.getEmail() + suffix);
@@ -66,7 +99,7 @@ public class UserService {
             user.setPhone(user.getPhone() + suffix);
         }
         userRepository.save(user);
-        refreshTokenStore.delete(userId);
+        revokeAllSessions(userId);
     }
 
     /** 最近 5 条登录记录 */
@@ -98,23 +131,28 @@ public class UserService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "旧密码不正确");
         }
+        passwordPolicyService.validateUserPassword(request.newPassword(), user.getUsername(), user.getNickname());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.setMustChangePassword(false);
+        user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1);
         userRepository.save(user);
+        revokeAllSessions(userId);
     }
 
     @Transactional
     public AvatarVO uploadAvatar(Long userId, MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择头像文件");
+        String url;
+        if (storedFileService != null) {
+            StoredFile stored = storedFileService.uploadImage(userId, file);
+            url = "/api/files/" + stored.getId() + "/download?inline=true";
+        } else {
+            if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择头像文件");
+            if (file.getSize() > AVATAR_MAX_SIZE) throw new BusinessException(ErrorCode.PARAM_ERROR, "头像文件不能超过2MB");
+            if (file.getContentType() == null || !AVATAR_CONTENT_TYPES.contains(file.getContentType())) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "头像仅支持 jpg/png/webp 格式");
+            }
+            url = "/upload/" + legacyFileStorage.store(file);
         }
-        if (file.getSize() > AVATAR_MAX_SIZE) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "头像文件不能超过2MB");
-        }
-        if (file.getContentType() == null || !AVATAR_CONTENT_TYPES.contains(file.getContentType())) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "头像仅支持 jpg/png/webp 格式");
-        }
-        String relativePath = fileStorage.store(file);
-        String url = "/upload/" + relativePath;
         User user = getUser(userId);
         user.setAvatar(url);
         userRepository.save(user);
@@ -177,5 +215,14 @@ public class UserService {
     private User getUser(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "用户不存在"));
+    }
+
+    private void revokeAllSessions(Long userId) {
+        if (authSessionService != null) {
+            authSessionService.revokeAll(userId);
+            sessionVersionService.evict(userId);
+        } else {
+            legacyRefreshTokenStore.delete(userId);
+        }
     }
 }

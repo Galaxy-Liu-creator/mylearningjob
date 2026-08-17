@@ -1,7 +1,7 @@
 package com.example.learning.file.dto;
 
 /**
- * 契约 6.1：{ url: "/upload/2026/06/11/uuid.png", filename }
+ * 上传结果只暴露服务端文件 ID 和受保护下载地址，不暴露磁盘路径。
  */
-public record UploadResultVO(String url, String filename) {
+public record UploadResultVO(Long id, String url, String filename) {
 }

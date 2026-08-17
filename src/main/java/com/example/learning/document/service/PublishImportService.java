@@ -5,6 +5,7 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionOption;
@@ -43,11 +44,24 @@ public class PublishImportService {
      * 发布导入任务
      */
     @Transactional
-    public void publishTask(Long taskId) {
+    void publishTask(Long taskId) {
+        publishTaskInternal(taskId, null);
+    }
+
+    @Transactional
+    public void publishTask(Long taskId, Long reviewerId, boolean reviewerOrAdmin) {
+        if (!reviewerOrAdmin) throw new BusinessException(ErrorCode.FORBIDDEN);
+        publishTaskInternal(taskId, reviewerId);
+    }
+
+    private void publishTaskInternal(Long taskId, Long reviewerId) {
         DocumentImportTask task = importService.getTask(taskId);
 
         if (task.getAiResult() == null) {
             throw new BusinessException(ErrorCode.DATA_NOT_READY, "任务尚未完成AI抽取");
+        }
+        if (task.getStatus() != TaskStatus.REVIEWING) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核任务可以发布");
         }
 
         try {
@@ -58,7 +72,8 @@ public class PublishImportService {
             }
 
             // 标记任务为已发布
-            importService.markAsPublished(taskId);
+            if (reviewerId == null) importService.markAsPublished(taskId);
+            else importService.markAsPublished(taskId, reviewerId);
 
             log.info("导入任务发布成功, taskId={}, type={}", taskId, task.getImportType());
         } catch (Exception e) {

@@ -5,6 +5,7 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionOption;
@@ -83,6 +84,7 @@ class PublishImportServiceTest {
         task.setCategoryId(categoryId);
         task.setSubjectId(subjectId);
         task.setAiResult(aiResult);
+        task.setStatus(TaskStatus.REVIEWING);
         return task;
     }
 
@@ -305,5 +307,20 @@ class PublishImportServiceTest {
         verify(importService, never()).markAsPublished(any());
         verifyNoInteractions(questionRepository, optionRepository, categoryRepository,
                 subjectRepository, resourceService);
+    }
+
+    @Test
+    void publishTask_alreadyPublished_isRejectedBeforeWritingOutputs() throws Exception {
+        DocumentImportTask task = buildQuestionBankTask(42L, null,
+                aiResultJson("第一章", draft("SINGLE", "测试题", "A")));
+        task.setStatus(TaskStatus.PUBLISHED);
+        when(importService.getTask(TASK_ID)).thenReturn(task);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> publishImportService.publishTask(TASK_ID));
+
+        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
+        verify(importService, never()).markAsPublished(any());
+        verifyNoInteractions(questionRepository, optionRepository, resourceService);
     }
 }

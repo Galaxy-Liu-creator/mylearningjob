@@ -1,6 +1,8 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+
+const apiTarget = process.env.VITE_API_TARGET || 'http://localhost:8080'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -34,13 +36,23 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: apiTarget,
         changeOrigin: true,
       },
       '/upload': {
-        target: 'http://localhost:8080',
+        target: apiTarget,
         changeOrigin: true,
       },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    css: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      include: ['src/utils/csv.ts', 'src/components/auth/PasswordStrengthMeter.vue'],
+      thresholds: { lines: 80, functions: 80, statements: 80, branches: 70 },
     },
   },
 })

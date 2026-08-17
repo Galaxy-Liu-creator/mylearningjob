@@ -65,6 +65,12 @@ public class User {
     @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.TINYINT)
     private Integer deleted = 0;
 
+    @Column(name = "must_change_password", nullable = false)
+    private Boolean mustChangePassword = false;
+
+    @Column(name = "session_version", nullable = false)
+    private Long sessionVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

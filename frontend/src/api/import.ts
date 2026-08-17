@@ -1,4 +1,4 @@
-import { get, post } from '@/utils/request'
+import { get, patch, post } from '@/utils/request'
 import type { ImportType } from '@/types/api'
 
 /**
@@ -10,7 +10,7 @@ export type { ImportType }
 
 export interface CreateImportTaskRequest {
   fileName: string
-  fileUrl: string
+  storedFileId: number
   importType: ImportType
   /** 已有学科传 id（number）；allow-create 输入新名称时传名称（string） */
   subjectId: number | string
@@ -20,6 +20,9 @@ export interface CreateImportTaskRequest {
 
 export interface ImportTaskVO {
   id: number
+  ownerUserId: number
+  reviewerUserId?: number
+  storedFileId?: number
   fileName: string
   fileUrl: string
   fileType?: string
@@ -29,6 +32,8 @@ export interface ImportTaskVO {
   status: 'UPLOADED' | 'PARSING' | 'AI_EXTRACTING' | 'REVIEWING' | 'PUBLISHED' | 'FAILED'
   errorMessage?: string
   aiResult?: string
+  version: number
+  publishedAt?: string
   createdAt: string
   updatedAt: string
 }
@@ -56,6 +61,9 @@ export const aiExtract = (taskId: number) =>
  */
 export const getTaskPreview = (taskId: number) =>
   get<ImportTaskVO>(`/api/import-tasks/${taskId}/preview`)
+
+export const updateTaskPreview = (taskId: number, aiResult: string, version: number) =>
+  patch<ImportTaskVO>(`/api/import-tasks/${taskId}/preview`, { aiResult, version })
 
 /**
  * 发布任务

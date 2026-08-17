@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
  */
 public record ImportTaskVO(
         Long id,
+        Long ownerUserId,
+        Long reviewerUserId,
+        Long storedFileId,
         String fileName,
         String fileUrl,
         String fileType,
@@ -19,6 +22,8 @@ public record ImportTaskVO(
         TaskStatus status,
         String errorMessage,
         String aiResult,
+        Long version,
+        LocalDateTime publishedAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
