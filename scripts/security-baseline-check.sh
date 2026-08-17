@@ -11,6 +11,16 @@ status() {
   curl -sS -o "$output" -w '%{http_code}' "$base_url$path"
 }
 
+expect_status() {
+  local name="$1"
+  local actual="$2"
+  local expected="$3"
+  if [ "$actual" != "$expected" ]; then
+    printf '动态安全检查失败：%s 期望状态码 %s，实际为 %s\n' "$name" "$expected" "$actual" >&2
+    return 1
+  fi
+}
+
 users_status="$(status /api/users/me "$tmp_dir/users.json")"
 sessions_status="$(status /api/auth/sessions "$tmp_dir/sessions.json")"
 legacy_upload_status="$(status /upload/security-probe.html "$tmp_dir/legacy-upload.html")"
@@ -20,11 +30,14 @@ reset_status="$(curl -sS -o "$tmp_dir/reset.json" -w '%{http_code}' \
   -d '{"identifier":"does-not-exist@example.invalid"}' \
   "$base_url/api/auth/password-reset/request")"
 
-test "$users_status" = "401"
-test "$sessions_status" = "401"
-test "$legacy_upload_status" != "200"
-test "$missing_file_status" = "404"
-test "$reset_status" = "200"
+expect_status '未认证用户资料接口' "$users_status" '401'
+expect_status '未认证会话接口' "$sessions_status" '401'
+if [ "$legacy_upload_status" = '200' ]; then
+  printf '动态安全检查失败：旧上传路径不应返回 200\n' >&2
+  exit 1
+fi
+expect_status '不存在文件下载接口' "$missing_file_status" '404'
+expect_status '密码重置申请接口' "$reset_status" '200'
 if grep -Eqi '<script|<svg|onload=' "$tmp_dir/legacy-upload.html"; then
   echo "旧上传路径返回了可执行主动内容" >&2
   exit 1
