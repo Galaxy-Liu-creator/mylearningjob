@@ -81,7 +81,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/categories").permitAll()
                         // 首页精选内容：学科列表允许匿名浏览（仅列表，详情/题目仍需登录）
                         .requestMatchers(HttpMethod.GET, "/api/subjects").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/files/*/download").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/files/*").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()

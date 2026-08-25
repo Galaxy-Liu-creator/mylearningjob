@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 文档导入任务Repository
@@ -33,4 +34,8 @@ public interface DocumentImportTaskRepository extends JpaRepository<DocumentImpo
     /** admin 套题选择器：全部已发布题库导入任务 */
     List<DocumentImportTask> findByImportTypeAndStatusOrderByCreatedAtDesc(
             ImportType importType, TaskStatus status);
+
+    Optional<DocumentImportTask> findFirstByStoredFileId(Long storedFileId);
+
+    boolean existsByStoredFileId(Long storedFileId);
 }

@@ -7,10 +7,9 @@ import me.gosimple.nbvcxz.Nbvcxz;
 import me.gosimple.nbvcxz.resources.Configuration;
 import me.gosimple.nbvcxz.resources.ConfigurationBuilder;
 import me.gosimple.nbvcxz.scoring.Result;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -20,28 +19,40 @@ public class PasswordPolicyService {
     public static final String ALLOWED_SYMBOLS = "#&_";
     public static final String CHARACTER_RULE_MESSAGE = "仅允许字母、数字及特定字符#&_";
     private static final Pattern ALLOWED_PATTERN = Pattern.compile("^[A-Za-z0-9#&_]+$");
-    private static final Set<String> COMMON_PASSWORDS = Set.of(
-            "password", "password1", "password123", "passw0rd", "qwerty123",
-            "123456789012", "admin123456", "abc123456789", "letmein123456"
-    );
-
     private final PasswordPolicyProperties properties;
     private final PwnedPasswordClient pwnedPasswordClient;
+    private final PasswordBlocklist passwordBlocklist;
 
-    public PasswordPolicyService(PasswordPolicyProperties properties, PwnedPasswordClient pwnedPasswordClient) {
+    @Autowired
+    public PasswordPolicyService(PasswordPolicyProperties properties, PwnedPasswordClient pwnedPasswordClient,
+                                 PasswordBlocklist passwordBlocklist) {
         this.properties = properties;
         this.pwnedPasswordClient = pwnedPasswordClient;
+        this.passwordBlocklist = passwordBlocklist;
+    }
+
+    /** 保留原构造器，避免既有纯单元测试被不相关资源加载影响。 */
+    public PasswordPolicyService(PasswordPolicyProperties properties, PwnedPasswordClient pwnedPasswordClient) {
+        this(properties, pwnedPasswordClient, PasswordBlocklist.emptyForTests());
     }
 
     public void validateUserPassword(String password, String username, String nickname) {
-        validate(password, username, nickname, false);
+        validateUserPassword(password, username, nickname, null);
+    }
+
+    public void validateUserPassword(String password, String username, String nickname, String email) {
+        validate(password, new PasswordAccountContext(username, nickname, email), false);
     }
 
     public void validatePrivilegedPassword(String password, String username) {
-        validate(password, username, null, true);
+        validatePrivilegedPassword(password, username, null, null);
     }
 
-    private void validate(String password, String username, String nickname, boolean privileged) {
+    public void validatePrivilegedPassword(String password, String username, String nickname, String email) {
+        validate(password, new PasswordAccountContext(username, nickname, email), true);
+    }
+
+    private void validate(String password, PasswordAccountContext account, boolean privileged) {
         int length = password == null ? 0 : password.codePointCount(0, password.length());
         if (length < properties.getMinLength()) {
             throw new BusinessException(ErrorCode.PASSWORD_TOO_SHORT);
@@ -54,11 +65,12 @@ public class PasswordPolicyService {
                     CHARACTER_RULE_MESSAGE);
         }
 
-        String normalized = password.toLowerCase(Locale.ROOT);
-        if (COMMON_PASSWORDS.contains(normalized)) {
+        if (passwordBlocklist.contains(password)) {
             throw new BusinessException(ErrorCode.PASSWORD_TOO_COMMON);
         }
-        if (containsAccountInfo(normalized, username) || containsAccountInfo(normalized, nickname)) {
+        if (containsAccountInfo(password, account.username())
+                || containsAccountInfo(password, account.nickname())
+                || containsAccountInfo(password, emailLocalPart(account.email()))) {
             throw new BusinessException(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO);
         }
 
@@ -95,7 +107,17 @@ public class PasswordPolicyService {
         if (accountValue == null || accountValue.isBlank()) {
             return false;
         }
-        String normalized = accountValue.trim().toLowerCase(Locale.ROOT);
-        return normalized.codePointCount(0, normalized.length()) >= 3 && password.contains(normalized);
+        return PasswordBlocklist.comparisonValues(accountValue).stream()
+                .filter(value -> value.codePointCount(0, value.length()) >= 3)
+                .anyMatch(accountComparison -> PasswordBlocklist.comparisonValues(password).stream()
+                        .anyMatch(passwordComparison -> passwordComparison.contains(accountComparison)));
+    }
+
+    private String emailLocalPart(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        int at = email.indexOf('@');
+        return at > 0 ? email.substring(0, at) : email;
     }
 }

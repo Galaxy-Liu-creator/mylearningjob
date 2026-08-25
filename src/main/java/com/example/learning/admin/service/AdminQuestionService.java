@@ -326,14 +326,15 @@ public class AdminQuestionService {
         question.setStatus(dto.status());
     }
 
-    /** 把题目归入指定套题：设置 sourceFileUrl，并把分类对齐到套题所属学科的顶级分类 */
+    /** 把题目归入指定套题：保留兼容关联键并写入 storedFileId。 */
     private void applySetAssignment(Question question, Long setId) {
         DocumentImportTask task = taskRepository.findById(setId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "套题不存在"));
         if (task.getImportType() != ImportType.QUESTION_BANK || task.getStatus() != TaskStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "套题未发布，无法加入");
         }
-        question.setSourceFileUrl(task.getFileUrl());
+        question.setSourceFileUrl(task.getQuestionSourceKey());
+        question.setSourceStoredFileId(task.getStoredFileId());
         if (task.getSubjectId() != null) {
             subjectRepository.findById(task.getSubjectId()).ifPresent(subject ->
                     categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName())
@@ -376,23 +377,23 @@ public class AdminQuestionService {
 
     private QuestionExcelRow toExcelRow(Question q, List<OptionVO> options, String categoryName) {
         QuestionExcelRow row = new QuestionExcelRow();
-        row.setCategory(categoryName);
-        row.setType(q.getType().getLabel());
-        row.setContent(q.getContent());
+        row.setCategory(SpreadsheetFormulaSanitizer.sanitize(categoryName));
+        row.setType(SpreadsheetFormulaSanitizer.sanitize(q.getType().getLabel()));
+        row.setContent(SpreadsheetFormulaSanitizer.sanitize(q.getContent()));
         for (OptionVO option : options) {
             switch (option.label()) {
-                case "A" -> row.setOptionA(option.content());
-                case "B" -> row.setOptionB(option.content());
-                case "C" -> row.setOptionC(option.content());
-                case "D" -> row.setOptionD(option.content());
-                case "E" -> row.setOptionE(option.content());
-                case "F" -> row.setOptionF(option.content());
+                case "A" -> row.setOptionA(SpreadsheetFormulaSanitizer.sanitize(option.content()));
+                case "B" -> row.setOptionB(SpreadsheetFormulaSanitizer.sanitize(option.content()));
+                case "C" -> row.setOptionC(SpreadsheetFormulaSanitizer.sanitize(option.content()));
+                case "D" -> row.setOptionD(SpreadsheetFormulaSanitizer.sanitize(option.content()));
+                case "E" -> row.setOptionE(SpreadsheetFormulaSanitizer.sanitize(option.content()));
+                case "F" -> row.setOptionF(SpreadsheetFormulaSanitizer.sanitize(option.content()));
                 default -> { }
             }
         }
-        row.setAnswer(q.getAnswer());
-        row.setReferenceAnswer(q.getReferenceAnswer());
-        row.setAnalysis(q.getAnalysis());
+        row.setAnswer(SpreadsheetFormulaSanitizer.sanitize(q.getAnswer()));
+        row.setReferenceAnswer(SpreadsheetFormulaSanitizer.sanitize(q.getReferenceAnswer()));
+        row.setAnalysis(SpreadsheetFormulaSanitizer.sanitize(q.getAnalysis()));
         row.setDifficulty(q.getDifficulty());
         return row;
     }

@@ -79,7 +79,7 @@ public class AuthService {
         if (userRepository.existsByUsername(request.username())) {
             throw new BusinessException(ErrorCode.CONFLICT, "用户名已存在");
         }
-        passwordPolicyService.validateUserPassword(request.password(), request.username(), request.nickname());
+        passwordPolicyService.validateUserPassword(request.password(), request.username(), request.nickname(), null);
         User user = new User();
         user.setUsername(request.username());
         user.setPassword(passwordEncoder.encode(request.password()));

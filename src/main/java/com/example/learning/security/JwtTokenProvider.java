@@ -12,6 +12,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -20,10 +23,11 @@ import java.util.UUID;
 @Component
 public class JwtTokenProvider {
 
-    private static final String LEGACY_EXAMPLE_SECRET =
-            "learning-platform-dev-secret-key-2026-minimum-32-bytes-for-hs256";
-    private static final String DEV_PROFILE_SECRET =
-            "dev-only-elite-academy-jwt-secret-change-before-sharing-2026";
+    /** 历史示例密钥的不可逆指纹；仓库不再保存可用示例密钥明文。 */
+    private static final Set<String> DENIED_SECRET_FINGERPRINTS = Set.of(
+            "808ce0e271d2944804861db89d89d0042dd9636c2d5f8bc95d0df6b40bd8134e",
+            "451b3b6beba12c89f1ca703d4776786191acd555d2698dbb93de4260aaab7764"
+    );
 
     public static final String CLAIM_UID = "uid";
     public static final String CLAIM_ROLE = "role";
@@ -46,12 +50,8 @@ public class JwtTokenProvider {
         if (secretBytes.length < 32) {
             throw new IllegalStateException("JWT_SECRET 必须至少为32字节");
         }
-        if (LEGACY_EXAMPLE_SECRET.equals(secret)) {
+        if (DENIED_SECRET_FINGERPRINTS.contains(secretFingerprint(secret))) {
             throw new IllegalStateException("JWT_SECRET 仍在使用仓库历史示例值");
-        }
-        boolean production = java.util.Arrays.asList(environment.getActiveProfiles()).contains("prod");
-        if (production && DEV_PROFILE_SECRET.equals(secret)) {
-            throw new IllegalStateException("生产环境禁止使用开发 JWT 密钥");
         }
         if (properties.jwt().accessTokenTtl() == null || properties.jwt().accessTokenTtl().isNegative()
                 || properties.jwt().accessTokenTtl().isZero()) {
@@ -134,5 +134,14 @@ public class JwtTokenProvider {
 
     public Duration getRefreshTokenTtl() {
         return refreshTokenTtl;
+    }
+
+    private String secretFingerprint(String secret) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(secret.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("无法校验 JWT_SECRET 指纹", exception);
+        }
     }
 }

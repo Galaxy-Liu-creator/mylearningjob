@@ -63,6 +63,9 @@ public class PublishImportService {
         if (task.getStatus() != TaskStatus.REVIEWING) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核任务可以发布");
         }
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
+        }
 
         try {
             if (task.getImportType() == ImportType.QUESTION_BANK) {
@@ -127,7 +130,8 @@ public class PublishImportService {
                     }
 
                     // 保存来源信息
-                    question.setSourceFileUrl(task.getFileUrl());
+                    question.setSourceFileUrl(task.getQuestionSourceKey());
+                    question.setSourceStoredFileId(task.getStoredFileId());
                     question.setSourcePage(draft.getPageNo());
 
                     question = questionRepository.save(question);

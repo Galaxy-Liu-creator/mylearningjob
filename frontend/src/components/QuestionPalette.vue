@@ -10,22 +10,31 @@ const props = defineProps<{
   drafted?: boolean[]
   /** 每题是否标记复查 */
   marked: boolean[]
+  /** 查看答案时只用于浏览题目与参考答案，不显示作答进度。 */
+  answerReview?: boolean
 }>()
 
 const emit = defineEmits<{ jump: [index: number] }>()
 
 const answeredCount = computed(() => props.answered.filter(Boolean).length)
+const viewedCount = computed(() => (props.answerReview ? props.total : answeredCount.value))
 const progressPct = computed(() =>
-  props.total === 0 ? 0 : Math.round((answeredCount.value / props.total) * 100),
+  props.total === 0 ? 0 : Math.round((viewedCount.value / props.total) * 100),
 )
 
 function cellClass(index: number): string[] {
   const classes: string[] = []
   if (index === props.currentIndex) classes.push('is-current')
+  else if (props.answerReview) classes.push('is-review')
   else if (props.marked[index]) classes.push('is-marked')
   else if (props.answered[index]) classes.push('is-answered')
   else if (props.drafted?.[index]) classes.push('is-drafted')
   return classes
+}
+
+function cellLabel(index: number): string {
+  if (props.answerReview) return `第 ${index + 1} 题，答案查看`
+  return `第 ${index + 1} 题${props.answered[index] ? '，已保存' : props.drafted?.[index] ? '，已作答未保存' : '，未作答'}${props.marked[index] ? '，已标记' : ''}`
 }
 
 /** 方向键导航（可访问性硬指标：网格支持方向键） */
@@ -50,14 +59,20 @@ function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <aside class="palette" aria-label="题目导航">
-    <h3 class="palette-title">题目导航</h3>
+  <aside class="palette" :aria-label="answerReview ? '答案导航' : '题目导航'">
+    <h3 class="palette-title">{{ answerReview ? '答案导航' : '题目导航' }}</h3>
 
     <ul class="palette-legend" aria-hidden="true">
-      <li><span class="dot is-answered" />已保存</li>
-      <li><span class="dot is-drafted" />未保存</li>
-      <li><span class="dot is-blank" />未作答</li>
-      <li><span class="dot is-marked" />标记</li>
+      <template v-if="answerReview">
+        <li><span class="dot is-review" />参考答案</li>
+        <li><span class="dot is-current" />当前查看</li>
+      </template>
+      <template v-else>
+        <li><span class="dot is-answered" />已保存</li>
+        <li><span class="dot is-drafted" />未保存</li>
+        <li><span class="dot is-blank" />未作答</li>
+        <li><span class="dot is-marked" />标记</li>
+      </template>
     </ul>
 
     <div class="palette-grid" role="group" aria-label="跳转到指定题目">
@@ -67,7 +82,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
         type="button"
         class="palette-cell"
         :class="cellClass(i)"
-        :aria-label="`第 ${i + 1} 题${answered[i] ? '，已保存' : drafted?.[i] ? '，已作答未保存' : '，未作答'}${marked[i] ? '，已标记' : ''}`"
+        :aria-label="cellLabel(i)"
         :aria-current="i === currentIndex ? 'true' : undefined"
         @click="emit('jump', i)"
         @keydown="onKeydown($event, i)"
@@ -77,14 +92,14 @@ function onKeydown(event: KeyboardEvent, index: number) {
     </div>
 
     <div class="palette-progress">
-      <span class="progress-text">进度 <strong class="font-mono">{{ answeredCount }}/{{ total }}</strong></span>
+      <span class="progress-text">{{ answerReview ? '浏览' : '进度' }} <strong class="font-mono">{{ viewedCount }}/{{ total }}</strong></span>
       <div
         class="progress-track"
         role="progressbar"
-        :aria-valuenow="answeredCount"
+        :aria-valuenow="viewedCount"
         aria-valuemin="0"
         :aria-valuemax="total"
-        aria-label="答题进度"
+        :aria-label="answerReview ? '答案浏览进度' : '答题进度'"
       >
         <div class="progress-fill" :style="{ width: `${progressPct}%` }" />
       </div>
@@ -94,11 +109,9 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 <style scoped>
 .palette {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border-200);
+  border-bottom: 1px solid var(--border-200);
 }
 
 .palette-title {
@@ -133,19 +146,21 @@ function onKeydown(event: KeyboardEvent, index: number) {
 .dot.is-blank { background: var(--bg-surface); border: 1px solid var(--border-200); }
 .dot.is-current { background: var(--ink-800); }
 .dot.is-marked { background: var(--accent-500); }
+.dot.is-review { background: var(--primary-100); border: 1px solid var(--primary-600); }
 
 .palette-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(6, 36px);
+  gap: 10px;
 }
 
 .palette-cell {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 36px;
   height: 36px;
-  border-radius: var(--radius-sm);
+  border-radius: 4px;
   border: 1px solid var(--border-200);
   background: var(--bg-surface);
   font-family: var(--font-mono);
@@ -187,6 +202,11 @@ function onKeydown(event: KeyboardEvent, index: number) {
   background: var(--ink-800);
   border-color: var(--ink-800);
   color: var(--on-dark);
+}
+
+.palette-cell.is-review {
+  border-color: var(--primary-600);
+  color: var(--primary-700);
 }
 
 .palette-progress {

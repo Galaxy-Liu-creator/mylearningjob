@@ -46,7 +46,7 @@ public class DocumentImportController {
                 request.categoryId(),
                 actor.id()
         );
-        return Result.ok(toVO(task));
+        return Result.ok(toVO(task, actor));
     }
 
     /**
@@ -55,9 +55,9 @@ public class DocumentImportController {
     @PostMapping("/{id}/parse")
     public Result<ImportTaskVO> parseDocument(@PathVariable Long id) {
         AuthUser actor = SecurityUtils.currentUser();
-        importService.parseDocument(id, actor.id(), isAdmin(actor));
+        importService.parseDocument(id, actor.id(), isReviewerOrAdmin(actor));
         DocumentImportTask task = requireTaskAccess(id);
-        return Result.ok(toVO(task));
+        return Result.ok(toVO(task, actor));
     }
 
     /**
@@ -67,13 +67,13 @@ public class DocumentImportController {
     @PostMapping("/{id}/ai-extract")
     public Result<ImportTaskVO> aiExtract(@PathVariable Long id) {
         AuthUser actor = SecurityUtils.currentUser();
-        DocumentImportTask task = importService.getTaskForActor(id, actor.id(), isAdmin(actor));
+        DocumentImportTask task = importService.getTaskForActor(id, actor.id(), isReviewerOrAdmin(actor));
         Subject subject = subjectRepository.findById(task.getSubjectId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
-        importService.prepareAiExtract(id, actor.id(), isAdmin(actor));
+        importService.prepareAiExtract(id, actor.id(), isReviewerOrAdmin(actor));
         importService.aiExtractAsync(id, subject.getName(), actor.id());
-        return Result.ok(toVO(requireTaskAccess(id)));
+        return Result.ok(toVO(requireTaskAccess(id), actor));
     }
 
     /**
@@ -81,8 +81,9 @@ public class DocumentImportController {
      */
     @GetMapping("/{id}/preview")
     public Result<ImportTaskVO> getTaskPreview(@PathVariable Long id) {
+        AuthUser actor = SecurityUtils.currentUser();
         DocumentImportTask task = requireTaskAccess(id);
-        return Result.ok(toVO(task));
+        return Result.ok(toVO(task, actor));
     }
 
     /**
@@ -92,8 +93,8 @@ public class DocumentImportController {
     public Result<List<ImportTaskVO>> getTasksBySubject(@RequestParam Long subjectId) {
         AuthUser actor = SecurityUtils.currentUser();
         List<DocumentImportTask> tasks = importService.getTasksBySubjectForActor(
-                subjectId, actor.id(), isAdmin(actor));
-        return Result.ok(tasks.stream().map(this::toVO).toList());
+                subjectId, actor.id(), isReviewerOrAdmin(actor));
+        return Result.ok(tasks.stream().map(task -> toVO(task, actor)).toList());
     }
 
     /**
@@ -107,14 +108,14 @@ public class DocumentImportController {
         return Result.ok(null);
     }
 
-    private ImportTaskVO toVO(DocumentImportTask task) {
+    private ImportTaskVO toVO(DocumentImportTask task, AuthUser actor) {
+        DocumentImportService.TaskCapabilities capabilities = importService.capabilities(task, actor);
         return new ImportTaskVO(
                 task.getId(),
                 task.getOwnerUserId(),
                 task.getReviewerUserId(),
                 task.getStoredFileId(),
                 task.getFileName(),
-                task.getFileUrl(),
                 task.getFileType(),
                 task.getImportType(),
                 task.getSubjectId(),
@@ -123,6 +124,9 @@ public class DocumentImportController {
                 task.getErrorMessage(),
                 task.getAiResult(),
                 task.getVersion(),
+                capabilities.canEdit(),
+                capabilities.canPublish(),
+                capabilities.legacyFrozen(),
                 task.getPublishedAt(),
                 task.getCreatedAt(),
                 task.getUpdatedAt()
@@ -134,16 +138,16 @@ public class DocumentImportController {
                                                   @Valid @RequestBody UpdateImportPreviewRequest request) {
         AuthUser actor = SecurityUtils.currentUser();
         DocumentImportTask task = importService.updatePreview(
-                id, actor.id(), isAdmin(actor), request.version(), request.aiResult());
-        return Result.ok(toVO(task));
+                id, actor.id(), isReviewerOrAdmin(actor), request.version(), request.aiResult());
+        return Result.ok(toVO(task, actor));
     }
 
     private DocumentImportTask requireTaskAccess(Long taskId) {
         AuthUser actor = SecurityUtils.currentUser();
-        return importService.getTaskForActor(taskId, actor.id(), isAdmin(actor));
+        return importService.getTaskForActor(taskId, actor.id(), isReviewerOrAdmin(actor));
     }
 
-    private boolean isAdmin(AuthUser actor) {
+    private boolean isReviewerOrAdmin(AuthUser actor) {
         return "ROLE_ADMIN".equals(actor.role()) || "ROLE_REVIEWER".equals(actor.role());
     }
 

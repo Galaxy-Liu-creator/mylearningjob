@@ -2,10 +2,14 @@ package com.example.learning.resource.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.entity.LearningResource;
+import com.example.learning.resource.entity.ResourceStatus;
 import com.example.learning.resource.repository.LearningResourceBlockRepository;
 import com.example.learning.resource.repository.LearningResourceRepository;
+import com.example.learning.security.AuthUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +31,8 @@ import static org.mockito.Mockito.*;
 class LearningResourceServiceUpdateTest {
 
     private static final Long RESOURCE_ID = 1L;
+    private static final Long TASK_ID = 2L;
+    private static final AuthUser OWNER = new AuthUser(10L, "owner", "ROLE_STUDENT", "jti", null);
 
     @Mock
     private LearningResourceRepository resourceRepository;
@@ -34,18 +40,26 @@ class LearningResourceServiceUpdateTest {
     @Mock
     private LearningResourceBlockRepository blockRepository;
 
+    @Mock
+    private DocumentImportTaskRepository taskRepository;
+
     private LearningResourceService service;
 
     @BeforeEach
     void setUp() {
-        service = new LearningResourceService(resourceRepository, blockRepository, new ObjectMapper());
+        service = new LearningResourceService(resourceRepository, blockRepository, taskRepository, new ObjectMapper());
     }
 
     private LearningResource resource() {
         LearningResource resource = new LearningResource();
         resource.setId(RESOURCE_ID);
+        resource.setTaskId(TASK_ID);
+        resource.setStatus(ResourceStatus.PENDING);
         resource.setTitle("旧标题");
         resource.setSummary("旧摘要");
+        DocumentImportTask task = new DocumentImportTask();
+        task.setOwnerUserId(OWNER.id());
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
         when(resourceRepository.findById(RESOURCE_ID)).thenReturn(Optional.of(resource));
         return resource;
     }
@@ -56,7 +70,7 @@ class LearningResourceServiceUpdateTest {
         when(resourceRepository.save(resource)).thenReturn(resource);
         when(blockRepository.findByResourceIdOrderBySort(RESOURCE_ID)).thenReturn(List.of());
 
-        ResourceVO vo = service.updateResource(RESOURCE_ID, "  新标题  ", "  新摘要  ");
+        ResourceVO vo = service.updateResource(RESOURCE_ID, "  新标题  ", "  新摘要  ", OWNER);
 
         assertEquals("新标题", resource.getTitle());
         assertEquals("新摘要", resource.getSummary());
@@ -70,7 +84,7 @@ class LearningResourceServiceUpdateTest {
         when(resourceRepository.save(resource)).thenReturn(resource);
         when(blockRepository.findByResourceIdOrderBySort(RESOURCE_ID)).thenReturn(List.of());
 
-        service.updateResource(RESOURCE_ID, "新标题", "   ");
+        service.updateResource(RESOURCE_ID, "新标题", "   ", OWNER);
 
         assertNull(resource.getSummary());
     }
@@ -80,7 +94,7 @@ class LearningResourceServiceUpdateTest {
         resource();
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.updateResource(RESOURCE_ID, "  ", "摘要"));
+                () -> service.updateResource(RESOURCE_ID, "  ", "摘要", OWNER));
 
         assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
         verify(resourceRepository, never()).save(any());
@@ -91,8 +105,34 @@ class LearningResourceServiceUpdateTest {
         when(resourceRepository.findById(RESOURCE_ID)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.updateResource(RESOURCE_ID, "标题", null));
+                () -> service.updateResource(RESOURCE_ID, "标题", null, OWNER));
 
         assertEquals(ErrorCode.RESOURCE_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void update_publishedResource_ownerIsForbidden() {
+        LearningResource resource = resource();
+        resource.setStatus(ResourceStatus.PUBLISHED);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.updateResource(RESOURCE_ID, "新标题", null, OWNER));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
+        verify(resourceRepository, never()).save(any());
+    }
+
+    @Test
+    void update_publishedResource_reviewerIsAllowed() {
+        LearningResource resource = resource();
+        resource.setStatus(ResourceStatus.PUBLISHED);
+        when(resourceRepository.save(resource)).thenReturn(resource);
+        when(blockRepository.findByResourceIdOrderBySort(RESOURCE_ID)).thenReturn(List.of());
+        AuthUser reviewer = new AuthUser(11L, "reviewer", "ROLE_REVIEWER", "jti", null);
+
+        ResourceVO result = service.updateResource(RESOURCE_ID, "审核后标题", null, reviewer);
+
+        assertEquals("审核后标题", result.title());
+        assertTrue(result.canEdit());
     }
 }

@@ -167,6 +167,12 @@ export interface QuestionSetVO {
   createdAt: string
 }
 
+/** 某套题内各题型的可练习数量，用于配置随机练习。 */
+export interface QuestionTypeCountVO {
+  type: QuestionType
+  count: number
+}
+
 export interface AdminQuestionSetVO {
   taskId: number
   name: string

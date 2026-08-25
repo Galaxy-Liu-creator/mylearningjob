@@ -233,6 +233,59 @@ public class QuestionService {
         return result;
     }
 
+    /**
+     * 套题随机练习：只在指定来源套题中抽题。多选题型时先为每一种已选题型保留一个随机名额，
+     * 再从余量中随机补齐，确保每个显式选择的题型都参与且最终题量精确等于 count。
+     */
+    public List<QuestionDetailVO> randomBySourceFileUrl(Long userId, String sourceFileUrl, String typesCsv, int count) {
+        if (sourceFileUrl == null || sourceFileUrl.isBlank()) {
+            return List.of();
+        }
+        if (count < 1 || count > 50) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "随机练习题量须在 1 到 50 之间");
+        }
+
+        boolean explicitTypes = typesCsv != null && !typesCsv.isBlank();
+        Collection<QuestionType> requestedTypes = parseTypes(typesCsv);
+        List<Question> eligible = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, sourceFileUrl).stream()
+                .filter(question -> requestedTypes.contains(question.getType()))
+                .toList();
+        if (eligible.isEmpty()) {
+            return List.of();
+        }
+
+        Map<QuestionType, List<Question>> pools = new HashMap<>();
+        for (Question question : eligible) {
+            pools.computeIfAbsent(question.getType(), ignored -> new ArrayList<>()).add(question);
+        }
+        List<QuestionType> includedTypes = requestedTypes.stream()
+                .filter(type -> !pools.getOrDefault(type, List.of()).isEmpty())
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (explicitTypes && includedTypes.size() != requestedTypes.size()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "所选题型在当前套题中没有可练习题目");
+        }
+        if (count < includedTypes.size()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "题量不能小于所选题型数量");
+        }
+        if (eligible.size() < count) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR,
+                    "所选题型在当前套题中仅有 " + eligible.size() + " 题，无法组成 " + count + " 题练习");
+        }
+
+        List<Question> picked = new ArrayList<>();
+        List<Question> remaining = new ArrayList<>();
+        for (QuestionType type : includedTypes) {
+            List<Question> pool = new ArrayList<>(pools.get(type));
+            Collections.shuffle(pool);
+            picked.add(pool.remove(0));
+            remaining.addAll(pool);
+        }
+        Collections.shuffle(remaining);
+        picked.addAll(remaining.subList(0, count - picked.size()));
+        Collections.shuffle(picked);
+        return buildDetails(userId, picked, false);
+    }
+
     // ===== helpers =====
 
     /**

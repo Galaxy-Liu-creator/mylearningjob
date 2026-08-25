@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Camera } from 'lucide-vue-next'
 import * as userApi from '@/api/user'
 import * as studyApi from '@/api/study'
 import type { StudyStatsVO } from '@/types/api'
 import AppButton from '@/components/AppButton.vue'
+import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
@@ -14,6 +15,11 @@ const user = computed(() => userStore.userInfo)
 /* ---------- 头像 ---------- */
 const avatarInput = ref<HTMLInputElement | null>(null)
 const avatarUploading = ref(false)
+const avatarLoadFailed = ref(false)
+
+watch(() => user.value?.avatar, () => {
+  avatarLoadFailed.value = false
+})
 
 function pickAvatar() {
   avatarInput.value?.click()
@@ -93,7 +99,13 @@ onMounted(async () => {
       <h2 class="sec-title">头像</h2>
       <div class="avatar-row">
         <div class="avatar-wrap">
-          <img v-if="user?.avatar" :src="user.avatar" alt="当前头像" class="avatar-img" />
+          <AuthenticatedImage
+            v-if="user?.avatar && !avatarLoadFailed"
+            :src="user.avatar"
+            alt="当前头像"
+            class="avatar-img"
+            @error="avatarLoadFailed = true"
+          />
           <span v-else class="avatar-fallback" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span>
           <button
             type="button"

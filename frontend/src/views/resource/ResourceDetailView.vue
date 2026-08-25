@@ -25,8 +25,13 @@
             </div>
           </div>
           <div class="action-section">
-            <el-button :icon="EditPen" @click="openEdit">编辑信息</el-button>
-            <el-button v-if="resource.fileUrl" type="primary" :icon="Download" @click="handleDownload">
+            <el-button v-if="resource.canEdit" :icon="EditPen" @click="openEdit">编辑信息</el-button>
+            <el-button
+              v-if="resource.canDownloadSource && resource.sourceStoredFileId"
+              type="primary"
+              :icon="Download"
+              @click="handleDownload"
+            >
               下载原文件
             </el-button>
           </div>
@@ -159,8 +164,9 @@ import {
   Download,
   EditPen
 } from '@element-plus/icons-vue'
-import { getResourceDetail, updateResource } from '@/api/resource'
+import { downloadResourceSource, getResourceDetail, updateResource } from '@/api/resource'
 import type { ResourceVO, ResourceBlockVO } from '@/api/resource'
+import { saveBlobResponse } from '@/utils/request'
 
 const route = useRoute()
 const router = useRouter()
@@ -216,9 +222,10 @@ const toggleAllPanels = () => {
   }
 }
 
-const handleDownload = () => {
-  if (resource.value?.fileUrl) {
-    window.open(resource.value.fileUrl, '_blank')
+const handleDownload = async () => {
+  if (resource.value?.canDownloadSource && resource.value.sourceStoredFileId) {
+    const response = await downloadResourceSource(resource.value.sourceStoredFileId)
+    saveBlobResponse(response, `${resource.value.title}.bin`)
     ElMessage.success('开始下载原文件')
   }
 }
@@ -230,14 +237,14 @@ const saving = ref(false)
 const editForm = reactive({ title: '', summary: '' })
 
 const openEdit = () => {
-  if (!resource.value) return
+  if (!resource.value?.canEdit) return
   editForm.title = resource.value.title
   editForm.summary = resource.value.summary ?? ''
   editVisible.value = true
 }
 
 const saveEdit = async () => {
-  if (!resource.value) return
+  if (!resource.value?.canEdit) return
   if (!editForm.title.trim()) {
     ElMessage.warning('资源标题不能为空')
     return

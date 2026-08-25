@@ -11,6 +11,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
@@ -51,6 +52,14 @@ public class DocumentImportTask {
 
     @Column(name = "file_url", length = 500)
     private String fileUrl;
+
+    /**
+     * 题库兼容关联键。新任务使用稳定的 stored-file 标识，旧任务保留历史字符串直到第二期迁移。
+     */
+    @Transient
+    public String getQuestionSourceKey() {
+        return storedFileId == null ? fileUrl : "stored-file:" + storedFileId;
+    }
 
     @Column(name = "file_type", length = 50)
     private String fileType;

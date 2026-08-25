@@ -4,6 +4,7 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.util.HexFormat;
 @Slf4j
 public class SecurityRateLimiter {
     private final StringRedisTemplate redis;
+    private final MeterRegistry meterRegistry;
 
     public void assertLoginAllowed(String username, String ip) {
         assertBelow("login:account:" + digest(username.toLowerCase()), 8);
@@ -29,7 +31,11 @@ public class SecurityRateLimiter {
     }
 
     public void clearLoginFailures(String username) {
-        try { redis.delete(key("login:account:" + digest(username.toLowerCase()))); } catch (RuntimeException ignored) { }
+        try {
+            redis.delete(key("login:account:" + digest(username.toLowerCase())));
+        } catch (RuntimeException exception) {
+            throw unavailable("login_clear", exception);
+        }
     }
 
     public void consumePasswordResetRequest(String identifier, String ip) {
@@ -49,7 +55,7 @@ public class SecurityRateLimiter {
         } catch (BusinessException e) {
             throw e;
         } catch (RuntimeException e) {
-            log.warn("security rate limiter unavailable for {}", suffix.substring(0, suffix.indexOf(':')));
+            throw unavailable(operationName(suffix), e);
         }
     }
 
@@ -63,11 +69,26 @@ public class SecurityRateLimiter {
             String redisKey = key(suffix);
             Long value = redis.opsForValue().increment(redisKey);
             if (value != null && value == 1L) redis.expire(redisKey, ttl);
-            return value == null ? 0 : value;
+            if (value == null) {
+                throw new IllegalStateException("Redis 限流计数器返回空值");
+            }
+            return value;
         } catch (RuntimeException e) {
-            log.warn("security rate limiter unavailable for {}", suffix.substring(0, suffix.indexOf(':')));
-            return 0;
+            throw unavailable(operationName(suffix), e);
         }
+    }
+
+    /** 供验证码/ticket 等同一安全边界的 Redis 调用统一转换为 503。 */
+    public BusinessException unavailable(String operation, RuntimeException exception) {
+        meterRegistry.counter("security.rate_limiter.unavailable", "operation", operation).increment();
+        log.warn("security rate limiter unavailable operation={} errorType={}", operation,
+                exception.getClass().getSimpleName());
+        return new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE);
+    }
+
+    private String operationName(String suffix) {
+        int separator = suffix.indexOf(':');
+        return separator < 0 ? suffix : suffix.substring(0, separator);
     }
 
     private String key(String suffix) { return "security:rate:" + suffix; }

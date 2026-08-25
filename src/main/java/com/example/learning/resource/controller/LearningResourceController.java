@@ -4,6 +4,8 @@ import com.example.learning.common.result.Result;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.dto.UpdateResourceRequest;
 import com.example.learning.resource.service.LearningResourceService;
+import com.example.learning.security.AuthUser;
+import com.example.learning.security.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,7 +28,8 @@ public class LearningResourceController {
      */
     @GetMapping("/{id}")
     public Result<ResourceVO> getResourceDetail(@PathVariable Long id) {
-        ResourceVO resource = resourceService.getResourceDetail(id);
+        AuthUser actor = SecurityUtils.currentUser();
+        ResourceVO resource = resourceService.getResourceDetail(id, actor);
         return Result.ok(resource);
     }
 
@@ -36,11 +39,12 @@ public class LearningResourceController {
     @GetMapping
     public Result<List<ResourceVO>> getResources(@RequestParam(required = false) Long subjectId,
                                                    @RequestParam(required = false) Long categoryId) {
+        AuthUser actor = SecurityUtils.currentUser();
         List<ResourceVO> resources;
         if (subjectId != null) {
-            resources = resourceService.getResourcesBySubject(subjectId);
+            resources = resourceService.getResourcesBySubject(subjectId, actor);
         } else if (categoryId != null) {
-            resources = resourceService.getResourcesByCategory(categoryId);
+            resources = resourceService.getResourcesByCategory(categoryId, actor);
         } else {
             throw new IllegalArgumentException("必须提供subjectId或categoryId");
         }
@@ -50,11 +54,11 @@ public class LearningResourceController {
     /**
      * 编辑资源基本信息（标题/摘要）
      */
-    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public Result<ResourceVO> updateResource(@PathVariable Long id,
                                              @Valid @RequestBody UpdateResourceRequest request) {
-        return Result.ok(resourceService.updateResource(id, request.title(), request.summary()));
+        AuthUser actor = SecurityUtils.currentUser();
+        return Result.ok(resourceService.updateResource(id, request.title(), request.summary(), actor));
     }
 
     /**

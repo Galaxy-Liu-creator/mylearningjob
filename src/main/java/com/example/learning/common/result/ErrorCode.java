@@ -55,7 +55,9 @@ public enum ErrorCode {
 
     /** 账号绑定 */
     VERIFY_CODE_INVALID(40003, 400, "验证码错误或已失效"),
-    TOO_MANY_REQUESTS(42900, 429, "发送过于频繁，请稍后再试");
+    TOO_MANY_REQUESTS(42900, 429, "发送过于频繁，请稍后再试"),
+    /** 安全限流或验证码状态依赖不可用；与用户超限 429 明确区分。 */
+    RATE_LIMITER_UNAVAILABLE(50301, 503, "安全校验服务暂时不可用，请稍后再试");
 
     private final int code;
     private final int httpStatus;

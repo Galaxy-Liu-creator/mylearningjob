@@ -41,6 +41,10 @@ public class LearningResource {
     @Column(name = "task_id")
     private Long taskId;
 
+    /** 原始导入文件；仅在通过文件 ACL 后才向调用方暴露。 */
+    @Column(name = "stored_file_id")
+    private Long storedFileId;
+
     @Column(nullable = false, length = 200)
     private String title;
 

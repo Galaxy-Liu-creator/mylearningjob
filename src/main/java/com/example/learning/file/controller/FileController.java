@@ -55,8 +55,7 @@ public class FileController {
     public ResponseEntity<Resource> download(@PathVariable Long id,
                                              @RequestParam(value = "inline", defaultValue = "false") boolean inline,
                                              @AuthenticationPrincipal AuthUser actor) {
-        boolean admin = actor != null && "ROLE_ADMIN".equals(actor.role());
-        StoredFileService.Downloadable downloadable = storedFileService.download(id, actor == null ? null : actor.id(), admin);
+        StoredFileService.Downloadable downloadable = storedFileService.downloadPrivate(id, actor);
         StoredFile metadata = downloadable.metadata();
         boolean allowInline = inline && metadata.getPurpose() == StoredFile.Purpose.IMAGE;
         ContentDisposition disposition = (allowInline ? ContentDisposition.inline() : ContentDisposition.attachment())

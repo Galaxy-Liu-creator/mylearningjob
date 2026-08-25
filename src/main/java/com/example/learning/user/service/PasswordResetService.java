@@ -56,15 +56,19 @@ public class PasswordResetService {
         candidate.filter(user -> Boolean.TRUE.equals(user.getEmailVerified())
                         && user.getStatus() != null && user.getStatus() == 1)
                 .ifPresent(user -> {
+                    String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
+                    String emailDigest = sha256(normalizedEmail);
                     try {
-                        String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
-                        String emailDigest = sha256(normalizedEmail);
                         redis.opsForValue().set(CODE_PREFIX + emailDigest, sha256(code), CODE_TTL);
                         redis.delete(TRIES_PREFIX + emailDigest);
+                    } catch (RuntimeException exception) {
+                        throw rateLimiter.unavailable("password_reset_request", exception);
+                    }
+                    try {
                         codeSender.send(BindingChannel.EMAIL, user.getEmail(), code);
-                    } catch (RuntimeException e) {
+                    } catch (RuntimeException exception) {
                         log.error("password reset delivery unavailable, userId={}, type={}",
-                                user.getId(), e.getClass().getSimpleName());
+                                user.getId(), exception.getClass().getSimpleName());
                     }
                 });
         log.info("security_audit=password_reset_requested");
@@ -76,15 +80,24 @@ public class PasswordResetService {
         String emailDigest = sha256(normalizedEmail);
         String codeKey = CODE_PREFIX + emailDigest;
         String triesKey = TRIES_PREFIX + emailDigest;
-        String storedHash = redis.opsForValue().get(codeKey);
+        String storedHash;
+        try {
+            storedHash = redis.opsForValue().get(codeKey);
+        } catch (RuntimeException exception) {
+            throw rateLimiter.unavailable("password_reset_verify", exception);
+        }
         if (storedHash == null || !MessageDigest.isEqual(
                 storedHash.getBytes(StandardCharsets.US_ASCII), sha256(code).getBytes(StandardCharsets.US_ASCII))) {
             if (storedHash != null) {
-                Long tries = redis.opsForValue().increment(triesKey);
-                if (tries != null && tries == 1L) redis.expire(triesKey, CODE_TTL);
-                if (tries != null && tries >= MAX_CODE_TRIES) {
-                    redis.delete(codeKey);
-                    redis.delete(triesKey);
+                try {
+                    Long tries = redis.opsForValue().increment(triesKey);
+                    if (tries != null && tries == 1L) redis.expire(triesKey, CODE_TTL);
+                    if (tries != null && tries >= MAX_CODE_TRIES) {
+                        redis.delete(codeKey);
+                        redis.delete(triesKey);
+                    }
+                } catch (RuntimeException exception) {
+                    throw rateLimiter.unavailable("password_reset_verify", exception);
                 }
             }
             throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID, "验证码错误或已失效");
@@ -93,10 +106,18 @@ public class PasswordResetService {
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getEmailVerified())
                         && candidate.getStatus() != null && candidate.getStatus() == 1)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VERIFY_CODE_INVALID));
-        redis.delete(codeKey);
-        redis.delete(triesKey);
+        try {
+            redis.delete(codeKey);
+            redis.delete(triesKey);
+        } catch (RuntimeException exception) {
+            throw rateLimiter.unavailable("password_reset_verify", exception);
+        }
         String ticket = randomToken();
-        redis.opsForValue().set(TICKET_PREFIX + sha256(ticket), user.getId().toString(), TICKET_TTL);
+        try {
+            redis.opsForValue().set(TICKET_PREFIX + sha256(ticket), user.getId().toString(), TICKET_TTL);
+        } catch (RuntimeException exception) {
+            throw rateLimiter.unavailable("password_reset_verify", exception);
+        }
         log.info("security_audit=password_reset_email_verified userId={}", user.getId());
         return ticket;
     }
@@ -108,16 +129,26 @@ public class PasswordResetService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "两次输入的密码不一致");
         }
         String ticketKey = TICKET_PREFIX + sha256(ticket);
-        String userId = redis.opsForValue().get(ticketKey);
+        String userId;
+        try {
+            userId = redis.opsForValue().get(ticketKey);
+        } catch (RuntimeException exception) {
+            throw rateLimiter.unavailable("password_reset_confirm", exception);
+        }
         if (userId == null) throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID, "重置凭证错误或已失效");
         User user = userRepository.findById(Long.valueOf(userId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.VERIFY_CODE_INVALID));
         if ("ROLE_ADMIN".equals(user.getRole()) || "ROLE_REVIEWER".equals(user.getRole())) {
-            passwordPolicyService.validatePrivilegedPassword(newPassword, user.getUsername());
+            passwordPolicyService.validatePrivilegedPassword(newPassword, user.getUsername(), user.getNickname(), user.getEmail());
         } else {
-            passwordPolicyService.validateUserPassword(newPassword, user.getUsername(), user.getNickname());
+            passwordPolicyService.validateUserPassword(newPassword, user.getUsername(), user.getNickname(), user.getEmail());
         }
-        String consumedUserId = redis.execute(GET_DELETE, List.of(ticketKey));
+        String consumedUserId;
+        try {
+            consumedUserId = redis.execute(GET_DELETE, List.of(ticketKey));
+        } catch (RuntimeException exception) {
+            throw rateLimiter.unavailable("password_reset_confirm", exception);
+        }
         if (!userId.equals(consumedUserId)) {
             throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID, "重置凭证错误或已失效");
         }

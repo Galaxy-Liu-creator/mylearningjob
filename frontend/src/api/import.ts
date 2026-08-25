@@ -24,7 +24,6 @@ export interface ImportTaskVO {
   reviewerUserId?: number
   storedFileId?: number
   fileName: string
-  fileUrl: string
   fileType?: string
   importType: ImportType
   subjectId: number
@@ -33,6 +32,9 @@ export interface ImportTaskVO {
   errorMessage?: string
   aiResult?: string
   version: number
+  canEdit: boolean
+  canPublish: boolean
+  legacyFrozen: boolean
   publishedAt?: string
   createdAt: string
   updatedAt: string

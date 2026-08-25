@@ -131,7 +131,7 @@ public class UserService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "旧密码不正确");
         }
-        passwordPolicyService.validateUserPassword(request.newPassword(), user.getUsername(), user.getNickname());
+        passwordPolicyService.validateUserPassword(request.newPassword(), user.getUsername(), user.getNickname(), user.getEmail());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1);

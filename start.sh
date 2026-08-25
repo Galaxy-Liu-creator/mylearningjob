@@ -39,7 +39,7 @@ check_env() {
     echo ""
 
     if [ "${SPRING_PROFILES_ACTIVE:-}" = "prod" ]; then
-        required_vars="DB_HOST DB_PORT DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD REDIS_DB JWT_SECRET ADMIN_BOOTSTRAP_ENABLED CLAMAV_HOST CLAMAV_PORT TRUSTED_PROXIES MAIL_USERNAME MAIL_AUTH_CODE"
+        required_vars="DB_HOST DB_PORT DB_NAME DB_USERNAME DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD REDIS_DB JWT_SECRET ADMIN_BOOTSTRAP_ENABLED CLAMAV_HOST CLAMAV_PORT TRUSTED_PROXIES TRUSTED_PROXY_HOPS MAIL_USERNAME MAIL_AUTH_CODE"
         missing=""
         for name in $required_vars; do
             eval "value=\${$name:-}"
@@ -51,10 +51,17 @@ check_env() {
             echo -e "${RED}生产环境缺少必要配置:$missing${NC}"
             exit 1
         fi
-        if [ "${CLAMAV_ENABLED:-}" != "true" ] || [ "${CLAMAV_REQUIRED:-}" != "true" ]; then
-            echo -e "${RED}生产环境必须启用并强制 ClamAV 扫描${NC}"
+        if ! [[ "$TRUSTED_PROXY_HOPS" =~ ^[1-8]$ ]]; then
+            echo -e "${RED}TRUSTED_PROXY_HOPS 必须是 1 到 8 的整数${NC}"
             exit 1
         fi
+        case "${UPLOAD_CLEANUP_DRY_RUN:-true}" in
+            true|false) ;;
+            *)
+                echo -e "${RED}UPLOAD_CLEANUP_DRY_RUN 只能为 true 或 false${NC}"
+                exit 1
+                ;;
+        esac
     fi
 }
 

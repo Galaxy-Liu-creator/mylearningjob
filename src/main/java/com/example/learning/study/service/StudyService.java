@@ -282,10 +282,10 @@ public class StudyService {
     /** 套题(taskId)→其题目 id 集合；套题不存在或无题返回 null（调用方据此返回空页） */
     private Collection<Long> setQuestionIds(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId).orElse(null);
-        if (task == null || task.getFileUrl() == null) {
+        if (task == null || task.getQuestionSourceKey() == null) {
             return null;
         }
-        List<Long> ids = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, task.getFileUrl())
+        List<Long> ids = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, task.getQuestionSourceKey())
                 .stream().map(Question::getId).toList();
         return ids.isEmpty() ? null : ids;
     }

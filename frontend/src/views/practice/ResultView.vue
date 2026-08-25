@@ -86,7 +86,16 @@ async function restart() {
   restarting.value = true
   try {
     if (s.source.setId) {
-      await practiceStore.startSet(s.source.setId, s.title)
+      if (s.source.count && s.source.types) {
+        await practiceStore.startSetRandom(s.source.setId, {
+          count: s.source.count,
+          types: s.source.types,
+          title: s.title,
+          subjectId: s.source.subjectId,
+        })
+      } else {
+        await practiceStore.startSet(s.source.setId, s.title, s.source.subjectId)
+      }
     } else if (s.source.subjectId) {
       await practiceStore.startSubjectRandom(s.source.subjectId, {
         count: s.source.count,

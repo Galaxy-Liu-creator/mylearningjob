@@ -6,6 +6,7 @@ import type {
   QuestionDetailVO,
   QuestionQueryParams,
   RandomPracticeParams,
+  QuestionTypeCountVO,
   SubmitAnswerDTO,
   SubmitResultVO,
 } from '@/types/api'
@@ -59,4 +60,17 @@ export function getSetQuestions(
   mode: 'practice' | 'view' = 'practice',
 ): Promise<QuestionDetailVO[]> {
   return get<QuestionDetailVO[]>(`/api/question-sets/${taskId}/questions`, { mode })
+}
+
+/** 套题内各题型可练习数量（不返回题目内容或答案）。 */
+export function getSetQuestionTypeCounts(taskId: number): Promise<QuestionTypeCountVO[]> {
+  return get<QuestionTypeCountVO[]>(`/api/question-sets/${taskId}/question-type-counts`)
+}
+
+/** 从指定套题内按题量与题型随机抽题（practice 模式，不返回答案）。 */
+export function getRandomSetQuestions(
+  taskId: number,
+  params: { count: number; types: string },
+): Promise<QuestionDetailVO[]> {
+  return get<QuestionDetailVO[]>(`/api/question-sets/${taskId}/random`, params)
 }

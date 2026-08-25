@@ -73,3 +73,12 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+tasks.register('clamAvIntegrationTest', Test) {
+    description = 'Runs the integration tests that require a live clamd service.'
+    group = 'verification'
+    useJUnitPlatform {
+        includeTags 'clamav-integration'
+    }
+    shouldRunAfter tasks.named('test')
+}

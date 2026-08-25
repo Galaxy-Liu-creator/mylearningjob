@@ -117,7 +117,7 @@ public class AdminUserService {
             builder.append(PASSWORD_CHARS.charAt(RANDOM.nextInt(PASSWORD_CHARS.length())));
         }
         String newPassword = builder.toString();
-        passwordPolicyService.validatePrivilegedPassword(newPassword, user.getUsername());
+        passwordPolicyService.validatePrivilegedPassword(newPassword, user.getUsername(), user.getNickname(), user.getEmail());
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(true);
         revokeSessions(user);

@@ -1,4 +1,4 @@
-import { get, put, del } from '@/utils/request'
+import { get, put, del, download } from '@/utils/request'
 
 /**
  * 学习资源相关接口
@@ -21,7 +21,9 @@ export interface ResourceVO {
   categoryId?: number
   title: string
   summary?: string
-  fileUrl?: string
+  sourceStoredFileId?: number
+  canEdit: boolean
+  canDownloadSource: boolean
   status: string
   blocks: ResourceBlockVO[]
   createdAt: string
@@ -57,3 +59,7 @@ export const updateResource = (id: number, data: { title: string; summary?: stri
  */
 export const deleteResource = (id: number) =>
   del<void>(`/api/resources/${id}`)
+
+/** 受保护下载资源的原始导入文件 */
+export const downloadResourceSource = (storedFileId: number) =>
+  download(`/api/files/${storedFileId}/download`)

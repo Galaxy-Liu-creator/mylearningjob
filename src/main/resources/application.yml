@@ -98,6 +98,7 @@ app:
   security:
     bcrypt-strength: ${BCRYPT_STRENGTH:12}
     trusted-proxies: ${TRUSTED_PROXIES:}
+    trusted-proxy-hops: ${TRUSTED_PROXY_HOPS:1}
     password:
       min-length: 12
       max-length: 128
@@ -114,3 +115,12 @@ springdoc:
 logging:
   level:
     com.example.learning: debug
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,clamav

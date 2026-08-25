@@ -27,4 +27,6 @@ public interface LearningResourceRepository extends JpaRepository<LearningResour
      * 统计学科下的资源数量
      */
     long countBySubjectIdAndStatus(Long subjectId, ResourceStatus status);
+
+    boolean existsByStoredFileId(Long storedFileId);
 }

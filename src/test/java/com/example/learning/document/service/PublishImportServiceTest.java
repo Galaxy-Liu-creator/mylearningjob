@@ -79,7 +79,7 @@ class PublishImportServiceTest {
         DocumentImportTask task = new DocumentImportTask();
         task.setId(TASK_ID);
         task.setFileName("题库.pdf");
-        task.setFileUrl("/upload/2026/06/13/uuid.pdf");
+        task.setStoredFileId(88L);
         task.setImportType(ImportType.QUESTION_BANK);
         task.setCategoryId(categoryId);
         task.setSubjectId(subjectId);
@@ -140,7 +140,8 @@ class PublishImportServiceTest {
         assertEquals(QuestionType.SINGLE, saved.getType());
         assertEquals("A", saved.getAnswer());
         assertEquals(3, saved.getDifficulty(), "difficulty 为空时默认 3");
-        assertEquals("/upload/2026/06/13/uuid.pdf", saved.getSourceFileUrl());
+        assertEquals("stored-file:88", saved.getSourceFileUrl());
+        assertEquals(88L, saved.getSourceStoredFileId());
 
         // 已指定 categoryId：不应触碰学科/分类仓库
         verifyNoInteractions(categoryRepository, subjectRepository);

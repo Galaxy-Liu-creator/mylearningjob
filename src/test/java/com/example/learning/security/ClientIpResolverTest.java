@@ -20,7 +20,30 @@ class ClientIpResolverTest {
         ClientIpResolver resolver = new ClientIpResolver("10.0.0.0/8");
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("10.1.2.3");
-        request.addHeader("X-Forwarded-For", "198.51.100.8, 10.1.2.3");
+        request.addHeader("X-Forwarded-For", "198.51.100.8");
         assertEquals("198.51.100.8", resolver.resolve(request));
+    }
+
+    @Test
+    void resolvesFixedTwoHopChainFromRightToLeft() {
+        ClientIpResolver resolver = new ClientIpResolver("10.0.0.0/8", 2);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.1.2.3");
+        request.addHeader("X-Forwarded-For", "2001:db8::8, 10.2.3.4");
+
+        assertEquals("2001:db8::8", resolver.resolve(request));
+    }
+
+    @Test
+    void rejectsMalformedOrUntrustedProxyChain() {
+        ClientIpResolver resolver = new ClientIpResolver("10.0.0.0/8", 2);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.1.2.3");
+        request.addHeader("X-Forwarded-For", "198.51.100.8, 203.0.113.5");
+        assertEquals("10.1.2.3", resolver.resolve(request));
+
+        request.removeHeader("X-Forwarded-For");
+        request.addHeader("X-Forwarded-For", "not-an-ip, 10.2.3.4");
+        assertEquals("10.1.2.3", resolver.resolve(request));
     }
 }

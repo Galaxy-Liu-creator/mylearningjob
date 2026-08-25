@@ -1,8 +1,11 @@
 app:
   jwt:
-    secret: ${JWT_SECRET:dev-only-elite-academy-jwt-secret-change-before-sharing-2026}
+    secret: ${JWT_SECRET}
   bootstrap:
     demo-data: ${DEMO_DATA_ENABLED:false}
+    demo:
+      admin-password: ${DEMO_ADMIN_PASSWORD:}
+      student-password: ${DEMO_STUDENT_PASSWORD:}
   security:
     password:
       pwned-check-enabled: ${PWNED_PASSWORD_CHECK_ENABLED:true}

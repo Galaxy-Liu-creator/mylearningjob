@@ -4,6 +4,7 @@ import com.example.learning.ai.dto.LearningResourceExtractionResult;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.resource.dto.ResourceBlockVO;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.entity.LearningResource;
@@ -11,6 +12,7 @@ import com.example.learning.resource.entity.LearningResourceBlock;
 import com.example.learning.resource.entity.ResourceStatus;
 import com.example.learning.resource.repository.LearningResourceBlockRepository;
 import com.example.learning.resource.repository.LearningResourceRepository;
+import com.example.learning.security.AuthUser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class LearningResourceService {
 
     private final LearningResourceRepository resourceRepository;
     private final LearningResourceBlockRepository blockRepository;
+    private final DocumentImportTaskRepository taskRepository;
     private final ObjectMapper objectMapper;
 
     /**
@@ -52,7 +55,9 @@ public class LearningResourceService {
             resource.setCategoryId(task.getCategoryId());
             resource.setTaskId(task.getId());
             resource.setTitle(extractionResult.getTitle());
-            resource.setFileUrl(task.getFileUrl());
+            resource.setStoredFileId(task.getStoredFileId());
+            // 新资源不再复制历史上传路径；原始文件通过受保护的 stored file 下载接口访问。
+            resource.setFileUrl(null);
             resource.setStatus(ResourceStatus.PUBLISHED);
 
             resource = resourceRepository.save(resource);
@@ -83,36 +88,36 @@ public class LearningResourceService {
     /**
      * 查询资源详情（包含所有板块）
      */
-    public ResourceVO getResourceDetail(Long resourceId) {
+    public ResourceVO getResourceDetail(Long resourceId, AuthUser actor) {
         LearningResource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
         List<LearningResourceBlock> blocks = blockRepository.findByResourceIdOrderBySort(resourceId);
 
-        return toVO(resource, blocks);
+        return toVO(resource, blocks, actor);
     }
 
     /**
      * 根据学科查询资源列表
      */
-    public List<ResourceVO> getResourcesBySubject(Long subjectId) {
+    public List<ResourceVO> getResourcesBySubject(Long subjectId, AuthUser actor) {
         List<LearningResource> resources = resourceRepository
                 .findBySubjectIdAndStatusOrderByCreatedAtDesc(subjectId, ResourceStatus.PUBLISHED);
 
         return resources.stream()
-                .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId())))
+                .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId()), actor))
                 .toList();
     }
 
     /**
      * 根据分类查询资源列表
      */
-    public List<ResourceVO> getResourcesByCategory(Long categoryId) {
+    public List<ResourceVO> getResourcesByCategory(Long categoryId, AuthUser actor) {
         List<LearningResource> resources = resourceRepository
                 .findByCategoryIdAndStatusOrderByCreatedAtDesc(categoryId, ResourceStatus.PUBLISHED);
 
         return resources.stream()
-                .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId())))
+                .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId()), actor))
                 .toList();
     }
 
@@ -120,9 +125,13 @@ public class LearningResourceService {
      * 编辑资源基本信息（标题/摘要；知识板块由 AI 生成，不在此处编辑）
      */
     @Transactional
-    public ResourceVO updateResource(Long resourceId, String title, String summary) {
+    public ResourceVO updateResource(Long resourceId, String title, String summary, AuthUser actor) {
         LearningResource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (!canEdit(resource, actor, taskFor(resource))) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "当前账号不能编辑该资源");
+        }
 
         if (title == null || title.isBlank()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "资源标题不能为空");
@@ -132,7 +141,7 @@ public class LearningResourceService {
         resource.setSummary(summary == null || summary.isBlank() ? null : summary.trim());
         resource = resourceRepository.save(resource);
 
-        return toVO(resource, blockRepository.findByResourceIdOrderBySort(resourceId));
+        return toVO(resource, blockRepository.findByResourceIdOrderBySort(resourceId), actor);
     }
 
     /**
@@ -144,7 +153,7 @@ public class LearningResourceService {
         resourceRepository.deleteById(resourceId);
     }
 
-    private ResourceVO toVO(LearningResource resource, List<LearningResourceBlock> blocks) {
+    private ResourceVO toVO(LearningResource resource, List<LearningResourceBlock> blocks, AuthUser actor) {
         List<ResourceBlockVO> blockVOs = new ArrayList<>();
 
         for (LearningResourceBlock block : blocks) {
@@ -163,18 +172,63 @@ public class LearningResourceService {
             ));
         }
 
+        java.util.Optional<DocumentImportTask> task = taskFor(resource);
+        boolean canEdit = canEdit(resource, actor, task);
+        boolean canDownloadSource = canDownloadSource(resource, actor, task);
         return new ResourceVO(
                 resource.getId(),
                 resource.getSubjectId(),
                 resource.getCategoryId(),
                 resource.getTitle(),
                 resource.getSummary(),
-                resource.getFileUrl(),
+                canDownloadSource ? resource.getStoredFileId() : null,
+                canEdit,
+                canDownloadSource,
                 resource.getStatus(),
                 blockVOs,
                 resource.getCreatedAt(),
                 resource.getUpdatedAt()
         );
+    }
+
+    private boolean canEdit(LearningResource resource, AuthUser actor,
+                            java.util.Optional<DocumentImportTask> task) {
+        if (actor == null) {
+            return false;
+        }
+        if (isReviewerOrAdmin(actor)) {
+            return true;
+        }
+        if (resource.getStatus() == ResourceStatus.PUBLISHED) {
+            return false;
+        }
+        return task
+                .map(importTask -> actor.id().equals(importTask.getOwnerUserId()))
+                .orElse(false);
+    }
+
+    private boolean canDownloadSource(LearningResource resource, AuthUser actor,
+                                      java.util.Optional<DocumentImportTask> task) {
+        if (actor == null || resource.getStoredFileId() == null) {
+            return false;
+        }
+        if (isReviewerOrAdmin(actor)) {
+            return true;
+        }
+        return task
+                .map(importTask -> actor.id().equals(importTask.getOwnerUserId()))
+                .orElse(false);
+    }
+
+    private java.util.Optional<DocumentImportTask> taskFor(LearningResource resource) {
+        if (resource.getTaskId() == null) {
+            return java.util.Optional.empty();
+        }
+        return taskRepository.findById(resource.getTaskId());
+    }
+
+    private boolean isReviewerOrAdmin(AuthUser actor) {
+        return "ROLE_ADMIN".equals(actor.role()) || "ROLE_REVIEWER".equals(actor.role());
     }
 
     private List<String> parseJsonArray(String json) {

@@ -22,7 +22,7 @@ app:
       host: ${CLAMAV_HOST}
       port: ${CLAMAV_PORT}
     cleanup:
-      dry-run: false
+      dry-run: ${UPLOAD_CLEANUP_DRY_RUN:true}
   bootstrap:
     demo-data: false
     admin:
@@ -30,6 +30,7 @@ app:
   security:
     bcrypt-strength: ${BCRYPT_STRENGTH:12}
     trusted-proxies: ${TRUSTED_PROXIES}
+    trusted-proxy-hops: ${TRUSTED_PROXY_HOPS}
 
 springdoc:
   api-docs:

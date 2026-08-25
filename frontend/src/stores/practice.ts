@@ -24,6 +24,8 @@ export interface PracticeSession {
   currentIndex: number
   elapsedSeconds: number
   finished: boolean
+  /** ANSWER_REVIEW 仅展示套题答案，不会写入答题记录；旧 session 缺失时按普通练习处理。 */
+  mode?: 'PRACTICE' | 'ANSWER_REVIEW'
   /** 重新练习时复用的来源参数（count=0表示全部题目） */
   source:
     | { categoryId?: number; types?: string; count?: number; setId?: number; subjectId?: number }
@@ -46,6 +48,81 @@ function blankAnswer(): AnswerState {
   }
 }
 
+const SET_RANDOM_TYPES: QuestionType[] = ['SINGLE', 'MULTIPLE', 'JUDGE', 'ESSAY']
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const shuffled = [...items]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(Math.random() * (index + 1))
+    ;[shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]]
+  }
+  return shuffled
+}
+
+/**
+ * 从已经通过套题权限校验的题目集合中抽题。多选题型时先为每个题型保留一个随机名额，
+ * 再从余量中随机补齐，确保所选题型均参与且最终题量精确。
+ */
+function pickSetRandomQuestions(
+  questions: QuestionDetailVO[],
+  typesCsv: string,
+  count: number,
+): QuestionDetailVO[] {
+  const selectedTypes = Array.from(new Set(
+    typesCsv
+      .split(',')
+      .map((type) => type.trim().toUpperCase() as QuestionType)
+      .filter((type) => SET_RANDOM_TYPES.includes(type)),
+  ))
+
+  if (selectedTypes.length === 0) {
+    throw new Error('请至少选择一种题型')
+  }
+  if (!Number.isInteger(count) || count < 1 || count > 50) {
+    throw new Error('随机练习题量须在 1 到 50 之间')
+  }
+  if (count < selectedTypes.length) {
+    throw new Error('题量不能小于所选题型数量')
+  }
+
+  const eligible = questions.filter((question) => selectedTypes.includes(question.type))
+  const pools = new Map<QuestionType, QuestionDetailVO[]>()
+  for (const question of eligible) {
+    const pool = pools.get(question.type) ?? []
+    pool.push(question)
+    pools.set(question.type, pool)
+  }
+  if (selectedTypes.some((type) => (pools.get(type)?.length ?? 0) === 0)) {
+    throw new Error('所选题型在当前套题中没有可练习题目')
+  }
+  if (eligible.length < count) {
+    throw new Error(`所选题型在当前套题中仅有 ${eligible.length} 题，无法组成 ${count} 题练习`)
+  }
+
+  const reserved = selectedTypes.map((type) => {
+    const [question] = shuffle(pools.get(type) ?? [])
+    if (!question) throw new Error('所选题型在当前套题中没有可练习题目')
+    return question
+  })
+  const reservedIds = new Set(reserved.map((question) => question.id))
+  const remaining = shuffle(eligible.filter((question) => !reservedIds.has(question.id)))
+    .slice(0, count - reserved.length)
+
+  return shuffle([...reserved, ...remaining])
+}
+
+function answerReviewState(question: QuestionDetailVO): AnswerState {
+  const answer = blankAnswer()
+  answer.answer = question.answer
+  answer.referenceAnswer = question.referenceAnswer
+  answer.analysis = question.analysis
+  // 只预选客观题。大题保留用户作答区为空，单独显示参考答案，避免把答案误当成用户草稿。
+  if (question.type !== 'ESSAY') {
+    answer.userAnswer = question.answer ?? ''
+  }
+  return answer
+}
+
 function restore(): PracticeSession | null {
   const raw = sessionStorage.getItem(STORAGE_KEY)
   if (!raw) return null
@@ -64,7 +141,10 @@ export const usePracticeStore = defineStore('practice', {
   }),
 
   getters: {
-    hasActiveSession: (state) => state.session !== null && !state.session.finished,
+    hasActiveSession: (state) =>
+      state.session !== null && !state.session.finished && state.session.mode !== 'ANSWER_REVIEW',
+
+    isAnswerReview: (state) => state.session?.mode === 'ANSWER_REVIEW',
 
     total: (state) => state.session?.questions.length ?? 0,
 
@@ -137,6 +217,7 @@ export const usePracticeStore = defineStore('practice', {
         currentIndex: 0,
         elapsedSeconds: 0,
         finished: false,
+        mode: 'PRACTICE',
         source: { categoryId: options.categoryId, types: options.types, count },
       }
       this.persist()
@@ -152,13 +233,14 @@ export const usePracticeStore = defineStore('practice', {
         currentIndex: 0,
         elapsedSeconds: 0,
         finished: false,
+        mode: 'PRACTICE',
         source: null,
       }
       this.persist()
     },
 
     /** 开始一套题练习：加载该套题全部题目 */
-    async startSet(taskId: number, title: string) {
+    async startSet(taskId: number, title: string, subjectId?: number) {
       const questions = await questionApi.getSetQuestions(taskId, 'practice')
       if (!questions.length) {
         throw new Error('该套题暂无可练习的题目')
@@ -170,7 +252,52 @@ export const usePracticeStore = defineStore('practice', {
         currentIndex: 0,
         elapsedSeconds: 0,
         finished: false,
-        source: { setId: taskId },
+        mode: 'PRACTICE',
+        source: { setId: taskId, subjectId },
+      }
+      this.persist()
+    },
+
+    /** 从一套题中按题量和题型随机抽题；配置与抽题都基于同一份套题题目集合。 */
+    async startSetRandom(
+      taskId: number,
+      options: { count: number; types: string; title: string; subjectId?: number },
+    ) {
+      const setQuestions = await questionApi.getSetQuestions(taskId, 'practice')
+      const questions = pickSetRandomQuestions(setQuestions, options.types, options.count)
+      this.session = {
+        title: options.title,
+        questions,
+        answers: questions.map(() => blankAnswer()),
+        currentIndex: 0,
+        elapsedSeconds: 0,
+        finished: false,
+        mode: 'PRACTICE',
+        source: {
+          setId: taskId,
+          subjectId: options.subjectId,
+          types: options.types,
+          count: options.count,
+        },
+      }
+      this.persist()
+    },
+
+    /** 答案查看：复用练习页面，但仅预选正确客观选项，不允许提交或写入答题记录。 */
+    async startSetAnswerReview(taskId: number, title: string, subjectId?: number) {
+      const questions = await questionApi.getSetQuestions(taskId, 'view')
+      if (!questions.length) {
+        throw new Error('该套题暂无可查看的题目')
+      }
+      this.session = {
+        title,
+        questions,
+        answers: questions.map(answerReviewState),
+        currentIndex: 0,
+        elapsedSeconds: 0,
+        finished: false,
+        mode: 'ANSWER_REVIEW',
+        source: { setId: taskId, subjectId },
       }
       this.persist()
     },
@@ -189,6 +316,7 @@ export const usePracticeStore = defineStore('practice', {
         currentIndex: 0,
         elapsedSeconds: 0,
         finished: false,
+        mode: 'PRACTICE',
         source: { subjectId, types: options.types, count },
       }
       this.persist()
@@ -203,7 +331,7 @@ export const usePracticeStore = defineStore('practice', {
 
     updateDraft(value: string) {
       const session = this.session
-      if (!session) return
+      if (!session || session.mode === 'ANSWER_REVIEW') return
       const answer = session.answers[session.currentIndex]
       if (!answer || answer.submitted) return
       answer.userAnswer = value
@@ -212,7 +340,7 @@ export const usePracticeStore = defineStore('practice', {
 
     toggleMark() {
       const session = this.session
-      if (!session) return
+      if (!session || session.mode === 'ANSWER_REVIEW') return
       const answer = session.answers[session.currentIndex]
       if (!answer) return
       answer.marked = !answer.marked
@@ -220,7 +348,7 @@ export const usePracticeStore = defineStore('practice', {
     },
 
     tick() {
-      if (!this.session || this.session.finished) return
+      if (!this.session || this.session.finished || this.session.mode === 'ANSWER_REVIEW') return
       this.session.elapsedSeconds += 1
       // 每 5 秒落一次 sessionStorage，避免高频序列化
       if (this.session.elapsedSeconds % 5 === 0) this.persist()
@@ -233,7 +361,7 @@ export const usePracticeStore = defineStore('practice', {
 
     /** 提交指定序号的题目（保存即判分；已提交或无作答则跳过） */
     async submitAt(index: number, timeSpent?: number) {
-      if (!this.session) return null
+      if (!this.session || this.session.mode === 'ANSWER_REVIEW') return null
       const question = this.session.questions[index]
       const answer = this.session.answers[index]
       if (!question || !answer || answer.submitted || !answer.userAnswer.trim()) return null
@@ -254,21 +382,21 @@ export const usePracticeStore = defineStore('practice', {
     },
 
     /** 交卷前批量提交所有"已作答未保存"的草稿，确保计入判分 */
-    async submitAllDrafts() {
-      if (!this.session) return
+    async submitAllDrafts(): Promise<PromiseSettledResult<unknown>[]> {
+      if (!this.session || this.session.mode === 'ANSWER_REVIEW') return []
       const tasks: Promise<unknown>[] = []
       this.session.answers.forEach((a, i) => {
         if (!a.submitted && a.userAnswer.trim() !== '') {
           tasks.push(this.submitAt(i))
         }
       })
-      await Promise.allSettled(tasks)
+      return Promise.allSettled(tasks)
     },
 
     /** 大题自评（3.5） */
     async gradeCurrent(correct: boolean) {
       const session = this.session
-      if (!session) return
+      if (!session || session.mode === 'ANSWER_REVIEW') return
       const answer = session.answers[session.currentIndex]
       if (!answer || !answer.recordId || answer.selfGraded) return
       await questionApi.selfGrade(answer.recordId, correct)
@@ -278,7 +406,7 @@ export const usePracticeStore = defineStore('practice', {
     },
 
     finish() {
-      if (!this.session) return
+      if (!this.session || this.session.mode === 'ANSWER_REVIEW') return
       this.session.finished = true
       this.persist()
     },

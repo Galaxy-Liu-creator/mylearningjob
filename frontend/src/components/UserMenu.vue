@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ChevronDown, LayoutDashboard, LogOut, Settings } from 'lucide-vue-next'
+import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import { useUserStore } from '@/stores/user'
 
 /** 顶栏头像下拉：昵称/@用户名 + 个人设置 + 退出登录（点外/Esc 关闭） */
@@ -11,6 +12,11 @@ const router = useRouter()
 const userStore = useUserStore()
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
+const avatarLoadFailed = ref(false)
+
+watch(() => userStore.userInfo?.avatar, () => {
+  avatarLoadFailed.value = false
+})
 
 function onDocClick(e: MouseEvent) {
   if (open.value && rootRef.value && !rootRef.value.contains(e.target as Node)) {
@@ -48,11 +54,12 @@ async function handleLogout() {
       :aria-expanded="open"
       @click="open = !open"
     >
-      <img
-        v-if="userStore.userInfo?.avatar"
+      <AuthenticatedImage
+        v-if="userStore.userInfo?.avatar && !avatarLoadFailed"
         :src="userStore.userInfo.avatar"
         alt=""
         class="user-avatar-img"
+        @error="avatarLoadFailed = true"
       />
       <span v-else class="user-avatar" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span>
       <span class="user-name">{{ userStore.displayName }}</span>

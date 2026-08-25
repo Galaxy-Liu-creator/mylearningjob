@@ -53,6 +53,32 @@ jobs:
       - name: Build frontend
         run: cd frontend && npm ci && npm run test:coverage && npm run build && npm audit --omit=dev
 
+  clamav-integration:
+    runs-on: ubuntu-latest
+    services:
+      clamav:
+        image: clamav/clamav:stable
+        ports:
+          - 3310:3310
+        options: >-
+          --health-cmd="clamdscan --version"
+          --health-interval=15s
+          --health-timeout=10s
+          --health-retries=20
+    env:
+      CLAMAV_INTEGRATION: 'true'
+      CLAMAV_HOST: 127.0.0.1
+      CLAMAV_PORT: '3310'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run live ClamAV integration test
+        run: ./gradlew clamAvIntegrationTest
+
   dynamic-security:
     runs-on: ubuntu-latest
     services:

@@ -92,14 +92,19 @@ Token 规格：accessToken 30 分钟，HS256，claims `{ sub: username, uid, rol
 | 3.4 | `POST /api/questions/{id}/submit` | `{ userAnswer: string, timeSpent?: number/*秒*/ }` | `SubmitResultVO`（见下） |
 | 3.5 | `POST /api/records/{recordId}/self-grade` | `{ correct: boolean }` | `null`（仅大题；回写记录并联动错题本） |
 | 3.6 | `GET /api/practice/random` | query：`categoryId?`、`types?`（逗号分隔）、`count=10(≤50)` | `QuestionDetailVO[]`（practice 模式，随机不重复） |
+| 3.7 | `GET /api/question-sets/{taskId}/question-type-counts` | - | `QuestionTypeCountVO[]`（已发布套题的四种题型可练习数量，零数量也返回） |
+| 3.8 | `GET /api/question-sets/{taskId}/random` | query：`types`（逗号分隔，至少一种）、`count`（1~50） | `QuestionDetailVO[]`（仅从当前已发布套题随机抽取；不返回答案/解析） |
 
 ```ts
 SubmitResultVO = { recordId, correct: boolean|null /*null=大题待自评*/,
                    answer: string|null, referenceAnswer: string|null,
                    analysis: string|null, userAnswer: string }
+QuestionTypeCountVO = { type: QuestionType, count: number }
 ```
 
 判分规则（后端实现）：SINGLE/JUDGE 精确比较；MULTIPLE 双方按字母排序后比较；ESSAY 不判分（correct=null），保存后由 3.5 自评。判错（或自评错误）→ 错题本 upsert（wrongCount+1）；错题重做答对 → `resolved=1`。
+
+套题随机练习：`types` 可多选。服务端先从每种已选且有可用题的题型中各随机取一题，再从所选题型余量中随机补足，最终题量严格等于 `count`；若题量小于已选题型数、任一所选题型没有题或可用题不足，返回 40000。题库“查看答案”仍使用 `/api/question-sets/{taskId}/questions?mode=view`，前端只在答案查看模式展示参考答案，绝不提交答题记录。
 
 ## 4. 学习 `/api/study`
 
@@ -144,7 +149,7 @@ QuestionUpsertDTO = { categoryId, type, content, options: OptionVO[] /*选择题
                       difficulty(1-5), status(0|1) }
 ```
 
-Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/大题) | 题干 | 选项A~F | 答案 | 参考答案 | 解析 | 难度`。
+Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/大题) | 题干 | 选项A~F | 答案 | 参考答案 | 解析 | 难度`。管理端导出固定为 `.xlsx`，所有不可信字符串在首个非空白字符为 `= + - @` 时会作为文本写出；不支持公式语义。用户侧学习记录导出固定为 CSV，并使用同一规则。
 
 ### 5.2 用户
 
@@ -163,15 +168,18 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 | 5.3.2 | `GET /api/admin/stats/trend` | `days=30(≤90)` | `{ dates: string[], registrations: number[], answers: number[] }`（等长，缺日补0） |
 | 5.3.3 | `GET /api/admin/stats/top-wrong` | `limit=10(≤50)` | `[{ questionId, content/*截断*/, type, categoryName, wrongCount, wrongRate /*0-100*/ }]` |
 
-## 6. 文件 `/api/files` & 静态资源
+## 6. 文件 `/api/files` 与受控公开图片
 
 | # | 方法&路径 | 请求 | 响应 data |
 |---|----------|------|-----------|
-| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar`（图片≤5MB） | `{ url: "/upload/2026/06/11/uuid.png", filename }` |
-| 6.2 🔓 | `GET /upload/**` | - | 静态文件（Spring 资源映射到本地 `${app.upload.dir}`） |
+| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar`（图片≤5MB） | `{ id, url: "/api/files/{id}/download", filename }` |
+| 6.2 | `GET /api/files/{id}/download` | Bearer Token，`inline?` | 私有下载：仅文件 owner、管理员或业务 ACL 明确授权者可读取 |
+| 6.3 🔓 | `GET /api/public/files/{id}` | - | 仅 `SAFE + IMAGE + PUBLISHED_PUBLIC` 图片；其余一律 404，内联且 `no-store` |
+| 6.4 | `PUT /api/admin/stored-files/{id}/publication` | `{ published, referenceType, referenceId, reason }` | 管理员发布/撤销安全图片，写发布审计 |
+| 6.5 | `GET/PUT /api/admin/file-cleanup/control` | `PUT { enabled, reason }` | 管理员查询或暂停/恢复后续清理批次；不能切换 dry-run |
 
 ## 7. CORS 与开发环境
 
 - 后端允许来源：`http://localhost:5173`（dev），允许头 `Authorization, Content-Type`，方法 GET/POST/PUT/DELETE/OPTIONS。
-- 前端 Vite 代理：`/api` 与 `/upload` → `http://localhost:8080`。
-- 种子数据（后端 dev 启动自动注入，前端可直接联调）：管理员 `admin / admin123`，普通用户 `student / student123`，2 个科目 ×3 章节、四种题型示例题 ≥20 道。
+- 前端 Vite 代理：`/api` → `http://localhost:8080`；不再代理或公开映射上传目录。
+- 开发种子数据只在 `dev + DEMO_DATA_ENABLED=true` 且本地显式提供 `DEMO_ADMIN_PASSWORD`、`DEMO_STUDENT_PASSWORD` 时注入。仓库不提供任何可用演示凭据或 JWT 默认值。

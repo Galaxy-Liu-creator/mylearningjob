@@ -29,6 +29,12 @@ public class StoredFile {
 
     public enum Status { QUARANTINED, SAFE, REJECTED, DELETED }
 
+    /** 访问可见性与文件用途独立，图片默认仍为私有。 */
+    public enum Visibility { PRIVATE, PUBLISHED_PUBLIC }
+
+    /** 仅记录临时文件过期的业务原因，供清理审计使用。 */
+    public enum ExpiryReason { TEMPORARY_IMPORT, TEMPORARY_ASSISTANT, LEGACY }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -59,8 +65,16 @@ public class StoredFile {
     @Column(nullable = false, length = 20)
     private Status status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private Visibility visibility;
+
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "expiry_reason", length = 40)
+    private ExpiryReason expiryReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -72,6 +86,9 @@ public class StoredFile {
     void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
+        if (visibility == null) {
+            visibility = Visibility.PRIVATE;
+        }
     }
 
     @PreUpdate

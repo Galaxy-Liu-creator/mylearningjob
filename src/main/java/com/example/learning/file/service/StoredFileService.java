@@ -2,17 +2,31 @@ package com.example.learning.file.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.file.entity.FileCleanupControl;
+import com.example.learning.file.entity.FileCleanupControlAudit;
+import com.example.learning.file.entity.FileCleanupItemAudit;
+import com.example.learning.file.entity.FileCleanupRun;
 import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.entity.StoredFilePublicationAudit;
+import com.example.learning.file.repository.FileCleanupControlRepository;
+import com.example.learning.file.repository.FileCleanupControlAuditRepository;
+import com.example.learning.file.repository.FileCleanupItemAuditRepository;
+import com.example.learning.file.repository.FileCleanupRunRepository;
 import com.example.learning.file.repository.StoredFileRepository;
+import com.example.learning.file.repository.StoredFilePublicationAuditRepository;
+import com.example.learning.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import java.security.MessageDigest;
 import java.time.LocalDate;
@@ -44,6 +58,14 @@ public class StoredFileService {
     private final FileStorage storage;
     private final FileSignatureVerifier signatureVerifier;
     private final MalwareScanner malwareScanner;
+    private final FileAccessAuthorizer fileAccessAuthorizer;
+    private final FileReferenceChecker fileReferenceChecker;
+    private final StoredFilePublicationAuditRepository publicationAuditRepository;
+    private final FileCleanupControlRepository cleanupControlRepository;
+    private final FileCleanupControlAuditRepository cleanupControlAuditRepository;
+    private final FileCleanupRunRepository cleanupRunRepository;
+    private final FileCleanupItemAuditRepository cleanupItemAuditRepository;
+    private final MeterRegistry meterRegistry;
 
     @Value("${app.upload.max-daily-bytes:52428800}")
     private long maxDailyBytes;
@@ -91,7 +113,13 @@ public class StoredFileService {
             stored.setSizeBytes(file.getSize());
             stored.setSha256(sha256(bytes));
             stored.setStatus(StoredFile.Status.QUARANTINED);
-            if (temporary) stored.setExpiresAt(LocalDateTime.now().plusDays(2));
+            stored.setVisibility(StoredFile.Visibility.PRIVATE);
+            if (temporary) {
+                stored.setExpiresAt(LocalDateTime.now().plusDays(2));
+                stored.setExpiryReason(purpose == StoredFile.Purpose.IMPORT_DOCUMENT
+                        ? StoredFile.ExpiryReason.TEMPORARY_IMPORT
+                        : StoredFile.ExpiryReason.TEMPORARY_ASSISTANT);
+            }
             repository.save(stored);
             storage.storeAs(file, stored.getStorageKey());
 
@@ -113,12 +141,12 @@ public class StoredFileService {
     }
 
     @Transactional(readOnly = true)
-    public StoredFile requireSafe(Long id, Long actorId, StoredFile.Purpose purpose, boolean admin) {
+    public StoredFile requireSafe(Long id, Long actorId, StoredFile.Purpose purpose, boolean privilegedActor) {
         StoredFile file = repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
         if (file.getStatus() != StoredFile.Status.SAFE || file.getPurpose() != purpose) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "文件尚未通过安全检查或用途不匹配");
         }
-        if (!admin && !file.getOwnerUserId().equals(actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
+        if (!privilegedActor && !file.getOwnerUserId().equals(actorId)) throw new BusinessException(ErrorCode.FORBIDDEN);
         return file;
     }
 
@@ -130,37 +158,215 @@ public class StoredFileService {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         file.setExpiresAt(null);
+        file.setExpiryReason(null);
         repository.save(file);
     }
 
     @Transactional(readOnly = true)
-    public Downloadable download(Long id, Long actorId, boolean admin) {
+    public Downloadable downloadPrivate(Long id, AuthUser actor) {
         StoredFile file = repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
         if (file.getStatus() != StoredFile.Status.SAFE) throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
-        boolean sharedImage = file.getPurpose() == StoredFile.Purpose.IMAGE;
-        if (!admin && !sharedImage && (actorId == null || !file.getOwnerUserId().equals(actorId))) {
-            throw new BusinessException(actorId == null ? ErrorCode.UNAUTHORIZED : ErrorCode.FORBIDDEN);
+        if (actor == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if (!fileAccessAuthorizer.canRead(file, actor)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return new Downloadable(file, storage.load(file.getStorageKey()));
     }
 
+    @Transactional(readOnly = true)
+    public Downloadable downloadPublicImage(Long id) {
+        StoredFile file = repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
+        if (file.getStatus() != StoredFile.Status.SAFE
+                || file.getPurpose() != StoredFile.Purpose.IMAGE
+                || file.getVisibility() != StoredFile.Visibility.PUBLISHED_PUBLIC) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
+        }
+        return new Downloadable(file, storage.load(file.getStorageKey()));
+    }
+
+    @Transactional
+    public PublicationResult updatePublication(Long id, boolean published, String referenceType, Long referenceId,
+                                               String reason, AuthUser actor) {
+        StoredFile file = repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
+        if (file.getStatus() != StoredFile.Status.SAFE || file.getPurpose() != StoredFile.Purpose.IMAGE) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "只有已通过安全扫描的图片可以变更公开状态");
+        }
+        StoredFile.Visibility next = published ? StoredFile.Visibility.PUBLISHED_PUBLIC : StoredFile.Visibility.PRIVATE;
+        if (file.getVisibility() == next) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "文件已处于目标公开状态");
+        }
+        file.setVisibility(next);
+        repository.save(file);
+
+        StoredFilePublicationAudit audit = new StoredFilePublicationAudit();
+        audit.setStoredFileId(file.getId());
+        audit.setAction(published ? StoredFilePublicationAudit.Action.PUBLISH : StoredFilePublicationAudit.Action.REVOKE);
+        audit.setActorUserId(actor.id());
+        audit.setReferenceType(referenceType.trim());
+        audit.setReferenceId(referenceId);
+        audit.setReason(reason.trim());
+        publicationAuditRepository.save(audit);
+        return new PublicationResult(file.getId(), file.getVisibility(),
+                published ? "/api/public/files/" + file.getId() : null);
+    }
+
     public record Downloadable(StoredFile metadata, Resource resource) {}
+
+    public record PublicationResult(Long fileId, StoredFile.Visibility visibility, String publicUrl) {}
+
+    @Transactional(readOnly = true)
+    public CleanupControlView getCleanupControl() {
+        FileCleanupControl control = cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
+                .orElseThrow(() -> new IllegalStateException("文件清理控制记录缺失"));
+        return new CleanupControlView(Boolean.TRUE.equals(control.getEnabled()), control.getUpdatedAt(),
+                control.getUpdatedByUserId(), control.getReason());
+    }
+
+    @Transactional
+    public CleanupControlView updateCleanupControl(boolean enabled, String reason, AuthUser actor) {
+        FileCleanupControl control = cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
+                .orElseGet(FileCleanupControl::new);
+        control.setEnabled(enabled);
+        control.setUpdatedByUserId(actor.id());
+        control.setReason(reason.trim());
+        control = cleanupControlRepository.save(control);
+        FileCleanupControlAudit audit = new FileCleanupControlAudit();
+        audit.setAction(enabled ? FileCleanupControlAudit.Action.RESUME : FileCleanupControlAudit.Action.PAUSE);
+        audit.setActorUserId(actor.id());
+        audit.setReason(reason.trim());
+        cleanupControlAuditRepository.save(audit);
+        meterRegistry.counter("security.file_cleanup.control_changes", "enabled", Boolean.toString(enabled)).increment();
+        return new CleanupControlView(Boolean.TRUE.equals(control.getEnabled()), control.getUpdatedAt(),
+                control.getUpdatedByUserId(), control.getReason());
+    }
+
+    public record CleanupControlView(boolean enabled, LocalDateTime updatedAt, Long updatedByUserId, String reason) {}
 
     @Scheduled(cron = "${app.upload.cleanup.cron:0 30 3 * * *}")
     @Transactional
     public void cleanupExpired() {
-        List<StoredFile> expired = repository.findTop200ByStatusInAndExpiresAtBeforeOrderByExpiresAtAsc(
-                List.of(StoredFile.Status.QUARANTINED, StoredFile.Status.REJECTED, StoredFile.Status.SAFE), LocalDateTime.now());
-        int deleted = 0;
-        for (StoredFile file : expired) {
-            if (!cleanupDryRun) {
-                storage.delete(file.getStorageKey());
-                file.setStatus(StoredFile.Status.DELETED);
-                repository.save(file);
-                deleted++;
-            }
+        if (!cleanupEnabled()) {
+            log.info("security_audit=file_cleanup skipped=disabled");
+            return;
         }
-        log.info("security_audit=file_cleanup dryRun={} candidates={} deleted={}", cleanupDryRun, expired.size(), deleted);
+        FileCleanupRun run = new FileCleanupRun();
+        run.setDryRun(cleanupDryRun);
+        run.setRunStatus(FileCleanupRun.RunStatus.RUNNING);
+        run = cleanupRunRepository.save(run);
+
+        LocalDateTime before = LocalDateTime.now();
+        LocalDateTime lastExpiresAt = null;
+        long lastId = 0L;
+        int candidates = 0;
+        int protectedCount = 0;
+        int deleted = 0;
+        int failed = 0;
+        long candidateBytes = 0L;
+        long protectedBytes = 0L;
+        long reclaimedBytes = 0L;
+        Pageable batch = PageRequest.of(0, 200);
+        boolean continueCleanup = true;
+        try {
+            while (continueCleanup && cleanupEnabled()) {
+                List<StoredFile> expired = repository.findNextExpired(
+                        List.of(StoredFile.Status.QUARANTINED, StoredFile.Status.REJECTED, StoredFile.Status.SAFE),
+                        before, lastExpiresAt, lastId, batch);
+                if (expired.isEmpty()) {
+                    break;
+                }
+                for (StoredFile file : expired) {
+                    lastExpiresAt = file.getExpiresAt();
+                    lastId = file.getId();
+                    if (!cleanupEnabled()) {
+                        continueCleanup = false;
+                        break;
+                    }
+                    candidates++;
+                    candidateBytes += file.getSizeBytes();
+                    FileReferenceChecker.ReferenceState referenceState = fileReferenceChecker.referenceState(file.getId());
+                    if (referenceState != FileReferenceChecker.ReferenceState.NONE) {
+                        protectedCount++;
+                        protectedBytes += file.getSizeBytes();
+                        auditCleanupItem(run.getId(), file, referenceState.name(), "PROTECTED", null);
+                        continue;
+                    }
+                    if (cleanupDryRun) {
+                        auditCleanupItem(run.getId(), file, referenceState.name(), "DRY_RUN", null);
+                        continue;
+                    }
+                    try {
+                        storage.delete(file.getStorageKey());
+                        file.setStatus(StoredFile.Status.DELETED);
+                        repository.save(file);
+                        deleted++;
+                        reclaimedBytes += file.getSizeBytes();
+                        auditCleanupItem(run.getId(), file, referenceState.name(), "DELETED", null);
+                    } catch (RuntimeException e) {
+                        failed++;
+                        auditCleanupItem(run.getId(), file, referenceState.name(), "FAILED", e.getClass().getSimpleName());
+                        log.warn("security_audit=file_cleanup_delete_failed fileId={} errorType={}",
+                                file.getId(), e.getClass().getSimpleName());
+                    }
+                }
+                if (expired.size() < 200) {
+                    break;
+                }
+            }
+            run.setRunStatus(FileCleanupRun.RunStatus.COMPLETED);
+        } catch (RuntimeException e) {
+            failed++;
+            run.setRunStatus(FileCleanupRun.RunStatus.FAILED);
+            log.error("security_audit=file_cleanup_run_failed errorType={}", e.getClass().getSimpleName());
+        }
+        run.setCandidateCount(candidates);
+        run.setProtectedCount(protectedCount);
+        run.setDeletedCount(deleted);
+        run.setFailedCount(failed);
+        run.setCandidateBytes(candidateBytes);
+        run.setProtectedBytes(protectedBytes);
+        run.setReclaimedBytes(reclaimedBytes);
+        run.setFinishedAt(LocalDateTime.now());
+        cleanupRunRepository.save(run);
+        meterRegistry.counter("security.file_cleanup.candidates").increment(candidates);
+        meterRegistry.counter("security.file_cleanup.protected").increment(protectedCount);
+        meterRegistry.counter("security.file_cleanup.deleted").increment(deleted);
+        meterRegistry.counter("security.file_cleanup.failed").increment(failed);
+        meterRegistry.counter("security.file_cleanup.candidate_bytes").increment(candidateBytes);
+        meterRegistry.counter("security.file_cleanup.protected_bytes").increment(protectedBytes);
+        meterRegistry.counter("security.file_cleanup.reclaimed_bytes").increment(reclaimedBytes);
+        log.info("security_audit=file_cleanup runId={} dryRun={} candidates={} protected={} deleted={} failed={} candidateBytes={} reclaimedBytes={}",
+                run.getId(), cleanupDryRun, candidates, protectedCount, deleted, failed, candidateBytes, reclaimedBytes);
+    }
+
+    private boolean cleanupEnabled() {
+        return cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
+                .map(control -> Boolean.TRUE.equals(control.getEnabled()))
+                .orElse(false);
+    }
+
+    private void auditCleanupItem(Long runId, StoredFile file, String referenceState, String action, String errorCategory) {
+        FileCleanupItemAudit audit = new FileCleanupItemAudit();
+        audit.setRunId(runId);
+        audit.setStoredFileId(file.getId());
+        audit.setFileStatus(file.getStatus().name());
+        audit.setExpiryReason(file.getExpiryReason() == null ? null : file.getExpiryReason().name());
+        audit.setReferenceState(referenceState);
+        audit.setAction(action);
+        audit.setRedactedSummary("purpose=" + file.getPurpose().name() + ";sizeBucket=" + sizeBucket(file.getSizeBytes()));
+        audit.setErrorCategory(errorCategory);
+        cleanupItemAuditRepository.save(audit);
+    }
+
+    private String sizeBucket(long bytes) {
+        if (bytes < 1_024L * 1_024L) {
+            return "lt1MiB";
+        }
+        if (bytes < 10L * 1_024L * 1_024L) {
+            return "1to10MiB";
+        }
+        return "gte10MiB";
     }
 
     private String objectKey(StoredFile.Purpose purpose) {

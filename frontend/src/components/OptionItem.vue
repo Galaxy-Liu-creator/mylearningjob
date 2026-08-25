@@ -11,8 +11,10 @@ const props = withDefaults(
     /** idle=作答中；correct=正确答案；wrong=选错的项 */
     state?: 'idle' | 'correct' | 'wrong'
     pop?: boolean
+    /** 答案查看模式：用主色标识参考答案，避免与正式判分混淆。 */
+    review?: boolean
   }>(),
-  { selected: false, multiple: false, disabled: false, state: 'idle', pop: false },
+  { selected: false, multiple: false, disabled: false, state: 'idle', pop: false, review: false },
 )
 
 const emit = defineEmits<{ toggle: [] }>()
@@ -27,13 +29,13 @@ function onClick() {
   <button
     class="option-item"
     :class="[
-      { 'is-selected': selected, 'is-disabled': disabled, 'pop-correct': pop },
+      { 'is-selected': selected, 'is-disabled': disabled, 'pop-correct': pop, 'is-review-answer': review && state === 'correct' },
       state !== 'idle' ? `is-${state}` : '',
     ]"
     type="button"
-    role="checkbox"
+    :role="multiple ? 'checkbox' : 'radio'"
     :aria-checked="selected"
-    :disabled="disabled && state === 'idle'"
+    :disabled="disabled"
     @click="onClick"
   >
     <span class="option-marker" :class="{ 'is-square': multiple }" aria-hidden="true">
@@ -44,7 +46,7 @@ function onClick() {
     </span>
     <span class="option-label" aria-hidden="true">{{ label }}.</span>
     <span class="option-content">{{ content }}</span>
-    <span v-if="state === 'correct'" class="option-state-text">正确答案</span>
+    <span v-if="state === 'correct'" class="option-state-text">{{ review ? '正确选项' : '正确答案' }}</span>
     <span v-else-if="state === 'wrong'" class="option-state-text">已选错误</span>
   </button>
 </template>
@@ -55,10 +57,11 @@ function onClick() {
   align-items: flex-start;
   gap: 12px;
   width: 100%;
-  padding: 14px 16px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-md);
+  padding: 16px 8px 16px 16px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-200);
+  border-left: 3px solid transparent;
   text-align: left;
   font-size: 15px;
   line-height: 24px;
@@ -66,12 +69,12 @@ function onClick() {
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out);
 }
 
 .option-item:hover:not(.is-disabled):not(.is-correct):not(.is-wrong) {
   background: var(--primary-50);
-  border-color: var(--primary-100);
+  border-left-color: var(--primary-500);
 }
 
 .option-marker {
@@ -113,8 +116,8 @@ function onClick() {
 
 /* 选中态 */
 .is-selected {
-  background: var(--primary-50);
-  border-color: var(--primary-600);
+  background: transparent;
+  border-left-color: var(--primary-600);
   color: var(--text-900);
 }
 
@@ -126,8 +129,8 @@ function onClick() {
 
 /* 判分：正确 */
 .is-correct {
-  background: var(--success-50);
-  border-color: var(--success-600);
+  background: transparent;
+  border-left-color: var(--success-600);
   color: var(--text-900);
   cursor: default;
 }
@@ -144,8 +147,8 @@ function onClick() {
 
 /* 判分：错误 */
 .is-wrong {
-  background: var(--danger-50);
-  border-color: var(--danger-600);
+  background: transparent;
+  border-left-color: var(--danger-600);
   cursor: default;
 }
 
@@ -157,6 +160,20 @@ function onClick() {
 
 .is-wrong .option-state-text {
   color: var(--danger-600);
+}
+
+/* 答案查看是参考信息而非判分结果，改用品牌青来区分。 */
+.is-review-answer {
+  border-left-color: var(--primary-600);
+}
+
+.is-review-answer .option-marker {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+}
+
+.is-review-answer .option-state-text {
+  color: var(--primary-700);
 }
 
 .is-disabled {

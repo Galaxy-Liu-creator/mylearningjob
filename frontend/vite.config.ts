@@ -39,10 +39,6 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
-      '/upload': {
-        target: apiTarget,
-        changeOrigin: true,
-      },
     },
   },
   test: {

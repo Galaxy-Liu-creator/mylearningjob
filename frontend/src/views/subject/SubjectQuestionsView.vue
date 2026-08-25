@@ -40,8 +40,9 @@
           </p>
         </div>
         <div class="set-card-actions">
-          <el-button type="primary" :loading="startingId === set.taskId" @click="beginPractice(set)">开始做题</el-button>
-          <el-button text @click="browse(set)">查看答案</el-button>
+          <el-button type="primary" :loading="startingId === set.taskId" @click="beginPractice(set)">完整练习</el-button>
+          <el-button @click="openSetRandom(set)">随机练习</el-button>
+          <el-button text :loading="reviewingId === set.taskId" @click="browse(set)">查看答案</el-button>
         </div>
       </li>
     </ul>
@@ -75,6 +76,7 @@ const subjectId = () => Number(route.params.subjectId)
 const loading = ref(false)
 const sets = ref<QuestionSetVO[]>([])
 const startingId = ref<number | null>(null)
+const reviewingId = ref<number | null>(null)
 
 onMounted(loadSets)
 
@@ -90,20 +92,10 @@ async function loadSets() {
 }
 
 async function beginPractice(set: QuestionSetVO) {
-  if (practiceStore.hasActiveSession) {
-    try {
-      await ElMessageBox.confirm('当前有未完成的练习，开始新练习将覆盖进度，是否继续？', '提示', {
-        confirmButtonText: '开始新练习',
-        cancelButtonText: '取消',
-        type: 'warning',
-      })
-    } catch {
-      return
-    }
-  }
+  if (!(await confirmReplaceActiveSession())) return
   startingId.value = set.taskId
   try {
-    await practiceStore.startSet(set.taskId, set.name)
+    await practiceStore.startSet(set.taskId, set.name, subjectId())
     router.push('/practice')
   } catch (e: any) {
     ElMessage.error(e?.message || '开始做题失败')
@@ -112,8 +104,36 @@ async function beginPractice(set: QuestionSetVO) {
   }
 }
 
-function browse(set: QuestionSetVO) {
-  router.push({ path: `/subjects/${subjectId()}/sets/${set.taskId}` })
+function openSetRandom(set: QuestionSetVO) {
+  router.push({ path: `/subjects/${subjectId()}/practice`, query: { setId: String(set.taskId) } })
+}
+
+async function browse(set: QuestionSetVO) {
+  if (!(await confirmReplaceActiveSession())) return
+  reviewingId.value = set.taskId
+  try {
+    // 答案查看复用练习界面；store 会预选客观题正确答案，并阻止任何提交写入。
+    await practiceStore.startSetAnswerReview(set.taskId, set.name, subjectId())
+    router.push('/practice')
+  } catch (e: any) {
+    ElMessage.error(e?.message || '打开答案查看失败')
+  } finally {
+    reviewingId.value = null
+  }
+}
+
+async function confirmReplaceActiveSession(): Promise<boolean> {
+  if (!practiceStore.hasActiveSession) return true
+  try {
+    await ElMessageBox.confirm('当前有未完成的练习，开始新内容将覆盖进度，是否继续？', '提示', {
+      confirmButtonText: '继续',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+    return true
+  } catch {
+    return false
+  }
 }
 
 function handleUpload() {

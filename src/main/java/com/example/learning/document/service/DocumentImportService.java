@@ -90,30 +90,6 @@ public class DocumentImportService {
     /** 正在后台抽取的任务，防重复触发 */
     private final Set<Long> runningExtractions = ConcurrentHashMap.newKeySet();
 
-    /**
-     * 创建导入任务
-     */
-    @Transactional
-    public DocumentImportTask createTask(String fileName, String fileUrl, ImportType importType,
-                                          Long subjectId, Long categoryId) {
-        return createTask(fileName, fileUrl, importType, subjectId, categoryId, null);
-    }
-
-    @Transactional
-    public DocumentImportTask createTask(String fileName, String fileUrl, ImportType importType,
-                                          Long subjectId, Long categoryId, Long ownerUserId) {
-        DocumentImportTask task = new DocumentImportTask();
-        task.setFileName(fileName);
-        task.setFileUrl(fileUrl);
-        task.setImportType(importType);
-        task.setSubjectId(subjectId);
-        task.setCategoryId(categoryId);
-        task.setOwnerUserId(ownerUserId);
-        task.setStatus(TaskStatus.UPLOADED);
-
-        return taskRepository.save(task);
-    }
-
     @Transactional
     public DocumentImportTask createTask(String fileName, Long storedFileId, ImportType importType,
                                          Long subjectId, Long categoryId, Long ownerUserId) {
@@ -123,7 +99,6 @@ public class DocumentImportService {
         DocumentImportTask task = new DocumentImportTask();
         task.setFileName(fileName == null || fileName.isBlank() ? stored.getOriginalName() : fileName);
         task.setStoredFileId(stored.getId());
-        task.setFileUrl("/api/files/" + stored.getId() + "/download");
         task.setFileType(stored.getDetectedMediaType());
         task.setImportType(importType);
         task.setSubjectId(subjectId);
@@ -136,26 +111,13 @@ public class DocumentImportService {
         return saved;
     }
 
-    /**
-     * 解析文档。
-     * 注意：不加 @Transactional —— 失败时需要把 FAILED 状态落库，
-     * 若整个方法在一个事务里，抛异常会连同状态更新一起回滚。
-     */
-    void parseDocument(Long taskId, String uploadDir) {
-        DocumentImportTask task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
-        Path filePath = resolveUploadPath(uploadDir, task.getFileUrl());
-
-        parseAtPath(task, filePath, task.getOwnerUserId());
-    }
-
-    public void parseDocument(Long taskId, Long actorId, boolean admin) {
-        DocumentImportTask task = getTaskForActor(taskId, actorId, admin);
+    public void parseDocument(Long taskId, Long actorId, boolean reviewerOrAdmin) {
+        DocumentImportTask task = getTaskForActor(taskId, actorId, reviewerOrAdmin);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "旧版文件引用不能继续解析，请重新上传");
         }
         StoredFile stored = storedFileService.requireSafe(task.getStoredFileId(), actorId,
-                StoredFile.Purpose.IMPORT_DOCUMENT, admin);
+                StoredFile.Purpose.IMPORT_DOCUMENT, reviewerOrAdmin);
         parseAtPath(task, fileStorage.path(stored.getStorageKey()), actorId);
     }
 
@@ -188,27 +150,6 @@ public class DocumentImportService {
         }
     }
 
-    static Path resolveUploadPath(String uploadDir, String fileUrl) {
-        if (fileUrl == null || !fileUrl.startsWith("/upload/")) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
-        }
-
-        String relativeValue = fileUrl.substring("/upload/".length()).replace('\\', '/');
-        Path relativePath;
-        try {
-            relativePath = Path.of(relativeValue).normalize();
-        } catch (RuntimeException e) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
-        }
-
-        Path uploadRoot = Path.of(uploadDir).toAbsolutePath().normalize();
-        Path resolved = uploadRoot.resolve(relativePath).normalize();
-        if (relativeValue.isBlank() || relativePath.isAbsolute() || !resolved.startsWith(uploadRoot)) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "文件地址非法");
-        }
-        return resolved;
-    }
-
     /**
      * 触发 AI 抽取前的校验与状态落库（同步执行，HTTP 响应立即可见 AI_EXTRACTING 状态）。
      */
@@ -228,8 +169,11 @@ public class DocumentImportService {
         taskRepository.save(task);
     }
 
-    public void prepareAiExtract(Long taskId, Long actorId, boolean admin) {
-        getTaskForActor(taskId, actorId, admin);
+    public void prepareAiExtract(Long taskId, Long actorId, boolean reviewerOrAdmin) {
+        DocumentImportTask task = getTaskForActor(taskId, actorId, reviewerOrAdmin);
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能继续抽取");
+        }
         prepareAiExtract(taskId);
         audit(taskId, actorId, "AI_EXTRACT_START", null, "AI_EXTRACTING");
     }
@@ -435,9 +379,9 @@ public class DocumentImportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
     }
 
-    public DocumentImportTask getTaskForActor(Long taskId, Long actorUserId, boolean admin) {
+    public DocumentImportTask getTaskForActor(Long taskId, Long actorUserId, boolean reviewerOrAdmin) {
         DocumentImportTask task = getTask(taskId);
-        if (!admin && (task.getOwnerUserId() == null || !task.getOwnerUserId().equals(actorUserId))) {
+        if (!reviewerOrAdmin && (task.getOwnerUserId() == null || !task.getOwnerUserId().equals(actorUserId))) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return task;
@@ -450,16 +394,19 @@ public class DocumentImportService {
         return taskRepository.findBySubjectIdOrderByCreatedAtDesc(subjectId);
     }
 
-    public List<DocumentImportTask> getTasksBySubjectForActor(Long subjectId, Long actorUserId, boolean admin) {
-        return admin
+    public List<DocumentImportTask> getTasksBySubjectForActor(Long subjectId, Long actorUserId, boolean reviewerOrAdmin) {
+        return reviewerOrAdmin
                 ? getTasksBySubject(subjectId)
                 : taskRepository.findBySubjectIdAndOwnerUserIdOrderByCreatedAtDesc(subjectId, actorUserId);
     }
 
     @Transactional
-    public DocumentImportTask updatePreview(Long taskId, Long actorUserId, boolean admin,
+    public DocumentImportTask updatePreview(Long taskId, Long actorUserId, boolean reviewerOrAdmin,
                                             Long expectedVersion, String aiResult) {
-        DocumentImportTask task = getTaskForActor(taskId, actorUserId, admin);
+        DocumentImportTask task = getTaskForActor(taskId, actorUserId, reviewerOrAdmin);
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能修改预览");
+        }
         if (task.getStatus() != TaskStatus.REVIEWING) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核任务可以修改预览");
         }
@@ -484,6 +431,9 @@ public class DocumentImportService {
     @Transactional
     public void markAsPublished(Long taskId, Long reviewerId) {
         DocumentImportTask task = getTask(taskId);
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
+        }
         if (task.getStatus() != TaskStatus.REVIEWING) {
             throw new BusinessException(ErrorCode.CONFLICT, "任务状态已变化，不能重复发布");
         }
@@ -496,6 +446,9 @@ public class DocumentImportService {
 
     void markAsPublished(Long taskId) {
         DocumentImportTask task = getTask(taskId);
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
+        }
         task.setStatus(TaskStatus.PUBLISHED);
         taskRepository.save(task);
     }
@@ -504,5 +457,18 @@ public class DocumentImportService {
         if (auditService != null && actorId != null) {
             auditService.record(taskId, actorId, action, before, after, null);
         }
+    }
+
+    /** 前端仅用于可见性，任何写操作仍由服务层进行权限与状态校验。 */
+    public TaskCapabilities capabilities(DocumentImportTask task, com.example.learning.security.AuthUser actor) {
+        boolean reviewerOrAdmin = "ROLE_REVIEWER".equals(actor.role()) || "ROLE_ADMIN".equals(actor.role());
+        boolean owner = task.getOwnerUserId() != null && task.getOwnerUserId().equals(actor.id());
+        boolean legacyFrozen = task.getStoredFileId() == null;
+        boolean reviewing = task.getStatus() == TaskStatus.REVIEWING;
+        return new TaskCapabilities(!legacyFrozen && reviewing && (owner || reviewerOrAdmin),
+                !legacyFrozen && reviewing && reviewerOrAdmin, legacyFrozen);
+    }
+
+    public record TaskCapabilities(boolean canEdit, boolean canPublish, boolean legacyFrozen) {
     }
 }

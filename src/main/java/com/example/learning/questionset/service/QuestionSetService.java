@@ -8,10 +8,12 @@ import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.dto.QuestionDetailVO;
+import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.question.service.QuestionService;
 import com.example.learning.questionset.dto.AdminQuestionSetVO;
 import com.example.learning.questionset.dto.QuestionSetVO;
+import com.example.learning.questionset.dto.QuestionTypeCountVO;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +45,7 @@ public class QuestionSetService {
                         subjectId, ImportType.QUESTION_BANK, TaskStatus.PUBLISHED);
         List<QuestionSetVO> sets = new ArrayList<>();
         for (DocumentImportTask t : tasks) {
-            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getFileUrl());
+            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getQuestionSourceKey());
             if (count > 0) {
                 sets.add(new QuestionSetVO(t.getId(), t.getFileName(), count, t.getCreatedAt()));
             }
@@ -53,7 +57,25 @@ public class QuestionSetService {
     public List<QuestionDetailVO> setQuestions(Long taskId, String mode, Long userId) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
         boolean includeAnswers = "view".equalsIgnoreCase(mode);
-        return questionService.detailsBySourceFileUrl(userId, task.getFileUrl(), includeAnswers);
+        return questionService.detailsBySourceFileUrl(userId, task.getQuestionSourceKey(), includeAnswers);
+    }
+
+    /** 随机练习配置所需的题型可用量；始终返回四种题型，前端可据此禁用空题型。 */
+    public List<QuestionTypeCountVO> questionTypeCounts(Long taskId) {
+        DocumentImportTask task = requirePublishedQuestionBank(taskId);
+        Map<QuestionType, Long> counts = new EnumMap<>(QuestionType.class);
+        for (Object[] row : questionRepository.countGroupByTypeAndStatusAndSourceFileUrl(1, task.getQuestionSourceKey())) {
+            counts.put((QuestionType) row[0], ((Number) row[1]).longValue());
+        }
+        return Arrays.stream(QuestionType.values())
+                .map(type -> new QuestionTypeCountVO(type, counts.getOrDefault(type, 0L)))
+                .toList();
+    }
+
+    /** 从已发布套题内按题量及题型随机抽取，不暴露答案。 */
+    public List<QuestionDetailVO> randomSetQuestions(Long taskId, String types, int count, Long userId) {
+        DocumentImportTask task = requirePublishedQuestionBank(taskId);
+        return questionService.randomBySourceFileUrl(userId, task.getQuestionSourceKey(), types, count);
     }
 
     /** admin 套题选择器：全部已发布题库套题（含 0 题），带学科名 */
@@ -65,7 +87,7 @@ public class QuestionSetService {
                 .stream().collect(Collectors.toMap(Subject::getId, Subject::getName));
         List<AdminQuestionSetVO> result = new ArrayList<>();
         for (DocumentImportTask t : tasks) {
-            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getFileUrl());
+            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getQuestionSourceKey());
             result.add(new AdminQuestionSetVO(t.getId(), t.getFileName(), t.getSubjectId(),
                     t.getSubjectId() == null ? "" : subjectNames.getOrDefault(t.getSubjectId(), ""), count));
         }
@@ -92,9 +114,9 @@ public class QuestionSetService {
     public void deleteSet(Long taskId, boolean deleteQuestions) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
         if (deleteQuestions) {
-            questionRepository.softDeleteBySourceFileUrl(task.getFileUrl());
+            questionRepository.softDeleteBySourceFileUrl(task.getQuestionSourceKey());
         } else {
-            questionRepository.clearSourceFileUrl(task.getFileUrl());
+            questionRepository.clearSourceFileUrl(task.getQuestionSourceKey());
         }
         taskRepository.delete(task);
     }

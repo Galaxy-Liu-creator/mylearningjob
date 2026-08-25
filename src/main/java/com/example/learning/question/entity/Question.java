@@ -60,6 +60,10 @@ public class Question {
     @Column(name = "source_file_url", length = 500)
     private String sourceFileUrl;
 
+    /** 新文件存储模型的来源文件标识；旧 sourceFileUrl 仍在兼容期保留。 */
+    @Column(name = "source_stored_file_id")
+    private Long sourceStoredFileId;
+
     /** 来源页码 */
     @Column(name = "source_page")
     private Integer sourcePage;

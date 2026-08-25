@@ -14,7 +14,6 @@ public record ImportTaskVO(
         Long reviewerUserId,
         Long storedFileId,
         String fileName,
-        String fileUrl,
         String fileType,
         ImportType importType,
         Long subjectId,
@@ -23,6 +22,9 @@ public record ImportTaskVO(
         String errorMessage,
         String aiResult,
         Long version,
+        boolean canEdit,
+        boolean canPublish,
+        boolean legacyFrozen,
         LocalDateTime publishedAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt

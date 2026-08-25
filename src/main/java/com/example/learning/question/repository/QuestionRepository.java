@@ -40,6 +40,11 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     /** 套题题目数：统计某来源文件下的启用题目数 */
     long countByStatusAndSourceFileUrl(Integer status, String sourceFileUrl);
 
+    /** 套题随机练习配置：按题型统计该套题内的启用题目数量。 */
+    @Query("select q.type, count(q) from Question q where q.status = :status and q.sourceFileUrl = :sourceFileUrl group by q.type")
+    List<Object[]> countGroupByTypeAndStatusAndSourceFileUrl(@Param("status") Integer status,
+                                                             @Param("sourceFileUrl") String sourceFileUrl);
+
     /** 学科维度过滤：取分类集合下全部题目 id（含软删，用于错题/记录回溯） */
     @Query("select q.id from Question q where q.categoryId in :categoryIds")
     List<Long> findIdsByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
@@ -53,4 +58,6 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     @Modifying
     @Query("update Question q set q.status = 0 where q.sourceFileUrl = :url and q.status = 1")
     int softDeleteBySourceFileUrl(@Param("url") String url);
+
+    boolean existsBySourceStoredFileId(Long storedFileId);
 }

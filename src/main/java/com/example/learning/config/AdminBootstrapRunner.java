@@ -42,7 +42,7 @@ public class AdminBootstrapRunner implements CommandLineRunner {
         if (!username.matches("^[A-Za-z0-9]{4,20}$")) {
             throw new IllegalStateException("ADMIN_BOOTSTRAP_USERNAME 必须为4-20位字母或数字");
         }
-        passwordPolicyService.validatePrivilegedPassword(password, username);
+        passwordPolicyService.validatePrivilegedPassword(password, username, null, null);
 
         User admin = new User();
         admin.setUsername(username);

@@ -4,6 +4,7 @@ import com.example.learning.common.result.Result;
 import com.example.learning.question.dto.QuestionDetailVO;
 import com.example.learning.questionset.dto.AdminQuestionSetVO;
 import com.example.learning.questionset.dto.QuestionSetVO;
+import com.example.learning.questionset.dto.QuestionTypeCountVO;
 import com.example.learning.questionset.dto.RenameSetDTO;
 import com.example.learning.questionset.service.QuestionSetService;
 import com.example.learning.security.SecurityUtils;
@@ -37,6 +38,21 @@ public class QuestionSetController {
             @PathVariable Long taskId,
             @RequestParam(required = false, defaultValue = "practice") String mode) {
         return Result.ok(questionSetService.setQuestions(taskId, mode, SecurityUtils.currentUserId()));
+    }
+
+    /** 套题随机练习配置：各题型可用题量。 */
+    @GetMapping("/api/question-sets/{taskId}/question-type-counts")
+    public Result<List<QuestionTypeCountVO>> questionTypeCounts(@PathVariable Long taskId) {
+        return Result.ok(questionSetService.questionTypeCounts(taskId));
+    }
+
+    /** 从一套已发布题库内按题型随机抽取指定数量的练习题，不返回答案。 */
+    @GetMapping("/api/question-sets/{taskId}/random")
+    public Result<List<QuestionDetailVO>> randomSetQuestions(
+            @PathVariable Long taskId,
+            @RequestParam(required = false) String types,
+            @RequestParam int count) {
+        return Result.ok(questionSetService.randomSetQuestions(taskId, types, count, SecurityUtils.currentUserId()));
     }
 
     /** admin 套题选择器 */

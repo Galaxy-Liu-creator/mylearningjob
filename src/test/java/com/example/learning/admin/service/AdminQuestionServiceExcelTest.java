@@ -28,10 +28,14 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -272,11 +276,11 @@ class AdminQuestionServiceExcelTest {
     }
 
     @Test
-    void importExcel_withPublishedSet_assignsSourceFileUrl() {
+    void importExcel_withPublishedSet_assignsStoredFileSource() {
         stubExistingCategory("第一章", 10L);
         DocumentImportTask task = new DocumentImportTask();
         task.setId(7L);
-        task.setFileUrl("/upload/set.pdf");
+        task.setStoredFileId(88L);
         task.setImportType(ImportType.QUESTION_BANK);
         task.setStatus(TaskStatus.PUBLISHED);
         task.setSubjectId(null); // 无学科时不做分类对齐
@@ -288,7 +292,8 @@ class AdminQuestionServiceExcelTest {
         assertEquals(1, result.successCount());
         ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
         verify(questionRepository).save(captor.capture());
-        assertEquals("/upload/set.pdf", captor.getValue().getSourceFileUrl());
+        assertEquals("stored-file:88", captor.getValue().getSourceFileUrl());
+        assertEquals(88L, captor.getValue().getSourceStoredFileId());
         assertEquals(10L, captor.getValue().getCategoryId());
     }
 
@@ -328,5 +333,55 @@ class AdminQuestionServiceExcelTest {
         assertEquals("导出的判断题", rows.get(0).getContent());
         assertEquals("T", rows.get(0).getAnswer());
         assertEquals(3, rows.get(0).getDifficulty());
+    }
+
+    @Test
+    void exportExcel_sanitizesFormulaPrefixesWithoutFormulaNodes() throws Exception {
+        Question question = new Question();
+        question.setId(1L);
+        question.setCategoryId(10L);
+        question.setType(QuestionType.JUDGE);
+        question.setContent("\t=SUM(A1:A2)");
+        question.setAnswer("T");
+        question.setReferenceAnswer(" @cmd");
+        question.setAnalysis("-42");
+        question.setDifficulty(3);
+        question.setStatus(1);
+        when(questionRepository.findAll()).thenReturn(List.of(question));
+        when(optionRepository.findByQuestionIdInOrderByLabelAsc(anyList())).thenReturn(List.of());
+        when(categoryRepository.findAllById(Set.of(10L)))
+                .thenReturn(List.of(category(10L, "+第一章", 1L)));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        service.exportExcel(null, response);
+
+        List<QuestionExcelRow> rows = FastExcel
+                .read(new ByteArrayInputStream(response.getContentAsByteArray()))
+                .head(QuestionExcelRow.class)
+                .sheet()
+                .doReadSync();
+        assertEquals("'\t=SUM(A1:A2)", rows.get(0).getContent());
+        assertEquals("'+第一章", rows.get(0).getCategory());
+        assertEquals("' @cmd", rows.get(0).getReferenceAnswer());
+        assertEquals("'-42", rows.get(0).getAnalysis());
+
+        Path workbook = Files.createTempFile("question-export-", ".xlsx");
+        try {
+            Files.write(workbook, response.getContentAsByteArray());
+            try (ZipFile zip = new ZipFile(workbook.toFile())) {
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    java.util.zip.ZipEntry entry = entries.nextElement();
+                    if (entry.getName().startsWith("xl/worksheets/") && entry.getName().endsWith(".xml")) {
+                        try (var input = zip.getInputStream(entry)) {
+                            String xml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                            assertFalse(xml.contains("<f"), "XLSX 不应包含公式节点");
+                        }
+                    }
+                }
+            }
+        } finally {
+            Files.deleteIfExists(workbook);
+        }
     }
 }

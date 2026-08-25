@@ -2,8 +2,10 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.user.dto.BindingChannel;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -28,24 +30,43 @@ public class VerifyCodeService {
 
     private final StringRedisTemplate redisTemplate;
     private final com.example.learning.user.service.sender.CodeSender codeSender;
+    private final SecurityRateLimiter securityRateLimiter;
     private final SecureRandom random = new SecureRandom();
 
+    @Autowired
     public VerifyCodeService(StringRedisTemplate redisTemplate,
-                             com.example.learning.user.service.sender.CodeSender codeSender) {
+                             com.example.learning.user.service.sender.CodeSender codeSender,
+                             SecurityRateLimiter securityRateLimiter) {
         this.redisTemplate = redisTemplate;
         this.codeSender = codeSender;
+        this.securityRateLimiter = securityRateLimiter;
+    }
+
+    /** 保留原构造器以兼容现有纯单元测试。 */
+    public VerifyCodeService(StringRedisTemplate redisTemplate,
+                             com.example.learning.user.service.sender.CodeSender codeSender) {
+        this(redisTemplate, codeSender, null);
     }
 
     /** 发送验证码：60s 冷却（setIfAbsent 原子占位），重置错误计数 */
     public void send(BindingChannel channel, String target) {
-        Boolean acquired = redisTemplate.opsForValue()
-                .setIfAbsent(COOLDOWN_KEY.formatted(channel, target), "1", COOLDOWN_TTL);
+        Boolean acquired;
+        try {
+            acquired = redisTemplate.opsForValue()
+                    .setIfAbsent(COOLDOWN_KEY.formatted(channel, target), "1", COOLDOWN_TTL);
+        } catch (RuntimeException exception) {
+            throw redisUnavailable("verification_code_send", exception);
+        }
         if (!Boolean.TRUE.equals(acquired)) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS);
         }
         String code = "%06d".formatted(random.nextInt(1_000_000));
-        redisTemplate.opsForValue().set(CODE_KEY.formatted(channel, target), code, CODE_TTL);
-        redisTemplate.delete(TRIES_KEY.formatted(channel, target));
+        try {
+            redisTemplate.opsForValue().set(CODE_KEY.formatted(channel, target), code, CODE_TTL);
+            redisTemplate.delete(TRIES_KEY.formatted(channel, target));
+        } catch (RuntimeException exception) {
+            throw redisUnavailable("verification_code_send", exception);
+        }
         codeSender.send(channel, target, code);
     }
 
@@ -53,21 +74,43 @@ public class VerifyCodeService {
     public void verify(BindingChannel channel, String target, String code) {
         String codeKey = CODE_KEY.formatted(channel, target);
         String triesKey = TRIES_KEY.formatted(channel, target);
-        String stored = redisTemplate.opsForValue().get(codeKey);
+        String stored;
+        try {
+            stored = redisTemplate.opsForValue().get(codeKey);
+        } catch (RuntimeException exception) {
+            throw redisUnavailable("verification_code_verify", exception);
+        }
         if (stored == null || !stored.equals(code)) {
             if (stored != null) {
-                Long tries = redisTemplate.opsForValue().increment(triesKey);
-                if (tries != null && tries == 1L) {
-                    redisTemplate.expire(triesKey, CODE_TTL);
-                }
-                if (tries != null && tries >= MAX_TRIES) {
-                    redisTemplate.delete(codeKey);
-                    redisTemplate.delete(triesKey);
+                try {
+                    Long tries = redisTemplate.opsForValue().increment(triesKey);
+                    if (tries != null && tries == 1L) {
+                        redisTemplate.expire(triesKey, CODE_TTL);
+                    }
+                    if (tries != null && tries >= MAX_TRIES) {
+                        redisTemplate.delete(codeKey);
+                        redisTemplate.delete(triesKey);
+                    }
+                } catch (RuntimeException exception) {
+                    throw redisUnavailable("verification_code_verify", exception);
                 }
             }
             throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
         }
-        redisTemplate.delete(codeKey);
-        redisTemplate.delete(triesKey);
+        try {
+            redisTemplate.delete(codeKey);
+            redisTemplate.delete(triesKey);
+        } catch (RuntimeException exception) {
+            throw redisUnavailable("verification_code_verify", exception);
+        }
+    }
+
+    private BusinessException redisUnavailable(String operation, RuntimeException exception) {
+        if (securityRateLimiter != null) {
+            return securityRateLimiter.unavailable(operation, exception);
+        }
+        log.warn("verification-code Redis unavailable operation={} errorType={}", operation,
+                exception.getClass().getSimpleName());
+        return new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE);
     }
 }

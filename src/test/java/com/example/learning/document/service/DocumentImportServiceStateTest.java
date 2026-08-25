@@ -8,6 +8,10 @@ import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.file.entity.StoredFile;
+import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.service.StoredFileService;
+import com.example.learning.security.AuthUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +36,8 @@ import static org.mockito.Mockito.*;
 class DocumentImportServiceStateTest {
 
     private static final Long TASK_ID = 1L;
-    private static final String UPLOAD_DIR = "/data/upload";
+    private static final Long OWNER_ID = 10L;
+    private static final Long FILE_ID = 101L;
 
     @Mock
     private DocumentImportTaskRepository taskRepository;
@@ -46,20 +51,31 @@ class DocumentImportServiceStateTest {
     @Mock
     private AiExtractionService aiExtractionService;
 
+    @Mock
+    private StoredFileService storedFileService;
+
+    @Mock
+    private FileStorage fileStorage;
+
+    @Mock
+    private ImportTaskAuditService auditService;
+
     private DocumentImportService service;
 
     @BeforeEach
     void setUp() {
         // 同步执行器：分块并行逻辑退化为顺序执行，保证 Mockito 桩按序命中
         service = new DocumentImportService(taskRepository, chunkRepository,
-                parserService, aiExtractionService, new ObjectMapper(), Runnable::run);
+                parserService, aiExtractionService, new ObjectMapper(), Runnable::run,
+                storedFileService, fileStorage, auditService);
     }
 
     private DocumentImportTask uploadedTask() {
         DocumentImportTask task = new DocumentImportTask();
         task.setId(TASK_ID);
         task.setFileName("讲义.pdf");
-        task.setFileUrl("/upload/doc.pdf");
+        task.setStoredFileId(FILE_ID);
+        task.setOwnerUserId(OWNER_ID);
         task.setImportType(ImportType.QUESTION_BANK);
         task.setStatus(TaskStatus.UPLOADED);
         return task;
@@ -69,17 +85,21 @@ class DocumentImportServiceStateTest {
 
     @Test
     void createTask_initialStatusIsUploaded() {
+        StoredFile stored = storedFile();
+        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
         when(taskRepository.save(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DocumentImportTask created = service.createTask("讲义.pdf", "/upload/doc.pdf",
-                ImportType.QUESTION_BANK, 5L, 10L);
+        DocumentImportTask created = service.createTask("讲义.pdf", FILE_ID,
+                ImportType.QUESTION_BANK, 5L, 10L, OWNER_ID);
 
         assertEquals(TaskStatus.UPLOADED, created.getStatus());
         assertEquals("讲义.pdf", created.getFileName());
-        assertEquals("/upload/doc.pdf", created.getFileUrl());
+        assertEquals(FILE_ID, created.getStoredFileId());
         assertEquals(ImportType.QUESTION_BANK, created.getImportType());
         assertEquals(5L, created.getSubjectId());
         assertEquals(10L, created.getCategoryId());
+        verify(storedFileService).retain(FILE_ID, OWNER_ID);
     }
 
     // ===== parseDocument =====
@@ -88,10 +108,10 @@ class DocumentImportServiceStateTest {
     void parseDocument_success_advancesToAiExtractingAndStoresText() {
         DocumentImportTask task = uploadedTask();
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
-        String expectedPath = Path.of(UPLOAD_DIR).toAbsolutePath().normalize().resolve("doc.pdf").toString();
+        String expectedPath = mockStoredFilePath();
         when(parserService.parseDocument(expectedPath)).thenReturn("解析出的正文");
 
-        service.parseDocument(TASK_ID, UPLOAD_DIR);
+        service.parseDocument(TASK_ID, OWNER_ID, false);
 
         assertEquals(TaskStatus.AI_EXTRACTING, task.getStatus());
         assertEquals("解析出的正文", task.getExtractedText());
@@ -104,10 +124,11 @@ class DocumentImportServiceStateTest {
     void parseDocument_parserFails_marksFailedWithErrorMessageAndThrows() {
         DocumentImportTask task = uploadedTask();
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        mockStoredFilePath();
         when(parserService.parseDocument(anyString())).thenThrow(new RuntimeException("文件损坏"));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+                () -> service.parseDocument(TASK_ID, OWNER_ID, false));
 
         assertEquals(ErrorCode.PARSE_FAILED, ex.getErrorCode());
         assertEquals(TaskStatus.FAILED, task.getStatus());
@@ -123,23 +144,24 @@ class DocumentImportServiceStateTest {
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+                () -> service.parseDocument(TASK_ID, OWNER_ID, false));
 
         assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
         verifyNoInteractions(parserService);
     }
 
     @Test
-    void parseDocument_pathTraversal_isRejectedBeforeParserAccess() {
+    void parseDocument_legacyTask_isFrozenBeforeStorageAccess() {
         DocumentImportTask task = uploadedTask();
-        task.setFileUrl("/upload/../../application.yml");
+        task.setStoredFileId(null);
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.parseDocument(TASK_ID, UPLOAD_DIR));
+                () -> service.parseDocument(TASK_ID, OWNER_ID, false));
 
-        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
+        assertEquals(ErrorCode.INVALID_OPERATION, ex.getErrorCode());
         verifyNoInteractions(parserService);
+        verifyNoInteractions(fileStorage);
     }
 
     @Test
@@ -235,5 +257,39 @@ class DocumentImportServiceStateTest {
                 () -> service.getTask(TASK_ID));
 
         assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void capabilitiesDistinguishOwnerReviewerAndFrozenTasks() {
+        DocumentImportTask task = uploadedTask();
+        task.setStatus(TaskStatus.REVIEWING);
+        AuthUser owner = new AuthUser(OWNER_ID, "owner", "ROLE_USER", "jti", null);
+        AuthUser reviewer = new AuthUser(11L, "reviewer", "ROLE_REVIEWER", "jti", null);
+        AuthUser other = new AuthUser(12L, "other", "ROLE_USER", "jti", null);
+
+        assertEquals(new DocumentImportService.TaskCapabilities(true, false, false), service.capabilities(task, owner));
+        assertEquals(new DocumentImportService.TaskCapabilities(true, true, false), service.capabilities(task, reviewer));
+        assertEquals(new DocumentImportService.TaskCapabilities(false, false, false), service.capabilities(task, other));
+
+        task.setStoredFileId(null);
+        assertEquals(new DocumentImportService.TaskCapabilities(false, false, true), service.capabilities(task, reviewer));
+    }
+
+    private StoredFile storedFile() {
+        StoredFile stored = new StoredFile();
+        stored.setId(FILE_ID);
+        stored.setOriginalName("讲义.pdf");
+        stored.setStorageKey("import/secure-doc.pdf");
+        stored.setDetectedMediaType("application/pdf");
+        return stored;
+    }
+
+    private String mockStoredFilePath() {
+        StoredFile stored = storedFile();
+        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
+        Path path = Path.of("/secure/import/secure-doc.pdf");
+        when(fileStorage.path(stored.getStorageKey())).thenReturn(path);
+        return path.toString();
     }
 }

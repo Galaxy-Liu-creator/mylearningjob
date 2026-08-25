@@ -112,7 +112,7 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="100" align="center" fixed="right">
+                <el-table-column v-if="canEdit" label="操作" width="100" align="center" fixed="right">
                   <template #default="{ row }">
                     <el-button
                       link
@@ -153,6 +153,7 @@
                 <div class="block-card-header">
                   <h3 class="block-card-title">{{ block.title }}</h3>
                   <el-button
+                    v-if="canEdit"
                     link
                     type="primary"
                     size="small"
@@ -209,10 +210,10 @@
       <div class="action-bar">
         <el-button size="large" @click="goBack">返回</el-button>
         <el-button
+          v-if="canPublish"
           type="primary"
           size="large"
           :loading="publishing"
-          :disabled="!canPublish"
           @click="handlePublish"
           class="publish-btn"
         >
@@ -539,9 +540,8 @@ const editingBlock = ref<Block | null>(null)
 const editingBlockTarget = ref<Block | null>(null)
 
 // 计算属性
-const canPublish = computed(() => {
-  return task.value?.status === 'REVIEWING'
-})
+const canEdit = computed(() => task.value?.canEdit === true)
+const canPublish = computed(() => task.value?.canPublish === true)
 
 // 生命周期
 onMounted(() => {
@@ -641,6 +641,7 @@ const getQuestionTypeColor = (type: string) => {
 
 // 编辑题目相关函数
 const editQuestion = (chapter: Chapter, question: QuestionDraft) => {
+  if (!canEdit.value) return
   editingChapter.value = chapter
   editingQuestionTarget.value = question
   const draft: QuestionDraft = JSON.parse(JSON.stringify(question))
@@ -664,7 +665,7 @@ const closeEditQuestionDialog = () => {
 }
 
 const saveQuestion = () => {
-  if (!editingQuestion.value || !editingChapter.value) return
+  if (!canEdit.value || !editingQuestion.value || !editingChapter.value) return
 
   // 找到原始题目并更新
   if (editingQuestionTarget.value) {
@@ -715,6 +716,7 @@ const removeKnowledgePoint = (index: number) => {
 
 // 编辑知识板块相关函数
 const editBlock = (block: Block) => {
+  if (!canEdit.value) return
   editingBlockTarget.value = block
   const draft: Block = JSON.parse(JSON.stringify(block))
 
@@ -733,7 +735,7 @@ const closeEditBlockDialog = () => {
 }
 
 const saveBlock = () => {
-  if (!editingBlock.value || !learningResourceData.value) return
+  if (!canEdit.value || !editingBlock.value || !learningResourceData.value) return
 
   // 找到原始板块并更新
   if (editingBlockTarget.value) {
@@ -746,6 +748,7 @@ const saveBlock = () => {
 
 // 发布任务
 const handlePublish = async () => {
+  if (!canPublish.value) return
   try {
     await ElMessageBox.confirm(
       '确认发布此导入任务吗？发布后将创建题目或学习资源。',
@@ -768,7 +771,7 @@ const handlePublish = async () => {
         updatedResult = learningResourceData.value
       }
 
-      if (updatedResult) {
+      if (updatedResult && canEdit.value) {
         task.value = await updateTaskPreview(
           task.value.id,
           JSON.stringify(updatedResult),

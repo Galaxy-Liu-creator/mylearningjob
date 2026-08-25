@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Bold,
@@ -40,25 +40,46 @@ const saving = ref(false)
 const grading = ref(false)
 const showSubmitConfirm = ref(false)
 const finishing = ref(false)
+const showExitConfirm = ref(false)
+const exiting = ref(false)
 /** 刚答对时触发选项轻弹 */
 const justCorrect = ref(false)
+let exitTarget: string | null = null
 
 const isLast = computed(() => currentIndex.value >= practiceStore.total - 1)
+const isAnswerReview = computed(() => session.value?.mode === 'ANSWER_REVIEW')
 /** 每题是否"已作答未保存"（有草稿、未提交），供调色板高亮 */
 const draftedFlags = computed(
   () => session.value?.answers.map((a) => !a.submitted && a.userAnswer.trim() !== '') ?? [],
 )
 const hasPending = computed(
-  () => practiceStore.blankCount > 0 || practiceStore.unsavedCount > 0,
+  () => !isAnswerReview.value && (practiceStore.blankCount > 0 || practiceStore.unsavedCount > 0),
 )
 
 /* ---------- 计时 ---------- */
 let timerId: ReturnType<typeof setInterval> | null = null
 let enteredAt = Date.now()
 
+function startTimer() {
+  if (timerId || isAnswerReview.value) return
+  enteredAt = Date.now()
+  timerId = setInterval(() => practiceStore.tick(), 1000)
+}
+
+function stopTimer() {
+  if (!timerId) return
+  clearInterval(timerId)
+  timerId = null
+}
+
 watch(currentIndex, () => {
   enteredAt = Date.now()
   justCorrect.value = false
+})
+
+watch(isAnswerReview, (reviewing) => {
+  if (reviewing) stopTimer()
+  else startTimer()
 })
 
 /* ---------- 题型分组标题 ---------- */
@@ -82,12 +103,12 @@ const multipleSelected = computed(() => {
 })
 
 function chooseSingle(label: string) {
-  if (answerState.value?.submitted) return
+  if (isAnswerReview.value || answerState.value?.submitted) return
   practiceStore.updateDraft(label)
 }
 
 function toggleMultiple(label: string) {
-  if (answerState.value?.submitted) return
+  if (isAnswerReview.value || answerState.value?.submitted) return
   const set = new Set(multipleSelected.value)
   if (set.has(label)) set.delete(label)
   else set.add(label)
@@ -95,16 +116,20 @@ function toggleMultiple(label: string) {
 }
 
 function chooseJudge(value: 'T' | 'F') {
-  if (answerState.value?.submitted) return
+  if (isAnswerReview.value || answerState.value?.submitted) return
   practiceStore.updateDraft(value)
 }
 
 function onEssayInput(event: Event) {
+  if (isAnswerReview.value) return
   practiceStore.updateDraft((event.target as HTMLTextAreaElement).value)
 }
 
 function optionState(label: string): 'idle' | 'correct' | 'wrong' {
   const a = answerState.value
+  if (isAnswerReview.value) {
+    return a?.answer?.split(',').map((item) => item.trim()).includes(label) ? 'correct' : 'idle'
+  }
   if (!a?.submitted || a.answer === null) return 'idle'
   const correctSet = a.answer.split(',').map((s) => s.trim())
   const chosenSet = a.userAnswer.split(',').map((s) => s.trim())
@@ -141,7 +166,7 @@ function toggleExplanation(questionId: number): void {
 /** 保存当前题（即提交判分）；无草稿或已保存则跳过 */
 async function saveCurrent(): Promise<void> {
   const a = answerState.value
-  if (!a || a.submitted || !a.userAnswer.trim()) return
+  if (isAnswerReview.value || !a || a.submitted || !a.userAnswer.trim()) return
   saving.value = true
   try {
     const timeSpent = Math.max(1, Math.round((Date.now() - enteredAt) / 1000))
@@ -163,6 +188,7 @@ async function saveCurrent(): Promise<void> {
 }
 
 async function gradeSelf(correct: boolean) {
+  if (isAnswerReview.value) return
   grading.value = true
   try {
     await practiceStore.gradeCurrent(correct)
@@ -202,6 +228,57 @@ async function confirmFinish() {
   }
 }
 
+/* ---------- 退出练习 ---------- */
+function defaultExitTarget() {
+  const subjectId = session.value?.source?.subjectId
+  return subjectId ? `/subjects/${subjectId}/questions` : '/subjects'
+}
+
+function closeExitConfirm() {
+  showExitConfirm.value = false
+  exitTarget = null
+}
+
+function completeDirectExit() {
+  const target = exitTarget || defaultExitTarget()
+  exitTarget = null
+  showExitConfirm.value = false
+  practiceStore.clear()
+  router.push(target)
+}
+
+function requestExit(target?: string) {
+  exitTarget = target || defaultExitTarget()
+  if (!hasPending.value) {
+    completeDirectExit()
+    return
+  }
+  showExitConfirm.value = true
+}
+
+async function keepCompletedAndExit() {
+  exiting.value = true
+  try {
+    const results = await practiceStore.submitAllDrafts()
+    if (results.some((result) => result.status === 'rejected')) {
+      ElMessage.error('部分已填写题目保存失败，请稍后重试或选择直接退出。')
+      return
+    }
+    ElMessage.success('已保留本次已完成题目。')
+    completeDirectExit()
+  } finally {
+    exiting.value = false
+  }
+}
+
+function startSetPracticeFromReview() {
+  const source = session.value?.source
+  if (!source?.setId || !session.value) return
+  void practiceStore.startSet(source.setId, session.value.title, source.subjectId).catch(() => {
+    // 请求拦截器已 Toast
+  })
+}
+
 /* ---------- 生命周期 ---------- */
 onMounted(() => {
   if (!session.value) {
@@ -212,13 +289,23 @@ onMounted(() => {
     router.replace('/practice/result')
     return
   }
-  enteredAt = Date.now()
-  timerId = setInterval(() => practiceStore.tick(), 1000)
+  if (!isAnswerReview.value) {
+    startTimer()
+  }
 })
 
 onBeforeUnmount(() => {
-  if (timerId) clearInterval(timerId)
+  stopTimer()
   practiceStore.persist()
+})
+
+onBeforeRouteLeave((to) => {
+  if (!session.value || session.value.finished || isAnswerReview.value || !hasPending.value) {
+    return true
+  }
+  exitTarget = to.fullPath
+  showExitConfirm.value = true
+  return false
 })
 </script>
 
@@ -227,15 +314,23 @@ onBeforeUnmount(() => {
     <!-- ============ 顶栏 ============ -->
     <header class="exam-topbar">
       <div class="topbar-left">
-        <RouterLink to="/" class="brand" aria-label="精英学院 首页">
+        <RouterLink to="/" class="brand" aria-label="退出练习并返回首页" @click.prevent="requestExit('/')">
           <span class="brand-mark" aria-hidden="true"><GraduationCap :size="18" :stroke-width="1.75" /></span>
           <strong class="font-display">EliteAcademy</strong>
         </RouterLink>
         <span class="paper-name">{{ session.title }}</span>
       </div>
       <div class="topbar-right">
-        <CountdownTimer :seconds="session.elapsedSeconds" />
-        <AppButton variant="gold" @click="requestFinish">交 卷</AppButton>
+        <template v-if="isAnswerReview">
+          <span class="answer-review-status font-mono">答案查看 · 不计入答题记录</span>
+          <AppButton variant="secondary" size="sm" @click="requestExit(defaultExitTarget())">返回题库</AppButton>
+          <AppButton size="sm" @click="startSetPracticeFromReview">开始本套练习</AppButton>
+        </template>
+        <template v-else>
+          <CountdownTimer :seconds="session.elapsedSeconds" />
+          <button type="button" class="exit-practice-btn" @click="requestExit()">退出练习</button>
+          <AppButton variant="gold" @click="requestFinish">交 卷</AppButton>
+        </template>
       </div>
     </header>
 
@@ -251,6 +346,7 @@ onBeforeUnmount(() => {
               <h1 class="question-no font-display">第 {{ currentIndex + 1 }} 题</h1>
             </div>
             <button
+              v-if="!isAnswerReview"
               type="button"
               class="mark-btn"
               :class="{ 'is-marked': answerState.marked }"
@@ -280,8 +376,9 @@ onBeforeUnmount(() => {
               :content="opt.content"
               :multiple="question.type === 'MULTIPLE'"
               :selected="isChosen(opt.label)"
-              :disabled="answerState.submitted"
+              :disabled="answerState.submitted || isAnswerReview"
               :state="optionState(opt.label)"
+              :review="isAnswerReview"
               :pop="justCorrect && optionState(opt.label) === 'correct'"
               @toggle="question.type === 'MULTIPLE' ? toggleMultiple(opt.label) : chooseSingle(opt.label)"
             />
@@ -299,10 +396,10 @@ onBeforeUnmount(() => {
               class="judge-btn"
               :class="[
                 { 'is-selected': isChosen(judge.value) },
-                answerState.submitted && optionState(judge.value) !== 'idle' ? `is-${optionState(judge.value)}` : '',
+                (answerState.submitted || isAnswerReview) && optionState(judge.value) !== 'idle' ? `is-${optionState(judge.value)}` : '',
                 { 'pop-correct': justCorrect && optionState(judge.value) === 'correct' },
               ]"
-              :disabled="answerState.submitted"
+              :disabled="answerState.submitted || isAnswerReview"
               :aria-pressed="isChosen(judge.value)"
               @click="chooseJudge(judge.value)"
             >
@@ -313,6 +410,12 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- ===== 大题 ===== -->
+          <div v-else-if="isAnswerReview" class="answer-review-reference">
+            <p class="reference-kicker">参考答案</p>
+            <p class="reference-text">{{ answerState.referenceAnswer || question.referenceAnswer || '暂无参考答案' }}</p>
+            <p class="review-disclaimer">答案查看仅展示参考内容，不会填入作答区，也不会生成答题记录。</p>
+          </div>
+
           <div v-else class="essay-area">
             <div class="essay-toolbar" aria-hidden="true">
               <span class="tool-btn"><Bold :size="15" :stroke-width="2" /></span>
@@ -336,7 +439,7 @@ onBeforeUnmount(() => {
 
           <!-- ===== 作答反馈（保存后展示判定与解析） ===== -->
           <Transition name="reveal">
-            <section v-if="answerState.submitted" class="feedback" aria-live="polite">
+            <section v-if="answerState.submitted || (isAnswerReview && answerState.analysis)" class="feedback" aria-live="polite">
               <!-- 客观题判定 -->
               <p
                 v-if="answerState.correct !== null"
@@ -352,7 +455,7 @@ onBeforeUnmount(() => {
               </p>
 
               <!-- 大题参考答案 + 自评 -->
-              <div v-if="question.type === 'ESSAY'" class="reference-card">
+              <div v-if="question.type === 'ESSAY' && !isAnswerReview" class="reference-card">
                 <h3>参考答案</h3>
                 <p class="reference-text">{{ answerState.referenceAnswer || '暂无参考答案' }}</p>
                 <div v-if="!answerState.selfGraded && answerState.correct === null" class="self-grade">
@@ -386,6 +489,7 @@ onBeforeUnmount(() => {
             <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> 上一题
           </AppButton>
           <AppButton
+            v-if="!isAnswerReview"
             variant="gold"
             :loading="saving"
             :disabled="answerState.submitted || !answerState.userAnswer.trim()"
@@ -394,6 +498,7 @@ onBeforeUnmount(() => {
             <Check :size="16" :stroke-width="2" aria-hidden="true" />
             {{ answerState.submitted ? '已保存' : '保存答案' }}
           </AppButton>
+          <p v-else class="answer-review-nav-tip">此模式仅查看答案；可随时开始一套新的正式练习。</p>
           <AppButton variant="secondary" :disabled="isLast" @click="go(1)">
             下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
           </AppButton>
@@ -409,12 +514,13 @@ onBeforeUnmount(() => {
             :answered="session.answers.map((a) => a.submitted)"
             :drafted="draftedFlags"
             :marked="session.answers.map((a) => a.marked)"
+            :answer-review="isAnswerReview"
             @jump="jumpTo"
           />
 
           <!-- AI解析：按钮置于题目导航下方，随时可用（无需先保存）；
                解析内容以右侧抽屉侧栏呈现，不再在按钮下方展开 -->
-          <section class="ai-side" aria-label="AI 答案解析">
+          <section v-if="!isAnswerReview" class="ai-side" aria-label="AI 答案解析">
             <AppButton
               variant="secondary"
               size="sm"
@@ -433,7 +539,7 @@ onBeforeUnmount(() => {
     <!-- AI 解析抽屉：从右侧滑出，填补题目导航右侧空白，不遮挡作答区 -->
     <Transition name="ai-drawer">
       <aside
-        v-if="isExplanationShown(question.id)"
+        v-if="!isAnswerReview && isExplanationShown(question.id)"
         class="ai-drawer"
         role="complementary"
         aria-label="AI 答案解析"
@@ -489,6 +595,34 @@ onBeforeUnmount(() => {
         </p>
       </template>
       <p v-else>全部题目已保存完毕，交卷后即可查看本次成绩单。</p>
+    </ConfirmModal>
+
+    <!-- 退出确认：与交卷不同，退出后不进入成绩单；仅选择保留时提交已填写草稿。 -->
+    <ConfirmModal
+      :open="showExitConfirm"
+      title="还有未完成题目"
+      :loading="exiting"
+      @cancel="closeExitConfirm"
+    >
+      <p class="pending-tip">
+        当前还有<template v-if="practiceStore.blankCount > 0">
+          <strong class="unanswered-count">{{ practiceStore.blankCount }}</strong> 题未作答</template><template
+          v-if="practiceStore.blankCount > 0 && practiceStore.unsavedCount > 0"
+        >、</template><template v-if="practiceStore.unsavedCount > 0">
+          <strong class="unanswered-count">{{ practiceStore.unsavedCount }}</strong> 题已作答未保存</template>。
+      </p>
+      <p class="pending-hint">
+        保留退出会先保存所有已填写题目并结束本次作答；直接退出会丢弃当前未保存草稿。已保存的历史答题记录不会被删除。
+      </p>
+      <template #actions>
+        <button type="button" class="exit-choice is-keep" :disabled="exiting" @click="keepCompletedAndExit">
+          {{ exiting ? '正在保存…' : '保留已完成题目并退出' }}
+        </button>
+        <button type="button" class="exit-choice is-direct" :disabled="exiting" @click="completeDirectExit">
+          直接退出
+        </button>
+        <button type="button" class="exit-choice is-cancel" :disabled="exiting" @click="closeExitConfirm">取消</button>
+      </template>
     </ConfirmModal>
   </div>
 </template>
@@ -554,15 +688,32 @@ onBeforeUnmount(() => {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   flex-shrink: 0;
 }
+
+.answer-review-status {
+  color: var(--primary-700);
+  font-size: 12px;
+  letter-spacing: .02em;
+}
+
+.exit-practice-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border-200);
+  color: var(--text-500);
+  font-size: 13px;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.exit-practice-btn:hover { border-color: var(--danger-600); color: var(--danger-600); }
 
 /* ============ 主体两栏 ============ */
 .exam-body {
   flex: 1;
   display: flex;
-  gap: 28px;
+  gap: 0;
   align-items: flex-start;
   width: 100%;
   max-width: 1200px;
@@ -574,6 +725,8 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   max-width: 760px;
+  padding-right: 48px;
+  border-right: 1px solid var(--border-200);
 }
 
 .group-heading {
@@ -585,10 +738,11 @@ onBeforeUnmount(() => {
 /* ---------- 题卡 ---------- */
 .question-card {
   background: transparent;
-  border: none;
-  border-radius: var(--radius-lg);
+  border-top: 1px solid var(--border-200);
+  border-bottom: 1px solid var(--border-200);
+  border-radius: 0;
   box-shadow: none;
-  padding: 28px;
+  padding: 28px 0 32px;
 }
 
 .question-head {
@@ -653,7 +807,7 @@ onBeforeUnmount(() => {
 .options-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  border-top: 1px solid var(--border-200);
 }
 
 /* ---------- 判断 ---------- */
@@ -669,9 +823,9 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 10px;
   height: 64px;
-  border-radius: var(--radius-md);
+  border-radius: 0;
   border: 1px solid var(--border-200);
-  background: var(--bg-surface);
+  background: transparent;
   font-size: 17px;
   font-weight: 500;
   color: var(--text-700);
@@ -679,29 +833,32 @@ onBeforeUnmount(() => {
 }
 
 .judge-btn:hover:not(:disabled) {
-  background: var(--primary-50);
-  border-color: var(--primary-100);
+  border-color: var(--primary-600);
+  color: var(--primary-700);
 }
 
 .judge-btn.is-selected {
-  background: var(--primary-50);
+  background: transparent;
   border-color: var(--primary-600);
   color: var(--primary-700);
   font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--primary-600);
 }
 
 .judge-btn.is-correct {
-  background: var(--success-50);
+  background: transparent;
   border-color: var(--success-600);
   color: var(--success-600);
   font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--success-600);
 }
 
 .judge-btn.is-wrong {
-  background: var(--danger-50);
+  background: transparent;
   border-color: var(--danger-600);
   color: var(--danger-600);
   font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--danger-600);
 }
 
 .judge-btn:disabled { cursor: default; }
@@ -774,17 +931,18 @@ onBeforeUnmount(() => {
   gap: 8px;
   font-size: 16px;
   font-weight: 700;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
+  padding: 12px 0 12px 16px;
+  border-left: 3px solid currentColor;
+  border-radius: 0;
 }
 
 .verdict.is-correct {
-  background: var(--success-50);
+  background: transparent;
   color: var(--success-600);
 }
 
 .verdict.is-wrong {
-  background: var(--danger-50);
+  background: transparent;
   color: var(--danger-600);
 }
 
@@ -798,10 +956,10 @@ onBeforeUnmount(() => {
 .reference-card,
 .analysis-card {
   margin-top: 16px;
-  padding: 18px 20px;
-  border-radius: var(--radius-md);
+  padding: 18px 0 18px 20px;
+  border: 0;
+  border-left: 1px solid var(--primary-600);
   background: transparent;
-  border: none;
 }
 
 .reference-card h3,
@@ -862,6 +1020,27 @@ onBeforeUnmount(() => {
   margin-top: 12px;
   font-size: 14px;
   color: var(--text-500);
+}
+
+.answer-review-reference {
+  padding: 20px 0 20px 20px;
+  border-left: 3px solid var(--primary-600);
+  border-top: 1px solid var(--border-200);
+  border-bottom: 1px solid var(--border-200);
+}
+
+.reference-kicker {
+  margin: 0 0 10px;
+  color: var(--primary-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.review-disclaimer {
+  margin: 14px 0 0;
+  color: var(--text-500);
+  font-size: 13px;
+  line-height: 22px;
 }
 
 /* ---------- AI解析（按钮在右栏；解析内容走右侧抽屉） ---------- */
@@ -946,14 +1125,20 @@ onBeforeUnmount(() => {
 /* ---------- 底部导航 ---------- */
 .nav-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-200);
 }
+
+.answer-review-nav-tip { margin: 0; color: var(--text-500); font-size: 13px; text-align: center; }
 
 /* ---------- 右栏 ---------- */
 .palette-col {
   width: 300px;
   flex-shrink: 0;
+  margin-left: 36px;
 }
 
 .palette-sticky {
@@ -980,19 +1165,41 @@ onBeforeUnmount(() => {
   line-height: 22px;
 }
 
+.exit-choice {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.exit-choice:disabled { cursor: wait; opacity: .6; }
+.exit-choice.is-keep { background: var(--primary-600); color: #fff; }
+.exit-choice.is-keep:hover:not(:disabled) { background: var(--primary-700); }
+.exit-choice.is-direct { color: var(--danger-600); }
+.exit-choice.is-direct:hover:not(:disabled) { background: var(--danger-50); }
+.exit-choice.is-cancel { border: 1px solid var(--border-200); color: var(--text-700); }
+.exit-choice.is-cancel:hover:not(:disabled) { background: var(--primary-50); }
+
 /* ============ 响应式 ============ */
 @media (max-width: 1024px) {
   .exam-body { flex-direction: column-reverse; }
-  .palette-col { width: 100%; }
+  .palette-col { width: 100%; margin-left: 0; }
   .palette-sticky { position: static; }
-  .question-area { max-width: none; width: 100%; }
+  .question-area { max-width: none; width: 100%; padding-right: 0; border-right: none; }
 }
 
 @media (max-width: 768px) {
   .exam-topbar { padding: 0 16px; }
   .paper-name { display: none; }
-  .question-card { padding: 20px; }
+  .question-card { padding: 20px 0; }
   .judge-row { grid-template-columns: 1fr; }
+  .answer-review-status { display: none; }
+  .topbar-right { gap: 8px; }
+  .exit-practice-btn { padding-inline: 4px; }
+  .nav-row { align-items: stretch; flex-direction: column; gap: 12px; }
+  .answer-review-nav-tip { text-align: left; }
 
   /* 窄屏抽屉铺满，避免内容被挤压 */
   .ai-drawer {

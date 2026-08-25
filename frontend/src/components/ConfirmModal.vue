@@ -46,18 +46,20 @@ function onKeydown(event: KeyboardEvent) {
             <slot />
           </div>
           <div class="modal-actions">
-            <button type="button" class="modal-btn is-cancel" @click="emit('cancel')">
-              {{ cancelText }}
-            </button>
-            <button
-              type="button"
-              class="modal-btn"
-              :class="danger ? 'is-danger' : 'is-confirm'"
-              :disabled="loading"
-              @click="emit('confirm')"
-            >
-              {{ loading ? '处理中…' : confirmText }}
-            </button>
+            <slot name="actions">
+              <button type="button" class="modal-btn is-cancel" @click="emit('cancel')">
+                {{ cancelText }}
+              </button>
+              <button
+                type="button"
+                class="modal-btn"
+                :class="danger ? 'is-danger' : 'is-confirm'"
+                :disabled="loading"
+                @click="emit('confirm')"
+              >
+                {{ loading ? '处理中…' : confirmText }}
+              </button>
+            </slot>
           </div>
         </div>
       </div>

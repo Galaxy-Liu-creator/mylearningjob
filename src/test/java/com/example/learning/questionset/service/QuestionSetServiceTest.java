@@ -5,6 +5,7 @@ import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.question.service.QuestionService;
 import com.example.learning.questionset.dto.QuestionSetVO;
@@ -78,6 +79,35 @@ class QuestionSetServiceTest {
         service().setQuestions(1L, "view", 99L);
 
         verify(questionService).detailsBySourceFileUrl(99L, "/upload/a.pdf", true);
+    }
+
+    @Test
+    void questionTypeCounts_returnsAllTypesIncludingEmptyTypes() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+        when(questionRepository.countGroupByTypeAndStatusAndSourceFileUrl(1, "/upload/a.pdf"))
+                .thenReturn(List.of(
+                        new Object[]{QuestionType.SINGLE, 3L},
+                        new Object[]{QuestionType.ESSAY, 1L}));
+
+        var counts = service().questionTypeCounts(1L);
+
+        assertEquals(4, counts.size());
+        assertEquals(3L, counts.get(0).count());
+        assertEquals(0L, counts.get(1).count());
+        assertEquals(0L, counts.get(2).count());
+        assertEquals(1L, counts.get(3).count());
+    }
+
+    @Test
+    void randomSetQuestions_delegatesOnlyAfterPublishedSetValidation() {
+        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+        when(questionService.randomBySourceFileUrl(99L, "/upload/a.pdf", "SINGLE", 5)).thenReturn(List.of());
+
+        service().randomSetQuestions(1L, "SINGLE", 5, 99L);
+
+        verify(questionService).randomBySourceFileUrl(99L, "/upload/a.pdf", "SINGLE", 5);
     }
 
     @Test

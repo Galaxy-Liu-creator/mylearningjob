@@ -78,6 +78,17 @@ class PasswordPolicyServiceTest {
                 () -> checked.validatePrivilegedPassword("NorthStar#River_2026&Oak", null)).getErrorCode());
     }
 
+    @Test
+    void rejectsLeetNormalizedUsernameAndEmailLocalPart() {
+        BusinessException usernameException = assertThrows(BusinessException.class,
+                () -> service.validateUserPassword("M4r1a#River_2026&Oak", "maria", null, null));
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, usernameException.getErrorCode());
+
+        BusinessException emailException = assertThrows(BusinessException.class,
+                () -> service.validateUserPassword("R0b#River_2026&Oak", null, null, "rob@example.test"));
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, emailException.getErrorCode());
+    }
+
     private void assertErrorCode(String password, ErrorCode expected) {
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> service.validateUserPassword(password, "galaxy", null));
