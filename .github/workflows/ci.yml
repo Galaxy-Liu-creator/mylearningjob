@@ -38,6 +38,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+      - name: Check committed demo credentials
+        run: bash scripts/check-no-demo-credentials.sh
       - name: Run backend tests
         run: ./gradlew test
 
@@ -99,7 +101,7 @@ jobs:
     env:
       SPRING_PROFILES_ACTIVE: dev
       DB_PASSWORD: root
-      JWT_SECRET: ci-only-randomized-jwt-key-material-32-bytes-minimum
+      JWT_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
       MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v6

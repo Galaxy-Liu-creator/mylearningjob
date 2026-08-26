@@ -21,8 +21,12 @@ export interface SubjectVO {
 export interface CreateSubjectRequest {
   name: string
   description?: string
-  coverUrl?: string
   sort?: number
+}
+
+export interface SubjectCoverRequest {
+  storedFileId: number | null
+  reason: string
 }
 
 // 导出 CategoryVO 以供其他模块使用
@@ -69,6 +73,10 @@ export const deleteSubject = (id: number) =>
  */
 export const toggleSubjectStatus = (id: number) =>
   put<void>(`/api/subjects/${id}/toggle-status`)
+
+/** 管理员受控绑定、替换或撤销学科封面。 */
+export const updateSubjectCover = (id: number, data: SubjectCoverRequest) =>
+  put<SubjectVO>(`/api/admin/subjects/${id}/cover`, data)
 
 /**
  * 学科套题列表

@@ -12,10 +12,8 @@
         <el-form-item label="选择学科" prop="subjectId">
           <el-select
             v-model="form.subjectId"
-            placeholder="选择已有学科，或输入新名称创建"
+            placeholder="请选择已有学科"
             filterable
-            allow-create
-            default-first-option
             style="width: 100%"
           >
             <el-option
@@ -25,7 +23,7 @@
               :value="subject.id"
             />
           </el-select>
-          <div class="type-hint">可从下拉选择已有学科，或直接输入新名称回车创建。</div>
+          <div class="type-hint">只能选择已有学科；需要新增学科请联系管理员在学科中心创建。</div>
         </el-form-item>
 
         <el-form-item label="选择分类" prop="categoryId">
@@ -121,7 +119,7 @@
 import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules, type UploadUserFile } from 'element-plus'
-import { getSubjects, createSubject } from '@/api/subject'
+import { getSubjects } from '@/api/subject'
 import { getCategories, createCategory } from '@/api/question'
 import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/api/import'
 import type { SubjectVO, CategoryVO } from '@/api/subject'
@@ -141,8 +139,7 @@ const processing = ref(false)
 const currentTask = ref<ImportTaskVO | null>(null)
 
 const form = reactive({
-  // 值可能是已有 id（number）或用户新输入的名称（string，allow-create）
-  subjectId: undefined as number | string | undefined,
+  subjectId: undefined as number | undefined,
   categoryId: undefined as number | string | undefined,
   importType: 'QUESTION_BANK' as ImportType,
   fileName: '',
@@ -247,8 +244,8 @@ const handleSubmit = async () => {
     processing.value = true
 
     try {
-      // 0. allow-create：下拉里手输的新名称是 string，需先创建换取 id 再提交
-      const subjectId = await resolveSubjectId(form.subjectId!)
+      // 0. 学科只能来自已维护的选项。
+      const subjectId = form.subjectId!
       const categoryId = await resolveCategoryId(form.categoryId)
 
       // 1. 创建导入任务
@@ -318,19 +315,6 @@ const waitForExtraction = (taskId: number) =>
       }
     }, POLL_INTERVAL)
   })
-
-// ---- allow-create 名称 → id 解析（重名时直接复用已有项） ----
-
-const resolveSubjectId = async (value: number | string): Promise<number> => {
-  if (typeof value === 'number') return value
-  const name = value.trim()
-  const existing = subjects.value.find((s) => s.name === name)
-  if (existing) return existing.id
-  const created = await createSubject({ name })
-  subjects.value.push(created)
-  form.subjectId = created.id
-  return created.id
-}
 
 const resolveCategoryId = async (
   value: number | string | undefined,

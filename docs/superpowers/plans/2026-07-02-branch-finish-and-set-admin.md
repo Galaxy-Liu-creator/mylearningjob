@@ -190,7 +190,7 @@ git commit -m "chore(security): AI 密钥移出仓库默认值, 改由 .env 提�
 
 - [ ] **Step 1: 环境检查**：MySQL 3306 / Redis 6379 可达；不可达则报告阻塞项并跳过本任务运行时部分。
 - [ ] **Step 2: 启动**：后台 `./gradlew bootRun`；`cd frontend && npm run dev`（后台）。
-- [ ] **Step 3: Playwright 走查**（student/student123 与 admin/admin123）：
+- [ ] **Step 3: Playwright 走查**（使用运行环境显式配置的测试学习者与管理员账号）：
   1. 学科中心 → 有套题的学科 → 「题库」显示套题卡片（名称/题数/日期）。
   2. 「开始做题」→ 做题界面：三按钮导航、题号调色板、AI 解析未保存即可展开；保存答案 → 交卷 → 结果页 → 「再练一组」回同一套题。
   3. 「查看答案」→ 浏览页逐题含答案/解析。

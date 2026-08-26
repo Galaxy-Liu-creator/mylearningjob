@@ -91,10 +91,15 @@ public class LearningResourceService {
     public ResourceVO getResourceDetail(Long resourceId, AuthUser actor) {
         LearningResource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        java.util.Optional<DocumentImportTask> task = taskFor(resource);
+        if (!canRead(resource, actor, task)) {
+            // 对不可见的草稿资源使用 404，避免跨用户枚举资源存在性。
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
 
         List<LearningResourceBlock> blocks = blockRepository.findByResourceIdOrderBySort(resourceId);
 
-        return toVO(resource, blocks, actor);
+        return toVO(resource, blocks, actor, task);
     }
 
     /**
@@ -148,12 +153,20 @@ public class LearningResourceService {
      * 删除资源
      */
     @Transactional
-    public void deleteResource(Long resourceId) {
+    public void deleteResource(Long resourceId, AuthUser actor) {
+        if (actor == null || !"ROLE_ADMIN".equals(actor.role())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅管理员可以删除资源");
+        }
         blockRepository.deleteByResourceId(resourceId);
         resourceRepository.deleteById(resourceId);
     }
 
     private ResourceVO toVO(LearningResource resource, List<LearningResourceBlock> blocks, AuthUser actor) {
+        return toVO(resource, blocks, actor, taskFor(resource));
+    }
+
+    private ResourceVO toVO(LearningResource resource, List<LearningResourceBlock> blocks, AuthUser actor,
+                            java.util.Optional<DocumentImportTask> task) {
         List<ResourceBlockVO> blockVOs = new ArrayList<>();
 
         for (LearningResourceBlock block : blocks) {
@@ -172,7 +185,6 @@ public class LearningResourceService {
             ));
         }
 
-        java.util.Optional<DocumentImportTask> task = taskFor(resource);
         boolean canEdit = canEdit(resource, actor, task);
         boolean canDownloadSource = canDownloadSource(resource, actor, task);
         return new ResourceVO(
@@ -205,6 +217,11 @@ public class LearningResourceService {
         return task
                 .map(importTask -> actor.id().equals(importTask.getOwnerUserId()))
                 .orElse(false);
+    }
+
+    private boolean canRead(LearningResource resource, AuthUser actor,
+                            java.util.Optional<DocumentImportTask> task) {
+        return actor != null && (resource.getStatus() == ResourceStatus.PUBLISHED || canEdit(resource, actor, task));
     }
 
     private boolean canDownloadSource(LearningResource resource, AuthUser actor,

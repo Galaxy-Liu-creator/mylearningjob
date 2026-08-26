@@ -26,7 +26,12 @@ public class PasswordBlocklist {
     private final Set<String> hashes;
 
     public PasswordBlocklist() {
-        this.hashes = load();
+        this(PasswordBlocklist.class::getResourceAsStream);
+    }
+
+    /** 供同包测试验证资源缺失、损坏和空名单时的启动失败行为。 */
+    PasswordBlocklist(ResourceOpener resourceOpener) {
+        this.hashes = load(resourceOpener);
     }
 
     private PasswordBlocklist(Set<String> hashes) {
@@ -61,9 +66,9 @@ public class PasswordBlocklist {
         return lowercase.equals(leetNormalized) ? List.of(lowercase) : List.of(lowercase, leetNormalized);
     }
 
-    private Set<String> load() {
+    private Set<String> load(ResourceOpener resourceOpener) {
         Properties metadata = new Properties();
-        try (InputStream metadataStream = PasswordBlocklist.class.getResourceAsStream(METADATA_RESOURCE)) {
+        try (InputStream metadataStream = resourceOpener.open(METADATA_RESOURCE)) {
             if (metadataStream == null) {
                 throw new IllegalStateException("密码阻止名单元数据缺失");
             }
@@ -76,7 +81,7 @@ public class PasswordBlocklist {
                 || metadata.getProperty("reviewed-at", "").isBlank()) {
             throw new IllegalStateException("密码阻止名单元数据无效");
         }
-        try (InputStream stream = PasswordBlocklist.class.getResourceAsStream(HASH_RESOURCE)) {
+        try (InputStream stream = resourceOpener.open(HASH_RESOURCE)) {
             if (stream == null) {
                 throw new IllegalStateException("密码阻止名单缺失");
             }
@@ -104,5 +109,10 @@ public class PasswordBlocklist {
         } catch (Exception exception) {
             throw new IllegalStateException("无法计算密码阻止名单摘要", exception);
         }
+    }
+
+    @FunctionalInterface
+    interface ResourceOpener {
+        InputStream open(String path);
     }
 }

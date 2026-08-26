@@ -31,7 +31,7 @@ import java.util.Set;
 @RequestMapping("/api/files")
 public class FileController {
 
-    private static final Set<String> SCENES = Set.of("question", "avatar");
+    private static final Set<String> SCENES = Set.of("question", "avatar", "subject-cover");
 
     private final StoredFileService storedFileService;
 
@@ -39,14 +39,21 @@ public class FileController {
         this.storedFileService = storedFileService;
     }
 
-    /** 6.1 通用上传（scene=question|avatar，图片≤5MB） */
+    /** 6.1 通用上传（scene=question|avatar|subject-cover，图片≤5MB；subject-cover 仅管理员） */
     @PostMapping("/upload")
     public Result<UploadResultVO> upload(@RequestPart("file") MultipartFile file,
-                                         @RequestParam("scene") String scene) {
+                                         @RequestParam("scene") String scene,
+                                         @AuthenticationPrincipal AuthUser actor) {
         if (!SCENES.contains(scene)) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "scene 仅支持 question/avatar");
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "scene 仅支持 question/avatar/subject-cover");
         }
-        StoredFile stored = storedFileService.uploadImage(com.example.learning.security.SecurityUtils.currentUserId(), file);
+        if (actor == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if ("subject-cover".equals(scene) && !"ROLE_ADMIN".equals(actor.role())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅管理员可以上传学科封面");
+        }
+        StoredFile stored = storedFileService.uploadImage(actor.id(), file);
         return Result.ok(new UploadResultVO(stored.getId(), "/api/files/" + stored.getId() + "/download",
                 stored.getOriginalName()));
     }

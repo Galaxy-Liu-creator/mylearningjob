@@ -214,6 +214,7 @@
           type="primary"
           size="large"
           :loading="publishing"
+          :disabled="savingPreview"
           @click="handlePublish"
           class="publish-btn"
         >
@@ -347,7 +348,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button size="large" @click="closeEditQuestionDialog">取消</el-button>
-          <el-button type="primary" size="large" @click="saveQuestion">保存修改</el-button>
+          <el-button type="primary" size="large" :loading="savingPreview" :disabled="savingPreview" @click="saveQuestion">保存修改</el-button>
         </div>
       </template>
     </el-dialog>
@@ -457,7 +458,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button size="large" @click="closeEditBlockDialog">取消</el-button>
-          <el-button type="primary" size="large" @click="saveBlock">保存修改</el-button>
+          <el-button type="primary" size="large" :loading="savingPreview" :disabled="savingPreview" @click="saveBlock">保存修改</el-button>
         </div>
       </template>
     </el-dialog>
@@ -470,6 +471,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Close } from '@element-plus/icons-vue'
 import { getTaskPreview, publishTask, updateTaskPreview, type ImportTaskVO } from '@/api/import'
+import { ApiError } from '@/utils/request'
 
 // 路由
 const route = useRoute()
@@ -520,6 +522,7 @@ interface LearningResourceExtractionResult {
 // 状态管理
 const loading = ref(false)
 const publishing = ref(false)
+const savingPreview = ref(false)
 const error = ref(false)
 const task = ref<ImportTaskVO | null>(null)
 const questionBankData = ref<QuestionBankExtractionResult | null>(null)
@@ -531,6 +534,7 @@ const editQuestionDialogVisible = ref(false)
 const editingQuestion = ref<QuestionDraft | null>(null)
 const editingChapter = ref<Chapter | null>(null)
 const editingQuestionTarget = ref<QuestionDraft | null>(null)
+const editingQuestionPath = ref<{ chapterIndex: number; questionIndex: number } | null>(null)
 const showKnowledgePointInput = ref(false)
 const newKnowledgePoint = ref('')
 
@@ -538,10 +542,11 @@ const newKnowledgePoint = ref('')
 const editBlockDialogVisible = ref(false)
 const editingBlock = ref<Block | null>(null)
 const editingBlockTarget = ref<Block | null>(null)
+const editingBlockIndex = ref<number | null>(null)
 
 // 计算属性
 const canEdit = computed(() => task.value?.canEdit === true)
-const canPublish = computed(() => task.value?.canPublish === true)
+const canPublish = computed(() => task.value?.canPublish === true && !savingPreview.value)
 
 // 生命周期
 onMounted(() => {
@@ -644,6 +649,9 @@ const editQuestion = (chapter: Chapter, question: QuestionDraft) => {
   if (!canEdit.value) return
   editingChapter.value = chapter
   editingQuestionTarget.value = question
+  const chapterIndex = questionBankData.value?.chapters.indexOf(chapter) ?? -1
+  const questionIndex = chapter.questions.indexOf(question)
+  editingQuestionPath.value = chapterIndex >= 0 && questionIndex >= 0 ? { chapterIndex, questionIndex } : null
   const draft: QuestionDraft = JSON.parse(JSON.stringify(question))
 
   // 确保必要字段有默认值
@@ -660,20 +668,27 @@ const closeEditQuestionDialog = () => {
   editingQuestion.value = null
   editingChapter.value = null
   editingQuestionTarget.value = null
+  editingQuestionPath.value = null
   showKnowledgePointInput.value = false
   newKnowledgePoint.value = ''
 }
 
-const saveQuestion = () => {
+const saveQuestion = async () => {
   if (!canEdit.value || !editingQuestion.value || !editingChapter.value) return
 
-  // 找到原始题目并更新
   if (editingQuestionTarget.value) {
+    const original = JSON.parse(JSON.stringify(editingQuestionTarget.value)) as QuestionDraft
     Object.assign(editingQuestionTarget.value, editingQuestion.value)
+    try {
+      const saved = await persistPreview()
+      if (!saved) return
+      ElMessage.success('题目已保存')
+      closeEditQuestionDialog()
+    } catch (error: any) {
+      Object.assign(editingQuestionTarget.value, original)
+      ElMessage.error(error.message || '保存题目失败')
+    }
   }
-
-  ElMessage.success('题目已保存')
-  closeEditQuestionDialog()
 }
 
 const addOption = () => {
@@ -718,6 +733,8 @@ const removeKnowledgePoint = (index: number) => {
 const editBlock = (block: Block) => {
   if (!canEdit.value) return
   editingBlockTarget.value = block
+  const index = learningResourceData.value?.blocks.indexOf(block) ?? -1
+  editingBlockIndex.value = index >= 0 ? index : null
   const draft: Block = JSON.parse(JSON.stringify(block))
 
   // 确保数组字段存在
@@ -732,23 +749,77 @@ const closeEditBlockDialog = () => {
   editBlockDialogVisible.value = false
   editingBlock.value = null
   editingBlockTarget.value = null
+  editingBlockIndex.value = null
 }
 
-const saveBlock = () => {
+const saveBlock = async () => {
   if (!canEdit.value || !editingBlock.value || !learningResourceData.value) return
 
-  // 找到原始板块并更新
   if (editingBlockTarget.value) {
+    const original = JSON.parse(JSON.stringify(editingBlockTarget.value)) as Block
     Object.assign(editingBlockTarget.value, editingBlock.value)
+    try {
+      const saved = await persistPreview()
+      if (!saved) return
+      ElMessage.success('板块已保存')
+      closeEditBlockDialog()
+    } catch (error: any) {
+      Object.assign(editingBlockTarget.value, original)
+      ElMessage.error(error.message || '保存板块失败')
+    }
   }
+}
 
-  ElMessage.success('板块已保存')
-  closeEditBlockDialog()
+/** 每次编辑确认都立即提交完整预览及当前版本，发布不会再补发一次 PATCH。 */
+const persistPreview = async (): Promise<boolean> => {
+  if (!task.value || !canEdit.value || savingPreview.value) return false
+  const updatedResult = task.value.importType === 'QUESTION_BANK'
+    ? questionBankData.value
+    : learningResourceData.value
+  if (!updatedResult) return false
+
+  savingPreview.value = true
+  try {
+    const updatedTask = await updateTaskPreview(
+      task.value.id,
+      JSON.stringify(updatedResult),
+      task.value.version,
+    )
+    task.value = updatedTask
+    if (updatedTask.aiResult) parseAiResult(updatedTask.aiResult)
+    return true
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 40900) {
+      ElMessage.warning('预览已被其他人更新，已重新加载服务端版本；请核对后再次保存。')
+      await loadTaskPreview()
+      reconnectEditingTarget()
+      return false
+    }
+    throw error
+  } finally {
+    savingPreview.value = false
+  }
+}
+
+const reconnectEditingTarget = () => {
+  if (editingQuestion.value && editingQuestionPath.value && questionBankData.value) {
+    const { chapterIndex, questionIndex } = editingQuestionPath.value
+    const chapter = questionBankData.value.chapters[chapterIndex]
+    const question = chapter?.questions[questionIndex]
+    if (chapter && question) {
+      editingChapter.value = chapter
+      editingQuestionTarget.value = question
+    }
+  }
+  if (editingBlock.value && editingBlockIndex.value !== null && learningResourceData.value) {
+    const block = learningResourceData.value.blocks[editingBlockIndex.value]
+    if (block) editingBlockTarget.value = block
+  }
 }
 
 // 发布任务
 const handlePublish = async () => {
-  if (!canPublish.value) return
+  if (!canPublish.value || savingPreview.value) return
   try {
     await ElMessageBox.confirm(
       '确认发布此导入任务吗？发布后将创建题目或学习资源。',
@@ -761,24 +832,6 @@ const handlePublish = async () => {
     )
 
     publishing.value = true
-
-    // 如果有编辑内容，先更新任务的aiResult
-    if (task.value) {
-      let updatedResult = null
-      if (task.value.importType === 'QUESTION_BANK' && questionBankData.value) {
-        updatedResult = questionBankData.value
-      } else if (task.value.importType === 'LEARNING_RESOURCE' && learningResourceData.value) {
-        updatedResult = learningResourceData.value
-      }
-
-      if (updatedResult && canEdit.value) {
-        task.value = await updateTaskPreview(
-          task.value.id,
-          JSON.stringify(updatedResult),
-          task.value.version,
-        )
-      }
-    }
 
     await publishTask(Number(route.params.taskId))
     ElMessage.success('发布成功！内容已导入系统')

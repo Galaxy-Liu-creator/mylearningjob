@@ -67,7 +67,7 @@ public class LearningResourceController {
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> deleteResource(@PathVariable Long id) {
-        resourceService.deleteResource(id);
+        resourceService.deleteResource(id, SecurityUtils.currentUser());
         return Result.ok(null);
     }
 }

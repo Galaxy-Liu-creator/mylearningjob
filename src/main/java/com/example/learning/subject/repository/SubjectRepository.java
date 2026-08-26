@@ -16,4 +16,6 @@ public interface SubjectRepository extends JpaRepository<Subject, Long> {
      * 查询所有启用的学科，按排序序号
      */
     List<Subject> findByStatusOrderBySort(Integer status);
+
+    boolean existsByCoverUrlAndIdNot(String coverUrl, Long id);
 }

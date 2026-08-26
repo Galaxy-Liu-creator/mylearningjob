@@ -12,8 +12,8 @@ export interface CreateImportTaskRequest {
   fileName: string
   storedFileId: number
   importType: ImportType
-  /** 已有学科传 id（number）；allow-create 输入新名称时传名称（string） */
-  subjectId: number | string
+  /** 只能选择已由管理员维护的学科。 */
+  subjectId: number
   /** 已有分类传 id（number）；allow-create 输入新名称时传名称（string） */
   categoryId?: number | string
 }

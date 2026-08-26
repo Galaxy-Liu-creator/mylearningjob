@@ -28,8 +28,8 @@ const VISUAL_RULES: Array<{ pattern: RegExp; visual: SubjectVisual }> = [
 ]
 
 function usableCustomCover(coverUrl?: string): string | null {
-  if (!coverUrl || coverUrl.startsWith('/upload/')) return null
-  return coverUrl
+  if (!coverUrl) return null
+  return /^\/api\/public\/files\/[1-9]\d*$/.test(coverUrl) ? coverUrl : null
 }
 
 export function resolveSubjectVisual(subject: Pick<SubjectVO, 'name' | 'coverUrl'>): SubjectVisual {

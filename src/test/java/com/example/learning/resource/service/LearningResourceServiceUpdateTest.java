@@ -135,4 +135,62 @@ class LearningResourceServiceUpdateTest {
         assertEquals("审核后标题", result.title());
         assertTrue(result.canEdit());
     }
+
+    @Test
+    void detail_unpublishedResource_isHiddenFromOtherUsers() {
+        resource();
+        AuthUser stranger = new AuthUser(99L, "stranger", "ROLE_USER", "jti", null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.getResourceDetail(RESOURCE_ID, stranger));
+
+        assertEquals(ErrorCode.RESOURCE_NOT_FOUND, ex.getErrorCode());
+        verify(blockRepository, never()).findByResourceIdOrderBySort(any());
+    }
+
+    @Test
+    void detail_publishedResource_isReadableButSourceStaysPrivateForOrdinaryUser() {
+        LearningResource resource = resource();
+        resource.setStatus(ResourceStatus.PUBLISHED);
+        resource.setStoredFileId(88L);
+        when(blockRepository.findByResourceIdOrderBySort(RESOURCE_ID)).thenReturn(List.of());
+        AuthUser ordinary = new AuthUser(99L, "ordinary", "ROLE_USER", "jti", null);
+
+        ResourceVO result = service.getResourceDetail(RESOURCE_ID, ordinary);
+
+        assertFalse(result.canEdit());
+        assertFalse(result.canDownloadSource());
+        assertNull(result.sourceStoredFileId());
+    }
+
+    @Test
+    void detail_publishedResource_stillRequiresAuthenticatedActorAtServiceBoundary() {
+        LearningResource resource = resource();
+        resource.setStatus(ResourceStatus.PUBLISHED);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.getResourceDetail(RESOURCE_ID, null));
+
+        assertEquals(ErrorCode.RESOURCE_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void delete_rechecksAdminRoleInService() {
+        AuthUser ordinary = new AuthUser(99L, "ordinary", "ROLE_USER", "jti", null);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.deleteResource(RESOURCE_ID, ordinary));
+
+        assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
+        verify(resourceRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void delete_adminMayRemoveResource() {
+        AuthUser admin = new AuthUser(1L, "admin", "ROLE_ADMIN", "jti", null);
+
+        service.deleteResource(RESOURCE_ID, admin);
+
+        verify(blockRepository).deleteByResourceId(RESOURCE_ID);
+        verify(resourceRepository).deleteById(RESOURCE_ID);
+    }
 }

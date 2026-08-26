@@ -38,6 +38,11 @@ public class DocumentImportController {
     @PostMapping
     public Result<ImportTaskVO> createTask(@Valid @RequestBody CreateImportTaskRequest request) {
         AuthUser actor = SecurityUtils.currentUser();
+        Subject subject = subjectRepository.findById(request.subjectId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
+        if (!Integer.valueOf(1).equals(subject.getStatus())) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择启用中的已有学科");
+        }
         DocumentImportTask task = importService.createTask(
                 request.fileName(),
                 request.storedFileId(),

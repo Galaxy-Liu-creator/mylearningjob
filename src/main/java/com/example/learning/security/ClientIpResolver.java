@@ -5,12 +5,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.stereotype.Component;
 
+import java.net.Inet4Address;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.Arrays;
 import java.util.List;
 
 @Component
 public class ClientIpResolver {
+    private static final java.util.regex.Pattern IPV4 = java.util.regex.Pattern.compile("^\\d{1,3}(?:\\.\\d{1,3}){3}$");
     private final List<IpAddressMatcher> trustedProxies;
     private final int trustedProxyHops;
 
@@ -58,11 +61,37 @@ public class ClientIpResolver {
     }
 
     private boolean isIpLiteral(String value) {
-        if (value == null || value.isBlank() || !value.matches("^[0-9a-fA-F:.]{2,64}$")) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        if (IPV4.matcher(value).matches()) {
+            return validIpv4(value);
+        }
+        // IPv6 必须显式带冒号，避免 InetAddress 将十六进制样式字符串当作主机名解析。
+        if (!value.contains(":") || !value.matches("^[0-9a-fA-F:.]{2,64}$")) {
             return false;
         }
         try {
-            return InetAddress.getByName(value).getHostAddress() != null;
+            return InetAddress.getByName(value) instanceof Inet6Address;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean validIpv4(String value) {
+        for (String part : value.split("\\.")) {
+            if (part.length() > 1 && part.startsWith("0")) {
+                return false;
+            }
+            try {
+                int number = Integer.parseInt(part);
+                if (number > 255) return false;
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+        }
+        try {
+            return InetAddress.getByName(value) instanceof Inet4Address;
         } catch (Exception ignored) {
             return false;
         }

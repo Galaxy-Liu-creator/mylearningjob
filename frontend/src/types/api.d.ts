@@ -359,6 +359,7 @@ export interface TopWrongVO {
 /* ---------- 6. 文件 ---------- */
 
 export interface UploadResultVO {
+  id: number
   url: string
   filename: string
 }

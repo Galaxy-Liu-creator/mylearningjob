@@ -212,6 +212,19 @@ public class StoredFileService {
                 published ? "/api/public/files/" + file.getId() : null);
     }
 
+    /**
+     * 判断当前公开状态是否由指定业务关联持有。用于撤销前拒绝未知或共享的关联，
+     * 避免某个业务误撤销另一业务正在使用的公开图片。
+     */
+    @Transactional(readOnly = true)
+    public boolean isCurrentPublicationForReference(Long fileId, String referenceType, Long referenceId) {
+        return publicationAuditRepository.findFirstByStoredFileIdOrderByCreatedAtDescIdDesc(fileId)
+                .map(audit -> audit.getAction() == StoredFilePublicationAudit.Action.PUBLISH
+                        && referenceType.equals(audit.getReferenceType())
+                        && referenceId.equals(audit.getReferenceId()))
+                .orElse(false);
+    }
+
     public record Downloadable(StoredFile metadata, Resource resource) {}
 
     public record PublicationResult(Long fileId, StoredFile.Visibility visibility, String publicUrl) {}

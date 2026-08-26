@@ -5,7 +5,6 @@ import com.example.learning.question.dto.QuestionDetailVO;
 import com.example.learning.security.SecurityUtils;
 import com.example.learning.subject.dto.CreateSubjectRequest;
 import com.example.learning.subject.dto.SubjectVO;
-import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.service.SubjectService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +26,10 @@ public class SubjectController {
     /**
      * 创建学科
      */
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
-    public Result<Subject> createSubject(@Valid @RequestBody CreateSubjectRequest request) {
-        Subject subject = subjectService.createSubject(request);
+    public Result<SubjectVO> createSubject(@Valid @RequestBody CreateSubjectRequest request) {
+        SubjectVO subject = subjectService.createSubject(request);
         return Result.ok(subject);
     }
 
@@ -38,9 +38,9 @@ public class SubjectController {
      */
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
-    public Result<Subject> updateSubject(@PathVariable Long id,
-                                          @Valid @RequestBody CreateSubjectRequest request) {
-        Subject subject = subjectService.updateSubject(id, request);
+    public Result<SubjectVO> updateSubject(@PathVariable Long id,
+                                            @Valid @RequestBody CreateSubjectRequest request) {
+        SubjectVO subject = subjectService.updateSubject(id, request);
         return Result.ok(subject);
     }
 
@@ -100,4 +100,5 @@ public class SubjectController {
         subjectService.toggleStatus(id);
         return Result.ok(null);
     }
+
 }

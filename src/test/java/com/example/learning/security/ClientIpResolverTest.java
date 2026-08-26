@@ -46,4 +46,17 @@ class ClientIpResolverTest {
         request.addHeader("X-Forwarded-For", "not-an-ip, 10.2.3.4");
         assertEquals("10.1.2.3", resolver.resolve(request));
     }
+
+    @Test
+    void rejectsHostnameLikeOrInvalidIpv4ForwardedValues() {
+        ClientIpResolver resolver = new ClientIpResolver("10.0.0.0/8");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.1.2.3");
+        request.addHeader("X-Forwarded-For", "face");
+        assertEquals("10.1.2.3", resolver.resolve(request));
+
+        request.removeHeader("X-Forwarded-For");
+        request.addHeader("X-Forwarded-For", "999.1.1.1");
+        assertEquals("10.1.2.3", resolver.resolve(request));
+    }
 }

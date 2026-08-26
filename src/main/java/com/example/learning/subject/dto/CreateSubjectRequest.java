@@ -11,8 +11,6 @@ public record CreateSubjectRequest(
 
         String description,
 
-        String coverUrl,
-
         Integer sort
 ) {
 }
