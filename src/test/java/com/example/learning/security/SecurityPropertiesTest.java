@@ -26,6 +26,12 @@ class SecurityPropertiesTest {
 
         properties.setTrustedProxies("proxy.internal");
         assertThrows(IllegalStateException.class, () -> properties.validateForEnvironment(true));
+
+        properties.setTrustedProxies("::/0");
+        assertThrows(IllegalStateException.class, () -> properties.validateForEnvironment(true));
+
+        properties.setTrustedProxies("10.0.0.1,,10.0.0.2");
+        assertThrows(IllegalStateException.class, () -> properties.validateForEnvironment(true));
     }
 
     @Test
@@ -36,6 +42,9 @@ class SecurityPropertiesTest {
 
         properties.setTrustedProxies("10.0.0.1");
         properties.setTrustedProxyHops(0);
+        assertThrows(IllegalStateException.class, () -> properties.validateForEnvironment(false));
+
+        properties.setTrustedProxyHops(9);
         assertThrows(IllegalStateException.class, () -> properties.validateForEnvironment(false));
     }
 }

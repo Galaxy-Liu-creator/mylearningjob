@@ -40,6 +40,48 @@ class SecurityStartupContextRunnerTest {
                 .run(context -> assertNotNull(context.getStartupFailure()));
     }
 
+    @Test
+    void weakOrHistoricalJwtSecretsPreventProductionContextStartup() {
+        runner.withPropertyValues("app.jwt.secret=too-short")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+
+        runner.withPropertyValues(
+                        "app.jwt.secret=dev-only-elite-academy-jwt-secret-change-before-sharing-2026")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+    }
+
+    @Test
+    void invalidJwtTtlsPreventProductionContextStartup() {
+        runner.withPropertyValues("app.jwt.access-token-ttl=0s")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.jwt.refresh-token-ttl=-1s")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+    }
+
+    @Test
+    void invalidProxyClamavAndCleanupSettingsPreventProductionContextStartup() {
+        runner.withPropertyValues("app.security.trusted-proxies=")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.security.trusted-proxy-hops=9")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.upload.clamav.port=65536")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.upload.cleanup.dry-run=not-a-boolean")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+    }
+
+    @Test
+    void requiredClamavSettingsCannotBeDisabledOrMalformedInProduction() {
+        runner.withPropertyValues("app.upload.clamav.enabled=false")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.upload.clamav.required=false")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.upload.clamav.host=")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.upload.clamav.port=not-a-port")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+    }
+
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties({AppProperties.class, SecurityProperties.class})
     static class StartupConfiguration {
@@ -48,6 +90,11 @@ class SecurityStartupContextRunnerTest {
                                                           SecurityProperties securityProperties,
                                                           AppProperties appProperties) {
             return new SecurityStartupValidator(environment, securityProperties, appProperties);
+        }
+
+        @Bean
+        JwtTokenProvider jwtTokenProvider(AppProperties appProperties, Environment environment) {
+            return new JwtTokenProvider(appProperties, environment);
         }
     }
 }

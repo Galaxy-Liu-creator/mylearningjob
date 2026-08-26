@@ -2,6 +2,8 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.security.RedisRateLimitCounterStore;
+import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.user.dto.BindingChannel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,12 +36,18 @@ class VerifyCodeServiceTest {
     @Mock
     private com.example.learning.user.service.sender.CodeSender codeSender;
 
+    @Mock
+    private RedisRateLimitCounterStore counterStore;
+
+    @Mock
+    private SecurityRateLimiter securityRateLimiter;
+
     private VerifyCodeService service;
 
     @BeforeEach
     void setUp() {
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        service = new VerifyCodeService(redisTemplate, codeSender);
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
     }
 
     // ===== 发送 =====
@@ -91,24 +99,53 @@ class VerifyCodeServiceTest {
     @Test
     void verify_wrongCode_throws40003AndCountsTries() {
         when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(valueOps.increment(TRIES_KEY)).thenReturn(1L);
+        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(1L);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
 
         assertEquals(ErrorCode.VERIFY_CODE_INVALID, ex.getErrorCode());
         verify(redisTemplate, never()).delete(CODE_KEY);
+        verify(counterStore).incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10));
     }
 
     @Test
     void verify_fifthWrongTry_invalidatesCode() {
         when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(valueOps.increment(TRIES_KEY)).thenReturn(5L);
+        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(5L);
 
         assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
 
         verify(redisTemplate).delete(CODE_KEY);
         verify(redisTemplate).delete(TRIES_KEY);
+    }
+
+    @Test
+    void productionConstructorUsesAtomicCounterForWrongCode() {
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
+        when(valueOps.get(CODE_KEY)).thenReturn("123456");
+        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(1L);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
+
+        assertEquals(ErrorCode.VERIFY_CODE_INVALID, ex.getErrorCode());
+        verify(counterStore).incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10));
+        verify(redisTemplate, never()).expire(anyString(), any(Duration.class));
+    }
+
+    @Test
+    void atomicCounterFailureIsMappedToRateLimiterUnavailable() {
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
+        when(valueOps.get(CODE_KEY)).thenReturn("123456");
+        when(counterStore.incrementWithTtl(anyString(), any())).thenThrow(new IllegalStateException("redis timeout"));
+        when(securityRateLimiter.unavailable(eq("verification_code_verify"), any(RuntimeException.class)))
+                .thenReturn(new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
+
+        assertEquals(ErrorCode.RATE_LIMITER_UNAVAILABLE, ex.getErrorCode());
     }
 }

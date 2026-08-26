@@ -31,6 +31,7 @@ jobs:
           --health-retries=10
     env:
       DB_PASSWORD: root
+      REDIS_INTEGRATION: 'true'
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5

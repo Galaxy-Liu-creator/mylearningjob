@@ -6,6 +6,7 @@ import com.example.learning.file.dto.FilePublicationVO;
 import com.example.learning.file.service.StoredFileService;
 import com.example.learning.security.SecurityUtils;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** 管理员专用的公开图片受控发布接口。 */
 @RestController
 @RequestMapping("/api/admin/stored-files")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminStoredFileController {
 
     private final StoredFileService storedFileService;

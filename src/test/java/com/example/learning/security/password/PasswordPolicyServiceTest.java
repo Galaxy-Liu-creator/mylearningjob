@@ -89,6 +89,24 @@ class PasswordPolicyServiceTest {
         assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, emailException.getErrorCode());
     }
 
+    @Test
+    void rejectsProductTermsAndTheirLeetOrSeparatorVariants() {
+        PasswordPolicyProperties policy = new PasswordPolicyProperties();
+        policy.setPwnedCheckEnabled(false);
+        policy.setNormalMinEntropy(0);
+        PasswordPolicyService branded = new PasswordPolicyService(policy, mock(PwnedPasswordClient.class),
+                PasswordBlocklist.emptyForTests(), new PasswordContextTerms(java.util.List.of("Learning", "EliteAcademy")));
+
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, assertThrows(BusinessException.class,
+                () -> branded.validateUserPassword("Learning#2026_River", null, null)).getErrorCode());
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, assertThrows(BusinessException.class,
+                () -> branded.validateUserPassword("3l1t3_Acad3my#2026", null, null)).getErrorCode());
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, assertThrows(BusinessException.class,
+                () -> branded.validateUserPassword("Learnin9#2026_River", null, null)).getErrorCode());
+        assertEquals(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO, assertThrows(BusinessException.class,
+                () -> branded.validateUserPassword("1earning#2026_River", null, null)).getErrorCode());
+    }
+
     private void assertErrorCode(String password, ErrorCode expected) {
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> service.validateUserPassword(password, "galaxy", null));

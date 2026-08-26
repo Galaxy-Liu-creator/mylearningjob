@@ -22,18 +22,20 @@ public class PasswordPolicyService {
     private final PasswordPolicyProperties properties;
     private final PwnedPasswordClient pwnedPasswordClient;
     private final PasswordBlocklist passwordBlocklist;
+    private final PasswordContextTerms passwordContextTerms;
 
     @Autowired
     public PasswordPolicyService(PasswordPolicyProperties properties, PwnedPasswordClient pwnedPasswordClient,
-                                 PasswordBlocklist passwordBlocklist) {
+                                 PasswordBlocklist passwordBlocklist, PasswordContextTerms passwordContextTerms) {
         this.properties = properties;
         this.pwnedPasswordClient = pwnedPasswordClient;
         this.passwordBlocklist = passwordBlocklist;
+        this.passwordContextTerms = passwordContextTerms;
     }
 
     /** 保留原构造器，避免既有纯单元测试被不相关资源加载影响。 */
     public PasswordPolicyService(PasswordPolicyProperties properties, PwnedPasswordClient pwnedPasswordClient) {
-        this(properties, pwnedPasswordClient, PasswordBlocklist.emptyForTests());
+        this(properties, pwnedPasswordClient, PasswordBlocklist.emptyForTests(), PasswordContextTerms.emptyForTests());
     }
 
     public void validateUserPassword(String password, String username, String nickname) {
@@ -41,7 +43,7 @@ public class PasswordPolicyService {
     }
 
     public void validateUserPassword(String password, String username, String nickname, String email) {
-        validate(password, new PasswordAccountContext(username, nickname, email), false);
+        validate(password, accountContext(username, nickname, email), false);
     }
 
     public void validatePrivilegedPassword(String password, String username) {
@@ -49,7 +51,7 @@ public class PasswordPolicyService {
     }
 
     public void validatePrivilegedPassword(String password, String username, String nickname, String email) {
-        validate(password, new PasswordAccountContext(username, nickname, email), true);
+        validate(password, accountContext(username, nickname, email), true);
     }
 
     private void validate(String password, PasswordAccountContext account, boolean privileged) {
@@ -70,7 +72,8 @@ public class PasswordPolicyService {
         }
         if (containsAccountInfo(password, account.username())
                 || containsAccountInfo(password, account.nickname())
-                || containsAccountInfo(password, emailLocalPart(account.email()))) {
+                || containsAccountInfo(password, emailLocalPart(account.email()))
+                || account.productTerms().stream().anyMatch(term -> containsAccountInfo(password, term))) {
             throw new BusinessException(ErrorCode.PASSWORD_CONTAINS_ACCOUNT_INFO);
         }
 
@@ -119,5 +122,9 @@ public class PasswordPolicyService {
         }
         int at = email.indexOf('@');
         return at > 0 ? email.substring(0, at) : email;
+    }
+
+    private PasswordAccountContext accountContext(String username, String nickname, String email) {
+        return new PasswordAccountContext(username, nickname, email, passwordContextTerms.terms());
     }
 }

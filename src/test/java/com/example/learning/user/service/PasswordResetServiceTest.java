@@ -1,6 +1,8 @@
 package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
+import com.example.learning.security.RedisRateLimitCounterStore;
 import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.security.session.SessionVersionService;
@@ -42,6 +44,7 @@ import static org.mockito.Mockito.when;
 class PasswordResetServiceTest {
     @Mock UserRepository userRepository;
     @Mock StringRedisTemplate redis;
+    @Mock RedisRateLimitCounterStore counterStore;
     @Mock ValueOperations<String, String> values;
     @Mock CodeSender codeSender;
     @Mock SecurityRateLimiter rateLimiter;
@@ -54,7 +57,7 @@ class PasswordResetServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(redis.opsForValue()).thenReturn(values);
-        service = new PasswordResetService(userRepository, redis, codeSender, rateLimiter,
+        service = new PasswordResetService(userRepository, redis, counterStore, codeSender, rateLimiter,
                 passwordPolicyService, passwordEncoder, sessionVersionService);
     }
 
@@ -114,6 +117,31 @@ class PasswordResetServiceTest {
 
         verify(userRepository).save(user);
         verify(sessionVersionService).revokeAll(1L);
+    }
+
+    @Test
+    void wrongResetCodeUsesAtomicCounterWithTtl() {
+        when(values.get(anyString())).thenReturn(sha256("123456"));
+        when(counterStore.incrementWithTtl(anyString(), eq(Duration.ofMinutes(10)))).thenReturn(1L);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.verifyCode("user@example.com", "000000", "127.0.0.1"));
+
+        assertTrue(exception.getErrorCode() == ErrorCode.VERIFY_CODE_INVALID);
+        verify(counterStore).incrementWithTtl(anyString(), eq(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void atomicCounterFailureFailsClosedDuringResetVerification() {
+        when(values.get(anyString())).thenReturn(sha256("123456"));
+        when(counterStore.incrementWithTtl(anyString(), any())).thenThrow(new IllegalStateException("redis timeout"));
+        when(rateLimiter.unavailable(eq("password_reset_verify"), any(RuntimeException.class)))
+                .thenReturn(new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.verifyCode("user@example.com", "000000", "127.0.0.1"));
+
+        assertTrue(exception.getErrorCode() == ErrorCode.RATE_LIMITER_UNAVAILABLE);
     }
 
     private User activeUser() {

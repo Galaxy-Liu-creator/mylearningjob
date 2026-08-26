@@ -14,6 +14,8 @@ import com.example.learning.file.repository.FileCleanupItemAuditRepository;
 import com.example.learning.file.repository.FileCleanupRunRepository;
 import com.example.learning.file.repository.StoredFileRepository;
 import com.example.learning.file.repository.StoredFilePublicationAuditRepository;
+import com.example.learning.file.dto.FileCleanupItemAuditVO;
+import com.example.learning.file.dto.FileCleanupRunVO;
 import com.example.learning.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +55,7 @@ public class StoredFileService {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "text/plain", "text/markdown", "application/rtf");
+    private static final int MAX_CLEANUP_REPORT_PAGE = 10_000;
 
     private final StoredFileRepository repository;
     private final FileStorage storage;
@@ -257,6 +260,43 @@ public class StoredFileService {
 
     public record CleanupControlView(boolean enabled, LocalDateTime updatedAt, Long updatedByUserId, String reason) {}
 
+    /**
+     * 只读清理运行报告。限制每次返回数量，避免管理端一次加载完整审计历史。
+     */
+    @Transactional(readOnly = true)
+    public List<FileCleanupRunVO> listCleanupRuns(int requestedPage, int requestedLimit) {
+        int page = boundedReportPage(requestedPage);
+        int limit = boundedReportLimit(requestedLimit);
+        return cleanupRunRepository.findByOrderByStartedAtDescIdDesc(PageRequest.of(page, limit)).stream()
+                .map(run -> new FileCleanupRunVO(
+                        run.getId(), Boolean.TRUE.equals(run.getDryRun()), run.getRunStatus(),
+                        run.getCandidateCount(), run.getProtectedCount(), run.getDeletedCount(), run.getFailedCount(),
+                        run.getCandidateBytes(), run.getProtectedBytes(), run.getReclaimedBytes(),
+                        run.getStartedAt(), run.getFinishedAt()))
+                .toList();
+    }
+
+    /**
+     * 只读清理项审计。调用前验证运行存在，避免通过空列表模糊有效运行与未知运行。
+     */
+    @Transactional(readOnly = true)
+    public List<FileCleanupItemAuditVO> listCleanupItems(Long runId, int requestedPage, int requestedLimit) {
+        if (runId == null || runId <= 0) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "清理运行 ID 非法");
+        }
+        if (!cleanupRunRepository.existsById(runId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "清理运行不存在");
+        }
+        int page = boundedReportPage(requestedPage);
+        int limit = boundedReportLimit(requestedLimit);
+        return cleanupItemAuditRepository.findByRunIdOrderByIdAsc(runId, PageRequest.of(page, limit)).stream()
+                .map(item -> new FileCleanupItemAuditVO(
+                        item.getId(), item.getStoredFileId(), item.getFileStatus(), item.getExpiryReason(),
+                        item.getReferenceState(), item.getAction(), item.getRedactedSummary(),
+                        item.getErrorCategory(), item.getCreatedAt()))
+                .toList();
+    }
+
     @Scheduled(cron = "${app.upload.cleanup.cron:0 30 3 * * *}")
     @Transactional
     public void cleanupExpired() {
@@ -357,6 +397,20 @@ public class StoredFileService {
         return cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
                 .map(control -> Boolean.TRUE.equals(control.getEnabled()))
                 .orElse(false);
+    }
+
+    private int boundedReportLimit(int requestedLimit) {
+        if (requestedLimit < 1 || requestedLimit > 100) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "报告数量必须在 1 到 100 之间");
+        }
+        return requestedLimit;
+    }
+
+    private int boundedReportPage(int requestedPage) {
+        if (requestedPage < 0 || requestedPage > MAX_CLEANUP_REPORT_PAGE) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "报告页码超出范围");
+        }
+        return requestedPage;
     }
 
     private void auditCleanupItem(Long runId, StoredFile file, String referenceState, String action, String errorCategory) {

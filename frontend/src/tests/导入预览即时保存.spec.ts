@@ -36,6 +36,8 @@ const task = (overrides = {}) => ({
   canEdit: true,
   canPublish: true,
   legacyFrozen: false,
+  createdAt: '2026-08-26 10:00:00',
+  updatedAt: '2026-08-26 10:00:00',
   aiResult: JSON.stringify({
     subject: '测试学科',
     chapters: [{
@@ -61,6 +63,23 @@ describe('导入预览即时保存', () => {
     expect(wrapper.text()).toContain('题库内容预览')
     expect(wrapper.text()).not.toContain('发布到系统')
     expect(wrapper.text()).not.toContain('编辑')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['创建者', task({ canEdit: true, canPublish: false, legacyFrozen: false }), true, false],
+    ['审核员', task({ canEdit: true, canPublish: true, legacyFrozen: false }), true, true],
+    ['管理员', task({ canEdit: true, canPublish: true, legacyFrozen: false }), true, true],
+    ['普通跨用户访问者', task({ canEdit: false, canPublish: false, legacyFrozen: false }), false, false],
+    ['冻结历史任务', task({ canEdit: false, canPublish: false, legacyFrozen: true }), false, false],
+  ])('%s 的能力组合只展示允许的编辑和发布入口', async (_role, preview, expectEdit, expectPublish) => {
+    vi.mocked(getTaskPreview).mockResolvedValue(preview)
+    const wrapper = mount(ImportPreviewView, { global: { plugins: [ElementPlus], stubs: { teleport: true } } })
+    await flushPromises()
+
+    const buttonTexts = wrapper.findAll('button').map((button) => button.text().trim())
+    expect(buttonTexts.includes('编辑')).toBe(expectEdit)
+    expect(buttonTexts.some((text) => text.includes('发布到系统'))).toBe(expectPublish)
     wrapper.unmount()
   })
 

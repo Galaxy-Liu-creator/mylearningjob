@@ -34,13 +34,18 @@ class SecurityStartupValidatorTest {
     }
 
     @Test
-    void productionRejectsMissingProxyAndInvalidClamavPort() {
+    void productionRejectsMissingProxyWithOtherwiseValidRuntimeSettings() {
+        MockEnvironment environment = productionEnvironment()
+                .withProperty("app.upload.cleanup.dry-run", "true");
+        assertThrows(IllegalStateException.class, () -> new SecurityStartupValidator(environment,
+                securityProperties("", 1), appProperties(validSecret())).validate());
+    }
+
+    @Test
+    void productionRejectsInvalidClamavPortWithOtherwiseValidProxySettings() {
         MockEnvironment environment = productionEnvironment()
                 .withProperty("app.upload.cleanup.dry-run", "true")
                 .withProperty("app.upload.clamav.port", "70000");
-        assertThrows(IllegalStateException.class, () -> new SecurityStartupValidator(environment,
-                securityProperties("", 1), appProperties(validSecret())).validate());
-
         assertThrows(IllegalStateException.class, () -> new SecurityStartupValidator(environment,
                 securityProperties("10.0.0.0/8", 1), appProperties(validSecret())).validate());
     }

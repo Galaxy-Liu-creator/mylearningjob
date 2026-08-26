@@ -2,6 +2,7 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.security.RedisRateLimitCounterStore;
 import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.security.session.SessionVersionService;
@@ -43,6 +44,7 @@ public class PasswordResetService {
 
     private final UserRepository userRepository;
     private final StringRedisTemplate redis;
+    private final RedisRateLimitCounterStore counterStore;
     private final CodeSender codeSender;
     private final SecurityRateLimiter rateLimiter;
     private final PasswordPolicyService passwordPolicyService;
@@ -90,9 +92,8 @@ public class PasswordResetService {
                 storedHash.getBytes(StandardCharsets.US_ASCII), sha256(code).getBytes(StandardCharsets.US_ASCII))) {
             if (storedHash != null) {
                 try {
-                    Long tries = redis.opsForValue().increment(triesKey);
-                    if (tries != null && tries == 1L) redis.expire(triesKey, CODE_TTL);
-                    if (tries != null && tries >= MAX_CODE_TRIES) {
+                    long tries = counterStore.incrementWithTtl(triesKey, CODE_TTL);
+                    if (tries >= MAX_CODE_TRIES) {
                         redis.delete(codeKey);
                         redis.delete(triesKey);
                     }

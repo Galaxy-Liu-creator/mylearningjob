@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
@@ -52,9 +53,24 @@ public class PasswordBlocklist {
             return List.of();
         }
         String lowercase = value.trim().toLowerCase(Locale.ROOT);
-        String leetNormalized = lowercase
+        String leetNormalized = normalizeCommonLeet(lowercase)
+                .replace('1', 'i');
+        String ambiguousLeetNormalized = normalizeCommonLeet(lowercase)
+                // 1、6、9 在品牌词中常分别被用作 l、g、g；保留标准 i 映射作为另一候选。
+                .replace('1', 'l')
+                .replace('2', 'z')
+                .replace('6', 'g')
+                .replace('9', 'g');
+        Set<String> values = new LinkedHashSet<>();
+        values.add(lowercase);
+        values.add(leetNormalized);
+        values.add(ambiguousLeetNormalized);
+        return List.copyOf(values);
+    }
+
+    private static String normalizeCommonLeet(String value) {
+        return value
                 .replace('0', 'o')
-                .replace('1', 'i')
                 .replace('3', 'e')
                 .replace('4', 'a')
                 .replace('5', 's')
@@ -63,7 +79,6 @@ public class PasswordBlocklist {
                 .replace("#", "")
                 .replace("&", "")
                 .replace("_", "");
-        return lowercase.equals(leetNormalized) ? List.of(lowercase) : List.of(lowercase, leetNormalized);
     }
 
     private Set<String> load(ResourceOpener resourceOpener) {

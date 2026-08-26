@@ -2,6 +2,7 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.security.RedisRateLimitCounterStore;
 import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.user.dto.BindingChannel;
 import lombok.extern.slf4j.Slf4j;
@@ -31,21 +32,18 @@ public class VerifyCodeService {
     private final StringRedisTemplate redisTemplate;
     private final com.example.learning.user.service.sender.CodeSender codeSender;
     private final SecurityRateLimiter securityRateLimiter;
+    private final RedisRateLimitCounterStore counterStore;
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
     public VerifyCodeService(StringRedisTemplate redisTemplate,
                              com.example.learning.user.service.sender.CodeSender codeSender,
-                             SecurityRateLimiter securityRateLimiter) {
+                             SecurityRateLimiter securityRateLimiter,
+                             RedisRateLimitCounterStore counterStore) {
         this.redisTemplate = redisTemplate;
         this.codeSender = codeSender;
         this.securityRateLimiter = securityRateLimiter;
-    }
-
-    /** 保留原构造器以兼容现有纯单元测试。 */
-    public VerifyCodeService(StringRedisTemplate redisTemplate,
-                             com.example.learning.user.service.sender.CodeSender codeSender) {
-        this(redisTemplate, codeSender, null);
+        this.counterStore = counterStore;
     }
 
     /** 发送验证码：60s 冷却（setIfAbsent 原子占位），重置错误计数 */
@@ -83,11 +81,8 @@ public class VerifyCodeService {
         if (stored == null || !stored.equals(code)) {
             if (stored != null) {
                 try {
-                    Long tries = redisTemplate.opsForValue().increment(triesKey);
-                    if (tries != null && tries == 1L) {
-                        redisTemplate.expire(triesKey, CODE_TTL);
-                    }
-                    if (tries != null && tries >= MAX_TRIES) {
+                    long tries = incrementTries(triesKey);
+                    if (tries >= MAX_TRIES) {
                         redisTemplate.delete(codeKey);
                         redisTemplate.delete(triesKey);
                     }
@@ -112,5 +107,10 @@ public class VerifyCodeService {
         log.warn("verification-code Redis unavailable operation={} errorType={}", operation,
                 exception.getClass().getSimpleName());
         return new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE);
+    }
+
+    /** 通过 Lua 原子自增并补足 TTL，避免 Redis 在 INCR 与 EXPIRE 之间故障时留下永久计数键。 */
+    private long incrementTries(String triesKey) {
+        return counterStore.incrementWithTtl(triesKey, CODE_TTL);
     }
 }
