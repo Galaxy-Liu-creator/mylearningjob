@@ -2,23 +2,18 @@ spring:
   application:
     name: learning-test
 
-  datasource:
-    url: jdbc:mysql://localhost:3306/learning_test?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: root
-    password: root
-    driver-class-name: com.mysql.cj.jdbc.Driver
-
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
         format_sql: true
 
-  # 测试库仍由 ddl-auto 自动建表，不走 Flyway
+  # 真实 MySQL Testcontainers 通过 @DynamicPropertySource 注入连接参数。
+  # Schema 与生产一致：由 Flyway 创建，Hibernate 仅校验。
   flyway:
-    enabled: false
+    enabled: true
 
 # AI服务配置（用于集成测试）
 app:

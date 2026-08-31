@@ -1,10 +1,9 @@
 package com.example.learning.security;
 
+import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,11 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 真实 Redis 的 Lua/TTL 回归。仅 CI Redis 服务显式启用，开发机不依赖本地 Redis。
+ * 真实 Redis Testcontainers 的 Lua/TTL 回归。
  */
-@Tag("redis-integration")
-@EnabledIfEnvironmentVariable(named = "REDIS_INTEGRATION", matches = "true")
-class RedisRateLimitCounterStoreIntegrationTest {
+class RedisRateLimitCounterStoreIntegrationTest extends AbstractMySqlRedisIntegrationTest {
 
     private LettuceConnectionFactory connectionFactory;
     private StringRedisTemplate redis;
@@ -30,9 +27,8 @@ class RedisRateLimitCounterStoreIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        String host = System.getenv().getOrDefault("REDIS_HOST", "127.0.0.1");
-        int port = Integer.parseInt(System.getenv().getOrDefault("REDIS_PORT", "6379"));
-        connectionFactory = new LettuceConnectionFactory(new RedisStandaloneConfiguration(host, port));
+        connectionFactory = new LettuceConnectionFactory(new RedisStandaloneConfiguration(
+                REDIS.getHost(), REDIS.getMappedPort(6379)));
         connectionFactory.afterPropertiesSet();
         redis = new StringRedisTemplate(connectionFactory);
         redis.afterPropertiesSet();

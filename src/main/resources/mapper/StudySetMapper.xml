@@ -23,7 +23,57 @@
         </constructor>
     </resultMap>
 
-    <!-- 答题记录按套题分组：散题（source_file_url 无匹配已发布套题）汇总为 task_id 为 NULL 的一组 -->
+    <!--
+        套题关联键（DATA-002）。
+
+        主关联：question.source_stored_file_id = document_import_task.stored_file_id。
+        兼容关联：V11 之前的历史数据。V1 建表时 document_import_task.file_url 为 NOT NULL，
+        V11 才放宽为 NULL；而 V11/V13 均未回填 question.source_stored_file_id。因此这批历史题目
+        两侧的 stored_file_id 都是 NULL，只能靠 file_url = source_file_url 关联——它们在本次整改
+        之前分组是正确的，若只保留主关联会全部退化为散题。
+
+        两个分支互斥：题目有 source_stored_file_id 时只走主关联，绝不回退到 URL 猜测；
+        URL 分支也只覆盖 stored_file_id 为 NULL 的历史任务。因此不会重复计数。
+        having count(*) = 1 保证一个来源对应多个已发布任务时归为散题，而不是任选其一。
+
+        兼容分支的停用条件：scripts/sql/report-import-task-source-anomalies.sql 中
+        LEGACY_URL_MATCHED 归零（历史题目已完成人工映射或冻结）后，删除下方 union all 段落。
+        该分支未归零前 document_import_task.file_url 仍是活跃读取方，V15 不得执行。
+
+        注意：派生表带 union all 与 concat，MySQL 需物化后再连接，无法走 idx_import_task_stored_file
+        或 idx_import_task_file。document_import_task 为管理员导入产生的小表，可接受；
+        若该表显著增长需重新评估执行计划。
+    -->
+    <sql id="uniquePublishedQuestionBankTaskJoin">
+        left join (
+            select source_key,
+                   min(id)        as id,
+                   min(file_name) as file_name
+            from (
+                select concat('sid:', stored_file_id) as source_key, id, file_name
+                from document_import_task
+                where stored_file_id is not null
+                  and import_type = 'QUESTION_BANK'
+                  and status = 'PUBLISHED'
+                union all
+                select concat('url:', file_url) as source_key, id, file_name
+                from document_import_task
+                where stored_file_id is null
+                  and file_url is not null
+                  and import_type = 'QUESTION_BANK'
+                  and status = 'PUBLISHED'
+            ) candidate
+            group by source_key
+            having count(*) = 1
+        ) t on t.source_key = case
+                                  when q.source_stored_file_id is not null
+                                      then concat('sid:', q.source_stored_file_id)
+                                  when q.source_file_url is not null
+                                      then concat('url:', q.source_file_url)
+                              end
+    </sql>
+
+    <!-- 答题记录按套题分组：散题（无唯一已发布套题来源）汇总为 task_id 为 NULL 的一组 -->
     <select id="selectRecordSets" resultMap="recordSetGroupMap">
         select t.id                                                        as task_id,
                t.file_name                                                 as name,
@@ -32,10 +82,7 @@
                max(ar.created_at)                                          as last_at
         from answer_record ar
                  join question q on q.id = ar.question_id
-                 left join document_import_task t
-                           on t.file_url = q.source_file_url
-                               and t.import_type = 'QUESTION_BANK'
-                               and t.status = 'PUBLISHED'
+                 <include refid="uniquePublishedQuestionBankTaskJoin"/>
         where ar.user_id = #{userId}
         <if test="categoryIds != null and categoryIds.size() > 0">
             and q.category_id in
@@ -53,10 +100,7 @@
                max(w.last_wrong_at) as last_wrong_at
         from wrong_question w
                  join question q on q.id = w.question_id
-                 left join document_import_task t
-                           on t.file_url = q.source_file_url
-                               and t.import_type = 'QUESTION_BANK'
-                               and t.status = 'PUBLISHED'
+                 <include refid="uniquePublishedQuestionBankTaskJoin"/>
         where w.user_id = #{userId}
         <if test="resolved != null">
             and w.resolved = #{resolved}
@@ -69,15 +113,12 @@
         order by last_wrong_at desc
     </select>
 
-    <!-- 散题题目 id（有答题记录、但 source_file_url 匹配不到已发布套题） -->
+    <!-- 散题题目 id（有答题记录、但无唯一已发布套题来源） -->
     <select id="selectRecordUngroupedQuestionIds" resultType="java.lang.Long">
         select distinct ar.question_id
         from answer_record ar
                  join question q on q.id = ar.question_id
-                 left join document_import_task t
-                           on t.file_url = q.source_file_url
-                               and t.import_type = 'QUESTION_BANK'
-                               and t.status = 'PUBLISHED'
+                 <include refid="uniquePublishedQuestionBankTaskJoin"/>
         where ar.user_id = #{userId}
           and t.id is null
         <if test="categoryIds != null and categoryIds.size() > 0">
@@ -86,15 +127,12 @@
         </if>
     </select>
 
-    <!-- 散题题目 id（有错题记录、但 source_file_url 匹配不到已发布套题） -->
+    <!-- 散题题目 id（有错题记录、但无唯一已发布套题来源） -->
     <select id="selectWrongUngroupedQuestionIds" resultType="java.lang.Long">
         select distinct w.question_id
         from wrong_question w
                  join question q on q.id = w.question_id
-                 left join document_import_task t
-                           on t.file_url = q.source_file_url
-                               and t.import_type = 'QUESTION_BANK'
-                               and t.status = 'PUBLISHED'
+                 <include refid="uniquePublishedQuestionBankTaskJoin"/>
         where w.user_id = #{userId}
           and t.id is null
         <if test="categoryIds != null and categoryIds.size() > 0">

@@ -1,11 +1,10 @@
 package com.example.learning.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import me.paulschwarz.springdotenv.spring.DotenvApplicationInitializer;
+import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ContextConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
@@ -22,8 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "app.jwt.secret=test-only-jwt-secret-at-least-32-bytes-long-for-unit-contexts",
         "app.security.password.pwned-check-enabled=false"
 })
-@ContextConfiguration(initializers = DotenvApplicationInitializer.class)
-class JacksonConfigIntegrationTest {
+class JacksonConfigIntegrationTest extends AbstractMySqlRedisIntegrationTest {
 
     private static final LocalDateTime TIME = LocalDateTime.of(2026, 7, 8, 9, 30, 12);
 
