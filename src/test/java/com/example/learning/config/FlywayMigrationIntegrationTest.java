@@ -1,11 +1,9 @@
 package com.example.learning.config;
 
+import com.example.learning.support.TestBackend;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -14,20 +12,22 @@ import java.sql.ResultSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级。 */
-@Testcontainers
+/**
+ * 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级。
+ *
+ * <p><b>本类是破坏性的：</b>{@link #resetDatabase()} 会对目标库执行 {@code Flyway.clean()}，
+ * 删除其中全部对象。目标库由 {@link TestBackend#migrationJdbcUrl()} 提供，该方法强制库名以
+ * {@code _migration_test} 结尾、且不得等于开发库或主测试库；不满足时在建立连接之前就抛出。
+ * 使用本地长期容器后，这道守卫是防止误删开发数据的最后一道防线，
+ * 回归覆盖见 {@code TestBackendGuardTest}。</p>
+ */
 class FlywayMigrationIntegrationTest {
-
-    @Container
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0")
-            .withDatabaseName("migration_test")
-            .withUsername("learning")
-            .withPassword("learning");
 
     @BeforeEach
     void resetDatabase() {
         Flyway.configure()
-                .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
+                .dataSource(TestBackend.migrationJdbcUrl(),
+                        TestBackend.migrationUsername(), TestBackend.migrationPassword())
                 .cleanDisabled(false)
                 .load()
                 .clean();
@@ -67,7 +67,8 @@ class FlywayMigrationIntegrationTest {
 
     private Flyway flyway(String target) {
         var configuration = Flyway.configure()
-                .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
+                .dataSource(TestBackend.migrationJdbcUrl(),
+                        TestBackend.migrationUsername(), TestBackend.migrationPassword())
                 .baselineOnMigrate(true)
                 .cleanDisabled(false);
         if (target != null) {
@@ -77,7 +78,8 @@ class FlywayMigrationIntegrationTest {
     }
 
     private Connection connection() throws Exception {
-        return DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+        return DriverManager.getConnection(TestBackend.migrationJdbcUrl(),
+                TestBackend.migrationUsername(), TestBackend.migrationPassword());
     }
 
     private void seedV14Sample() throws Exception {

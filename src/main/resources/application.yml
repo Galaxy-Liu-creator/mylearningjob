@@ -121,6 +121,13 @@ management:
     web:
       exposure:
         include: health,prometheus
+  health:
+    # 邮件是可降级依赖：app.mail.enabled 为 false 时验证码回退到日志，服务照常可用。
+    # Spring Boot 自动装配的 mail 指示器会实际连接 SMTP，未配置凭据时恒为 DOWN，
+    # 进而把聚合 /actuator/health 永久压成 503，使该信号失去意义。
+    # 若将来邮件成为必需依赖，应显式加入下方 readiness 分组，而不是恢复本指示器。
+    mail:
+      enabled: false
   endpoint:
     health:
       probes:

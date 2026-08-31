@@ -1,6 +1,6 @@
 package com.example.learning.security;
 
-import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
+import com.example.learning.support.TestBackend;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,9 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 真实 Redis Testcontainers 的 Lua/TTL 回归。
+ * 真实 Redis 的 Lua/TTL 回归。
+ *
+ * <p>本类不启动 Spring 上下文，也不需要 MySQL，因此直接取 {@link TestBackend} 的 Redis 坐标，
+ * 而不继承 {@code AbstractMySqlRedisIntegrationTest}——继承会连带启动一个用不到的 MySQL 容器。</p>
  */
-class RedisRateLimitCounterStoreIntegrationTest extends AbstractMySqlRedisIntegrationTest {
+class RedisRateLimitCounterStoreIntegrationTest {
 
     private LettuceConnectionFactory connectionFactory;
     private StringRedisTemplate redis;
@@ -27,8 +30,13 @@ class RedisRateLimitCounterStoreIntegrationTest extends AbstractMySqlRedisIntegr
 
     @BeforeEach
     void setUp() {
-        connectionFactory = new LettuceConnectionFactory(new RedisStandaloneConfiguration(
-                REDIS.getHost(), REDIS.getMappedPort(6379)));
+        RedisStandaloneConfiguration configuration =
+                new RedisStandaloneConfiguration(TestBackend.redisHost(), TestBackend.redisPort());
+        String password = TestBackend.redisPassword();
+        if (!password.isEmpty()) {
+            configuration.setPassword(password);
+        }
+        connectionFactory = new LettuceConnectionFactory(configuration);
         connectionFactory.afterPropertiesSet();
         redis = new StringRedisTemplate(connectionFactory);
         redis.afterPropertiesSet();

@@ -7,6 +7,10 @@ on:
 
 jobs:
   backend:
+    # 依赖由 Testcontainers 在 runner 内自行拉起，故意不声明 mysql/redis services。
+    # 测试基座（TestBackend）只有在 TEST_DB_HOST 存在时才改连本地长期容器；
+    # CI 上既无该环境变量、也无 .env（已 gitignore），因此始终走 Testcontainers，
+    # 保持与开发者机器状态无关的可复现性。切勿在本作业中设置 TEST_DB_* 变量。
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

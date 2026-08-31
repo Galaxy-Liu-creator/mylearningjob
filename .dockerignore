@@ -1,0 +1,28 @@
+# 构建上下文裁剪：避免把密钥、构建产物和前端依赖送进镜像层。
+.git
+.github
+.gitignore
+
+# 绝不进入构建上下文：本地密钥
+.env
+.env.*
+*.env
+!.env.example
+
+# 构建产物整体排除，但保留镜像所需的启动 jar（由宿主机 ./gradlew bootJar 产出）。
+build/
+!build/libs/*.jar
+.gradle/
+out/
+*.log
+
+frontend/
+upload/
+docs/
+scripts/
+*.md
+!README.md
+
+.idea/
+.vscode/
+*.iml
