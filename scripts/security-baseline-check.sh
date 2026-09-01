@@ -36,7 +36,9 @@ if [ "$legacy_upload_status" = '200' ]; then
   printf '动态安全检查失败：旧上传路径不应返回 200\n' >&2
   exit 1
 fi
-expect_status '不存在文件下载接口' "$missing_file_status" '404'
+# `/api/**` is authenticated by default. An anonymous request must therefore be
+# rejected before resource lookup, including when the requested file ID is absent.
+expect_status '未认证不存在文件下载接口' "$missing_file_status" '401'
 expect_status '密码重置申请接口' "$reset_status" '200'
 if grep -Eqi '<script|<svg|onload=' "$tmp_dir/legacy-upload.html"; then
   echo "旧上传路径返回了可执行主动内容" >&2
