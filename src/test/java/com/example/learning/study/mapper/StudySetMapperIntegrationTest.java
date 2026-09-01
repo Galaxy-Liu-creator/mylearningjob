@@ -3,6 +3,7 @@ package com.example.learning.study.mapper;
 import com.example.learning.study.dto.RecordSetGroupVO;
 import com.example.learning.study.dto.WrongSetGroupVO;
 import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
+import com.example.learning.support.TestStudySetSqlFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,40 +60,39 @@ class StudySetMapperIntegrationTest extends AbstractMySqlRedisIntegrationTest {
     @Autowired
     private StudySetMapper studySetMapper;
 
+    private TestStudySetSqlFixture fixtures;
+
     @BeforeEach
     void seedData() {
-        jdbcTemplate.update("insert into user (id, created_at, password, role, status, username, deleted, must_change_password, session_version) "
-                        + "values (?, now(6), 'test', 'ROLE_USER', 1, 'study-set-user', 0, 0, 0)", USER_ID);
-        insertStoredFile(9201L, "unique-source");
-        insertStoredFile(9202L, "ambiguous-source");
-        insertStoredFile(9203L, "reviewing-source");
+        fixtures = new TestStudySetSqlFixture(jdbcTemplate, USER_ID);
+        fixtures.insertUser("study-set-user");
+        fixtures.insertStoredFile(9201L, "unique-source");
+        fixtures.insertStoredFile(9202L, "ambiguous-source");
+        fixtures.insertStoredFile(9203L, "reviewing-source");
 
         // V11 之后：带 stored_file_id，file_url 为空。
-        insertTask(UNIQUE_TASK_ID, 9201L, null, "唯一套题", "PUBLISHED");
-        insertTask(9302L, 9202L, null, "歧义套题 A", "PUBLISHED");
-        insertTask(9303L, 9202L, null, "歧义套题 B", "PUBLISHED");
-        insertTask(9304L, 9203L, null, "未发布套题", "REVIEWING");
+        fixtures.insertQuestionBankTask(UNIQUE_TASK_ID, 9201L, null, "唯一套题", "PUBLISHED");
+        fixtures.insertQuestionBankTask(9302L, 9202L, null, "歧义套题 A", "PUBLISHED");
+        fixtures.insertQuestionBankTask(9303L, 9202L, null, "歧义套题 B", "PUBLISHED");
+        fixtures.insertQuestionBankTask(9304L, 9203L, null, "未发布套题", "REVIEWING");
 
         // V11 之前：stored_file_id 为空，file_url 有值。
-        insertTask(LEGACY_MATCHED_TASK_ID, null, LEGACY_MATCHED_URL, "历史套题", "PUBLISHED");
-        insertTask(9306L, null, LEGACY_AMBIGUOUS_URL, "历史歧义套题 A", "PUBLISHED");
-        insertTask(9307L, null, LEGACY_AMBIGUOUS_URL, "历史歧义套题 B", "PUBLISHED");
+        fixtures.insertQuestionBankTask(LEGACY_MATCHED_TASK_ID, null, LEGACY_MATCHED_URL, "历史套题", "PUBLISHED");
+        fixtures.insertQuestionBankTask(9306L, null, LEGACY_AMBIGUOUS_URL, "历史歧义套题 A", "PUBLISHED");
+        fixtures.insertQuestionBankTask(9307L, null, LEGACY_AMBIGUOUS_URL, "历史歧义套题 B", "PUBLISHED");
 
-        insertQuestion(UNIQUE_QUESTION_ID, 9201L, "stored-file:9201");
-        insertQuestion(UNGROUPED_QUESTION_ID, null, null);
-        insertQuestion(LEGACY_ORPHAN_QUESTION_ID, null, "legacy-upload/no-such-task.pdf");
-        insertQuestion(AMBIGUOUS_QUESTION_ID, 9202L, "stored-file:9202");
-        insertQuestion(UNPUBLISHED_QUESTION_ID, 9203L, "stored-file:9203");
-        insertQuestion(LEGACY_MATCHED_QUESTION_ID, null, LEGACY_MATCHED_URL);
-        insertQuestion(LEGACY_AMBIGUOUS_QUESTION_ID, null, LEGACY_AMBIGUOUS_URL);
+        fixtures.insertQuestion(UNIQUE_QUESTION_ID, 9201L, "stored-file:9201");
+        fixtures.insertQuestion(UNGROUPED_QUESTION_ID, null, null);
+        fixtures.insertQuestion(LEGACY_ORPHAN_QUESTION_ID, null, "legacy-upload/no-such-task.pdf");
+        fixtures.insertQuestion(AMBIGUOUS_QUESTION_ID, 9202L, "stored-file:9202");
+        fixtures.insertQuestion(UNPUBLISHED_QUESTION_ID, 9203L, "stored-file:9203");
+        fixtures.insertQuestion(LEGACY_MATCHED_QUESTION_ID, null, LEGACY_MATCHED_URL);
+        fixtures.insertQuestion(LEGACY_AMBIGUOUS_QUESTION_ID, null, LEGACY_AMBIGUOUS_URL);
 
         for (long questionId : List.of(UNIQUE_QUESTION_ID, UNGROUPED_QUESTION_ID, LEGACY_ORPHAN_QUESTION_ID,
                 AMBIGUOUS_QUESTION_ID, UNPUBLISHED_QUESTION_ID, LEGACY_MATCHED_QUESTION_ID,
                 LEGACY_AMBIGUOUS_QUESTION_ID)) {
-            jdbcTemplate.update("insert into answer_record (is_correct, created_at, question_id, user_id) "
-                    + "values (?, now(6), ?, ?)", questionId == UNIQUE_QUESTION_ID, questionId, USER_ID);
-            jdbcTemplate.update("insert into wrong_question (last_wrong_at, question_id, resolved, user_id, wrong_count) "
-                    + "values (now(6), ?, 0, ?, 1)", questionId, USER_ID);
+            fixtures.insertAnswerRecordAndWrongQuestion(questionId, questionId == UNIQUE_QUESTION_ID);
         }
     }
 
@@ -141,23 +141,4 @@ class StudySetMapperIntegrationTest extends AbstractMySqlRedisIntegrationTest {
         assertEquals(expectedUngrouped, Set.copyOf(studySetMapper.selectWrongUngroupedQuestionIds(USER_ID, null)));
     }
 
-    private void insertStoredFile(long id, String storageKey) {
-        jdbcTemplate.update("insert into stored_file (id, owner_user_id, purpose, original_name, storage_key, "
-                        + "detected_media_type, size_bytes, sha256, status, created_at, updated_at) "
-                        + "values (?, ?, 'IMPORT_DOCUMENT', ?, ?, 'application/pdf', 1, ?, 'SAFE', now(6), now(6))",
-                id, USER_ID, storageKey + ".pdf", storageKey, "0".repeat(64));
-    }
-
-    private void insertTask(long id, Long storedFileId, String fileUrl, String fileName, String status) {
-        jdbcTemplate.update("insert into document_import_task (id, owner_user_id, stored_file_id, file_url, version, "
-                        + "file_name, import_type, status, created_at) "
-                        + "values (?, ?, ?, ?, 0, ?, 'QUESTION_BANK', ?, now(6))",
-                id, USER_ID, storedFileId, fileUrl, fileName, status);
-    }
-
-    private void insertQuestion(long id, Long sourceStoredFileId, String sourceFileUrl) {
-        jdbcTemplate.update("insert into question (id, category_id, content, created_at, difficulty, status, type, "
-                        + "source_file_url, source_stored_file_id) values (?, 1, ?, now(6), 3, 1, 'SINGLE', ?, ?)",
-                id, "question-" + id, sourceFileUrl, sourceStoredFileId);
-    }
 }

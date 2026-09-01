@@ -46,6 +46,7 @@ public class WrongBookStreamConsumer implements SmartLifecycle {
 
     private StreamMessageListenerContainer<String, MapRecord<String, String, String>> container;
     private volatile boolean running;
+    private volatile boolean stopping;
 
     public WrongBookStreamConsumer(RedisConnectionFactory connectionFactory,
                                    StringRedisTemplate redisTemplate,
@@ -60,6 +61,7 @@ public class WrongBookStreamConsumer implements SmartLifecycle {
 
     @Override
     public void start() {
+        stopping = false;
         createGroupIfAbsent();
 
         StreamMessageListenerContainer.StreamMessageListenerContainerOptions<String, MapRecord<String, String, String>> options =
@@ -75,7 +77,14 @@ public class WrongBookStreamConsumer implements SmartLifecycle {
                         .consumer(Consumer.from(GROUP, consumerName()))
                         .autoAcknowledge(false)
                         .cancelOnError(t -> false)
-                        .errorHandler(t -> log.error("answer-graded stream poll error", t))
+                        .errorHandler(t -> {
+                            if (stopping) {
+                                log.debug("answer-graded stream poll closed during shutdown: {}",
+                                        t.getClass().getSimpleName());
+                            } else {
+                                log.error("answer-graded stream poll error", t);
+                            }
+                        })
                         .build();
         container.register(readRequest, this::onMessage);
         container.start();
@@ -136,10 +145,11 @@ public class WrongBookStreamConsumer implements SmartLifecycle {
 
     @Override
     public void stop() {
+        stopping = true;
+        running = false;
         if (container != null) {
             container.stop();
         }
-        running = false;
     }
 
     @Override

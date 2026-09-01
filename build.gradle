@@ -80,7 +80,9 @@ dependencies {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'clamav-integration', 'ai-integration'
+    }
 }
 
 tasks.register('clamAvIntegrationTest', Test) {
@@ -88,6 +90,15 @@ tasks.register('clamAvIntegrationTest', Test) {
     group = 'verification'
     useJUnitPlatform {
         includeTags 'clamav-integration'
+    }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.register('aiIntegrationTest', Test) {
+    description = 'Runs the integration tests that require an explicitly enabled live AI service.'
+    group = 'verification'
+    useJUnitPlatform {
+        includeTags 'ai-integration'
     }
     shouldRunAfter tasks.named('test')
 }

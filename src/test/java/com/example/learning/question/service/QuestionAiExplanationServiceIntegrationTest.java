@@ -7,14 +7,15 @@ import com.example.learning.question.repository.QuestionAiExplanationRepository;
 import com.example.learning.question.repository.QuestionOptionRepository;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -24,14 +25,16 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * AI答案解析（流式）集成测试：实际调用中转站API。
  * 需要 .env 提供 AI_API_KEY，网络可用；首字可达1分钟，超时 180 秒。
- * 默认禁用，需要测试时手动移除 @Disabled 注解。
+ * 默认不进入普通 test；只有 {@code AI_INTEGRATION=true ./gradlew aiIntegrationTest} 才运行。
  *
  * <p>必须继承 {@link AbstractMySqlRedisIntegrationTest}：本类会写入 question / question_option，
  * 若不继承，数据源会静默回落到 {@code application.yml} 的 {@code ${DB_HOST:localhost}} 默认值，
- * 也就是开发者本机的真实开发库。移除 {@code @Disabled} 时这一点尤其致命。</p>
+ * 也就是开发者本机的真实开发库。启用 live 任务时这一点尤其致命。</p>
  */
 @SpringBootTest
-@Disabled("集成测试会实际调用API，默认禁用。需要测试时移除此注解")
+@Transactional
+@Tag("ai-integration")
+@EnabledIfEnvironmentVariable(named = "AI_INTEGRATION", matches = "true")
 class QuestionAiExplanationServiceIntegrationTest extends AbstractMySqlRedisIntegrationTest {
 
     @Autowired
@@ -65,15 +68,6 @@ class QuestionAiExplanationServiceIntegrationTest extends AbstractMySqlRedisInte
             option.setContent(o[1]);
             optionRepository.save(option);
         }
-    }
-
-    @AfterEach
-    void tearDown() {
-        explanationRepository.findByQuestionIdAndUserAnswer(testQuestion.getId(), "A")
-                .ifPresent(explanationRepository::delete);
-        optionRepository.findByQuestionIdOrderByLabelAsc(testQuestion.getId())
-                .forEach(optionRepository::delete);
-        questionRepository.delete(testQuestion);
     }
 
     @Test

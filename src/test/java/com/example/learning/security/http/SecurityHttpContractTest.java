@@ -21,6 +21,8 @@ import com.example.learning.security.RestAuthenticationEntryPoint;
 import com.example.learning.security.TokenBlacklist;
 import com.example.learning.security.session.AuthSessionService;
 import com.example.learning.security.session.SessionVersionService;
+import com.example.learning.support.TestPrincipals;
+import com.example.learning.support.TestResources;
 import com.example.learning.user.entity.User;
 import com.example.learning.user.repository.UserRepository;
 import com.example.learning.subject.repository.SubjectRepository;
@@ -243,13 +245,8 @@ class SecurityHttpContractTest {
     }
 
     private String bearerToken(long userId, String username, String role) {
-        User user = new User();
+        User user = TestPrincipals.persistedUser(username, role);
         user.setId(userId);
-        user.setUsername(username);
-        user.setRole(role);
-        user.setStatus(1);
-        user.setDeleted(0);
-        user.setMustChangePassword(false);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(sessionVersionService.currentVersion(any(User.class))).thenReturn(SESSION_VERSION);
         when(authSessionService.isActive("session-" + userId, userId)).thenReturn(true);
@@ -259,13 +256,7 @@ class SecurityHttpContractTest {
     }
 
     private StoredFile downloadableFile() {
-        StoredFile storedFile = new StoredFile();
-        storedFile.setId(42L);
-        storedFile.setPurpose(StoredFile.Purpose.IMPORT_DOCUMENT);
-        storedFile.setOriginalName("safe-document.pdf");
-        storedFile.setDetectedMediaType("application/pdf");
-        storedFile.setSizeBytes(12L);
-        return storedFile;
+        return TestResources.privateImportDocument(42L);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
