@@ -4,6 +4,9 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # W0 门禁要求「同一候选提交连续 5 次 backend 成功」。手动触发让这 5 次能落在同一个
+  # SHA 上；用空提交凑次数会改变 SHA，等于把计数重置。
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -23,6 +26,20 @@ jobs:
         run: bash scripts/check-no-demo-credentials.sh
       - name: Run backend tests
         run: ./gradlew test
+
+      # Gradle 默认不在日志里打印测试数/类数，而运行手册 §7 的收口证据清单要求「全量测试摘要」。
+      # 上传报告使 5 次连绿的每一次都能从 run 链接取到确切计数，且不受日志保留期影响。
+      # if: always() —— 失败那次的报告才是排障最需要的。
+      - name: Upload backend test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reports/tests/test/
+            build/test-results/test/
+          if-no-files-found: warn
+          retention-days: 30
 
   frontend:
     runs-on: ubuntu-latest

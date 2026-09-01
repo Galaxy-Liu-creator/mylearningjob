@@ -1,6 +1,14 @@
 -- W0.5 DATA-002 只读对账：在数据副本或生产只读会话中执行。
 -- 输出仅用于人工映射；不要把结果或真实来源 URL 提交到仓库。
 --
+-- 分段与授权边界（运行手册 §4 按本编号执行）：
+--   §1 分类汇总            非受控，可直接抄录
+--   §2 V15 门禁判定        非受控，可直接抄录
+--   §3 歧义来源分布        非受控，可直接抄录（只有组数与分布，无 URL/ID）
+--   §4 歧义来源清单        ★ 受控：返回真实 file_url，需数据所有者审批
+--   §5 待映射题目明细      ★ 受控：返回真实 question_id 与 file_url，需数据所有者审批
+-- 常规收口只需执行 §1–§3。
+--
 -- 分类含义（与 mapper/StudySetMapper.xml 的关联规则一一对应）：
 --   OK_STORED_FILE          经 stored_file_id 唯一匹配已发布任务，正常分组。
 --   LEGACY_URL_MATCHED      V11 之前的历史题目，当前由 file_url 兼容分支撑着分组。
@@ -64,7 +72,38 @@ WHERE q.source_stored_file_id IS NULL
                 AND t.status = 'PUBLISHED');
 
 -- ---------------------------------------------------------------------------
--- 3. 歧义来源清单：同一来源对应多个已发布任务，需人工确认归属
+-- 3. 歧义来源分布【非受控输出，可直接抄录】
+--    只给出歧义来源的组数与「一个来源挂几个已发布任务」的分布，不含任何 URL 或 ID。
+--    日常收口与复查快照用本段即可；只有确需逐组人工归属时才继续执行第 4 段。
+-- ---------------------------------------------------------------------------
+SELECT source_kind,
+       published_task_count,
+       COUNT(*) AS ambiguous_source_groups
+FROM (
+    SELECT 'STORED_FILE' AS source_kind, COUNT(*) AS published_task_count
+    FROM document_import_task t
+    WHERE t.stored_file_id IS NOT NULL
+      AND t.import_type = 'QUESTION_BANK'
+      AND t.status = 'PUBLISHED'
+    GROUP BY t.stored_file_id
+    HAVING COUNT(*) > 1
+    UNION ALL
+    SELECT 'LEGACY_URL', COUNT(*)
+    FROM document_import_task t
+    WHERE t.stored_file_id IS NULL
+      AND t.file_url IS NOT NULL
+      AND t.import_type = 'QUESTION_BANK'
+      AND t.status = 'PUBLISHED'
+    GROUP BY t.file_url
+    HAVING COUNT(*) > 1
+) ambiguous
+GROUP BY source_kind, published_task_count
+ORDER BY source_kind, published_task_count;
+
+-- ---------------------------------------------------------------------------
+-- 4. 歧义来源清单【★ 受控输出：LEGACY_URL 行会返回真实 file_url 原值】
+--    与第 5 段同级，需数据所有者审批后才可执行；结果不得进入仓库、update 或聊天记录。
+--    只需要规模而不需要逐组归属时，请改用第 3 段。
 -- ---------------------------------------------------------------------------
 SELECT 'STORED_FILE' AS source_kind,
        CAST(t.stored_file_id AS CHAR) AS source_ref,
@@ -88,8 +127,9 @@ GROUP BY t.file_url
 HAVING COUNT(*) > 1;
 
 -- ---------------------------------------------------------------------------
--- 4. 待人工映射的题目明细（含来源 URL，属受控输出）
---    仅在确需逐条处理时执行；需要最小化暴露时可移除 source_file_url 列。
+-- 5. 待人工映射的题目明细【★ 受控输出：返回真实 question_id 与 source_file_url】
+--    仅在确需逐条处理时执行；需数据所有者审批。需要最小化暴露时可移除 source_file_url 列。
+--    结果只留在受控系统，不得进入仓库、update 或聊天记录。
 -- ---------------------------------------------------------------------------
 SELECT q.id AS question_id,
        q.source_stored_file_id,
