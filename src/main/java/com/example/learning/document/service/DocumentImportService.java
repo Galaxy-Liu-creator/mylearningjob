@@ -124,18 +124,22 @@ public class DocumentImportService {
     private void parseAtPath(DocumentImportTask task, Path filePath, Long actorId) {
         Long taskId = task.getId();
 
+        // 本方法刻意不带 @Transactional（失败状态必须落库），因此每次 save 都是独立事务，
+        // 传入的实体是游离态：save() 走 merge，返回的才是带新 version 的受管实例。
+        // 丢弃返回值继续用原引用，第二次 save 必然 StaleObjectStateException——
+        // V10 给 document_import_task 加上 version 之后，解析步骤就一直是坏的。
+        DocumentImportTask current = task;
         try {
-            // 更新状态为解析中
-            task.setStatus(TaskStatus.PARSING);
-            taskRepository.save(task);
+            current.setStatus(TaskStatus.PARSING);
+            current = taskRepository.save(current);
 
             // 使用Tika解析文档
             String extractedText = parserService.parseDocument(filePath.toString());
 
             // 保存提取的文本
-            task.setExtractedText(extractedText);
-            task.setStatus(TaskStatus.AI_EXTRACTING);
-            taskRepository.save(task);
+            current.setExtractedText(extractedText);
+            current.setStatus(TaskStatus.AI_EXTRACTING);
+            current = taskRepository.save(current);
             if (actorId != null) {
                 audit(taskId, actorId, "PARSE", "UPLOADED", "AI_EXTRACTING");
             }
@@ -143,9 +147,13 @@ public class DocumentImportService {
             log.info("文档解析完成, taskId={}, 文本长度={}", taskId, extractedText.length());
         } catch (Exception e) {
             log.error("文档解析失败, taskId={}", taskId, e);
-            task.setStatus(TaskStatus.FAILED);
-            task.setErrorMessage(e.getMessage());
-            taskRepository.save(task);
+            // 重新读取而不是复用 current：异常可能就发生在 save 之后，此时 current 已过期，
+            // 用它写 FAILED 会再抛一次版本冲突，把真正的失败原因盖掉。
+            taskRepository.findById(taskId).ifPresent(latest -> {
+                latest.setStatus(TaskStatus.FAILED);
+                latest.setErrorMessage(e.getMessage());
+                taskRepository.save(latest);
+            });
             throw new BusinessException(ErrorCode.PARSE_FAILED, e.getMessage());
         }
     }

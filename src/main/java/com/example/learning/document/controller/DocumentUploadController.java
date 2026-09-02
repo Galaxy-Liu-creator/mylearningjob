@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 文档上传 /api/upload（智能导入：pdf/doc/docx/ppt/pptx ≤10MB）。
+ * 文档上传 /api/upload（智能导入：pdf/doc/docx/ppt/pptx，上限见 app.upload.max-import-bytes，默认 20MB）。
+ * 不支持分片上传：超限文件由用户按章节/页码拆分后分别上传。
  * 返回的文件引用只能通过受保护的 stored-file 下载接口访问。
  */
 @RestController

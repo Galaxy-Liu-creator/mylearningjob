@@ -108,6 +108,9 @@ class DocumentImportServiceStateTest {
     void parseDocument_success_advancesToAiExtractingAndStoresText() {
         DocumentImportTask task = uploadedTask();
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        // 真实 JpaRepository.save 永远返回持久化后的实例（游离态时是 merge 出的新对象），
+        // 不 stub 会返回 null，与生产行为不符。
+        when(taskRepository.save(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
         String expectedPath = mockStoredFilePath();
         when(parserService.parseDocument(expectedPath)).thenReturn("解析出的正文");
 
@@ -124,6 +127,9 @@ class DocumentImportServiceStateTest {
     void parseDocument_parserFails_marksFailedWithErrorMessageAndThrows() {
         DocumentImportTask task = uploadedTask();
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+        // 真实 JpaRepository.save 永远返回持久化后的实例（游离态时是 merge 出的新对象），
+        // 不 stub 会返回 null，与生产行为不符。
+        when(taskRepository.save(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
         mockStoredFilePath();
         when(parserService.parseDocument(anyString())).thenThrow(new RuntimeException("文件损坏"));
 

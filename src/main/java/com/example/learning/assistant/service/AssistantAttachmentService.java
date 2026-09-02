@@ -32,7 +32,8 @@ import java.util.Set;
 @Slf4j
 public class AssistantAttachmentService {
 
-    private static final long MAX_DOC_SIZE = 10L * 1024 * 1024;
+    // 文档大小闸门在 StoredFileService.uploadAssistantAttachment（app.upload.max-attachment-bytes）。
+    // 此处原有一个同名常量 MAX_DOC_SIZE 从未被引用，删除以免与真实上限不一致。
     private static final long MAX_IMAGE_SIZE = 5L * 1024 * 1024;
     /** 单附件抽取文本上限（字符），避免提示词失控 */
     private static final int MAX_TEXT_PER_FILE = 20_000;

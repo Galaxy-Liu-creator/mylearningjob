@@ -69,7 +69,12 @@ app:
     # 本地文件存储根目录（相对项目根）
     dir: ./upload
     url-prefix: /upload
-    max-daily-bytes: ${UPLOAD_MAX_DAILY_BYTES:52428800}
+    max-daily-bytes: ${UPLOAD_MAX_DAILY_BYTES:209715200}
+    # 单文件上限。本项目不实现分片上传：超限文件由用户按章节/页码拆分后分别上传，
+    # 拒绝消息会给出实际大小、上限与该动作。上调时须同时检查
+    # spring.servlet.multipart.max-file-size（当前 20MB）与 max-request-size（当前 30MB）。
+    max-import-bytes: ${UPLOAD_MAX_IMPORT_BYTES:20971520}
+    max-attachment-bytes: ${UPLOAD_MAX_ATTACHMENT_BYTES:20971520}
     clamav:
       enabled: ${CLAMAV_ENABLED:false}
       required: ${CLAMAV_REQUIRED:false}

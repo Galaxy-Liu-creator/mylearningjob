@@ -74,7 +74,7 @@
             <el-button type="primary">选择文件</el-button>
             <template #tip>
               <div class="el-upload__tip">
-                支持 PDF、Word、PPT 格式，文件大小不超过 10MB
+                支持 PDF、Word、PPT 格式，文件大小不超过 20MB；更大的文件请按章节拆分后分别上传
               </div>
             </template>
           </el-upload>
@@ -221,10 +221,16 @@ const loadCategories = async () => {
   }
 }
 
+// 与后端 app.upload.max-import-bytes 保持一致。本项目不做分片上传，
+// 超限时引导用户按章节拆分，而不是静默失败。
+const MAX_IMPORT_SIZE_MB = 20
+
 const beforeUpload = (file: File) => {
-  const isLt10M = file.size / 1024 / 1024 < 10
-  if (!isLt10M) {
-    ElMessage.error('文件大小不能超过 10MB')
+  const sizeMb = file.size / 1024 / 1024
+  if (sizeMb > MAX_IMPORT_SIZE_MB) {
+    ElMessage.error(
+      `文件大小 ${sizeMb.toFixed(1)}MB 超过上限 ${MAX_IMPORT_SIZE_MB}MB，请按章节或页码拆分为多个文件后分别上传`,
+    )
     return false
   }
   form.fileName = file.name

@@ -261,7 +261,7 @@ const ACCEPT_TYPES = [
 ].join(',')
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
 const MAX_ATTACHMENTS = 5
-const MAX_DOC_SIZE = 10 * 1024 * 1024
+const MAX_DOC_SIZE = 20 * 1024 * 1024
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 const route = useRoute()

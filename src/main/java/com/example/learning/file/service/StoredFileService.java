@@ -70,8 +70,12 @@ public class StoredFileService {
     private final FileCleanupItemAuditRepository cleanupItemAuditRepository;
     private final MeterRegistry meterRegistry;
 
-    @Value("${app.upload.max-daily-bytes:52428800}")
+    @Value("${app.upload.max-daily-bytes:209715200}")
     private long maxDailyBytes;
+    @Value("${app.upload.max-import-bytes:20971520}")
+    private long maxImportBytes;
+    @Value("${app.upload.max-attachment-bytes:20971520}")
+    private long maxAttachmentBytes;
     @Value("${app.upload.clamav.required:false}")
     private boolean malwareScanRequired;
     @Value("${app.upload.cleanup.dry-run:true}")
@@ -84,22 +88,35 @@ public class StoredFileService {
 
     @Transactional
     public StoredFile uploadImportDocument(Long ownerId, MultipartFile file) {
-        return store(ownerId, file, StoredFile.Purpose.IMPORT_DOCUMENT, 10L * 1024 * 1024, IMPORT_TYPES, true);
+        return store(ownerId, file, StoredFile.Purpose.IMPORT_DOCUMENT, maxImportBytes, IMPORT_TYPES, true);
     }
 
     @Transactional
     public StoredFile uploadAssistantAttachment(Long ownerId, MultipartFile file) {
-        return store(ownerId, file, StoredFile.Purpose.ASSISTANT_ATTACHMENT, 10L * 1024 * 1024,
+        return store(ownerId, file, StoredFile.Purpose.ASSISTANT_ATTACHMENT, maxAttachmentBytes,
                 union(IMAGE_TYPES, ASSISTANT_DOCUMENT_TYPES), true);
+    }
+
+    /** 把字节数格式化成 "12.3 MB"，用于给用户可操作的拒绝理由。 */
+    private static String megabytes(long bytes) {
+        return String.format("%.1f MB", bytes / 1024.0 / 1024.0);
     }
 
     private StoredFile store(Long ownerId, MultipartFile file, StoredFile.Purpose purpose, long maxSize,
                              Set<String> allowedTypes, boolean temporary) {
         if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
-        if (file.getSize() > maxSize) throw new BusinessException(ErrorCode.PARAM_ERROR, "文件大小超过限制");
+        if (file.getSize() > maxSize) {
+            // 本项目不实现分片上传：超限文件由用户按章节拆分后分别导入。
+            // 错误消息必须同时给出实际大小、上限和下一步动作，否则用户无从判断该怎么办。
+            throw new BusinessException(ErrorCode.PARAM_ERROR, String.format(
+                    "文件大小 %s 超过上限 %s，请按章节或页码拆分为多个文件后分别上传",
+                    megabytes(file.getSize()), megabytes(maxSize)));
+        }
         long uploadedToday = repository.sumUploadedSince(ownerId, LocalDate.now().atStartOfDay());
         if (uploadedToday + file.getSize() > maxDailyBytes) {
-            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "今日上传额度已用完");
+            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, String.format(
+                    "今日上传额度已用完（上限 %s/天），请明日再试或减少单次上传体积",
+                    megabytes(maxDailyBytes)));
         }
         try {
             byte[] bytes = file.getBytes();

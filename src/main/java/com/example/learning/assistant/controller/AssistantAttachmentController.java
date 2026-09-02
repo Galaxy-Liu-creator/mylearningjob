@@ -13,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * AI 助教附件上传 /api/assistant/attachments。
- * 文档/代码 ≤10MB，图片（png/jpg/jpeg/gif/webp）≤5MB；
+ * 文档/代码上限见 app.upload.max-attachment-bytes（默认 20MB），图片（png/jpg/jpeg/gif/webp）≤5MB；
  * 返回的 url 在提问时随 AskRequest.attachments 回传。
  */
 @RestController
