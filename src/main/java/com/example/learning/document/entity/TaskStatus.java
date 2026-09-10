@@ -14,6 +14,8 @@ public enum TaskStatus {
     REVIEWING,
     /** 已发布 */
     PUBLISHED,
+    /** 已归档：保留任务与审计，仅允许受控查询 */
+    ARCHIVED,
     /** 失败 */
     FAILED
 }

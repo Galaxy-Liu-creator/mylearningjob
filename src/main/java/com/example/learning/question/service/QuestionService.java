@@ -237,8 +237,9 @@ public class QuestionService {
      * 套题随机练习：只在指定来源套题中抽题。多选题型时先为每一种已选题型保留一个随机名额，
      * 再从余量中随机补齐，确保每个显式选择的题型都参与且最终题量精确等于 count。
      */
-    public List<QuestionDetailVO> randomBySourceFileUrl(Long userId, String sourceFileUrl, String typesCsv, int count) {
-        if (sourceFileUrl == null || sourceFileUrl.isBlank()) {
+    public List<QuestionDetailVO> randomBySourceStoredFileId(Long userId, Long sourceStoredFileId,
+                                                            String typesCsv, int count) {
+        if (sourceStoredFileId == null) {
             return List.of();
         }
         if (count < 1 || count > 50) {
@@ -247,7 +248,8 @@ public class QuestionService {
 
         boolean explicitTypes = typesCsv != null && !typesCsv.isBlank();
         Collection<QuestionType> requestedTypes = parseTypes(typesCsv);
-        List<Question> eligible = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, sourceFileUrl).stream()
+        List<Question> eligible = questionRepository
+                .findByStatusAndSourceStoredFileIdOrderByIdAsc(1, sourceStoredFileId).stream()
                 .filter(question -> requestedTypes.contains(question.getType()))
                 .toList();
         if (eligible.isEmpty()) {
@@ -301,14 +303,16 @@ public class QuestionService {
     }
 
     /**
-     * 套题题目：按来源文件 URL 返回该套题全部启用题目。
+     * 套题题目：按稳定存储文件 ID 返回该套题全部启用题目。
      * @param includeAnswers true=view(含答案/解析)；false=practice(不含)
      */
-    public List<QuestionDetailVO> detailsBySourceFileUrl(Long userId, String sourceFileUrl, boolean includeAnswers) {
-        if (sourceFileUrl == null || sourceFileUrl.isBlank()) {
+    public List<QuestionDetailVO> detailsBySourceStoredFileId(Long userId, Long sourceStoredFileId,
+                                                             boolean includeAnswers) {
+        if (sourceStoredFileId == null) {
             return List.of();
         }
-        List<Question> questions = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, sourceFileUrl);
+        List<Question> questions = questionRepository
+                .findByStatusAndSourceStoredFileIdOrderByIdAsc(1, sourceStoredFileId);
         return buildDetails(userId, questions, includeAnswers);
     }
 

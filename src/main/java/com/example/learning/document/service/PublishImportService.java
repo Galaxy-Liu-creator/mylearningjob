@@ -57,6 +57,9 @@ public class PublishImportService {
     private void publishTaskInternal(Long taskId, Long reviewerId) {
         DocumentImportTask task = importService.getTask(taskId);
 
+        if (task.getStatus() == TaskStatus.ARCHIVED) {
+            throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
+        }
         if (task.getAiResult() == null) {
             throw new BusinessException(ErrorCode.DATA_NOT_READY, "任务尚未完成AI抽取");
         }
@@ -130,7 +133,7 @@ public class PublishImportService {
                     }
 
                     // 保存来源信息
-                    question.setSourceFileUrl(task.getQuestionSourceKey());
+                    question.setSourceFileUrl("stored-file:" + task.getStoredFileId());
                     question.setSourceStoredFileId(task.getStoredFileId());
                     question.setSourcePage(draft.getPageNo());
 

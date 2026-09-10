@@ -165,9 +165,7 @@ public class AdminQuestionService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "Excel 文件读取失败");
         }
         // 选了套题：预校验任务，整批归入该套题
-        DocumentImportTask set = setId == null ? null : taskRepository.findById(setId)
-                .filter(t -> t.getImportType() == ImportType.QUESTION_BANK && t.getStatus() == TaskStatus.PUBLISHED)
-                .orElseThrow(() -> new BusinessException(ErrorCode.PARAM_ERROR, "套题不存在或未发布"));
+        DocumentImportTask set = setId == null ? null : requireAssignableSet(setId);
 
         int successCount = 0;
         List<ImportResultVO.RowError> errors = new ArrayList<>();
@@ -326,14 +324,25 @@ public class AdminQuestionService {
         question.setStatus(dto.status());
     }
 
-    /** 把题目归入指定套题：保留兼容关联键并写入 storedFileId。 */
-    private void applySetAssignment(Question question, Long setId) {
+    private DocumentImportTask requireAssignableSet(Long setId) {
         DocumentImportTask task = taskRepository.findById(setId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "套题不存在"));
+        if (task.getStatus() == TaskStatus.ARCHIVED) {
+            throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
+        }
         if (task.getImportType() != ImportType.QUESTION_BANK || task.getStatus() != TaskStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "套题未发布，无法加入");
         }
-        question.setSourceFileUrl(task.getQuestionSourceKey());
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "套题来源无效，无法加入");
+        }
+        return task;
+    }
+
+    /** 把题目归入指定套题：写入稳定 storedFileId，并保留题目侧审计字符串。 */
+    private void applySetAssignment(Question question, Long setId) {
+        DocumentImportTask task = requireAssignableSet(setId);
+        question.setSourceFileUrl("stored-file:" + task.getStoredFileId());
         question.setSourceStoredFileId(task.getStoredFileId());
         if (task.getSubjectId() != null) {
             subjectRepository.findById(task.getSubjectId()).ifPresent(subject ->

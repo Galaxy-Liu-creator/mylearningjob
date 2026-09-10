@@ -12,11 +12,8 @@ import java.util.List;
  * 学习记录 / 错题本「按套题分组」聚合查询（MyBatis）。
  * <p>
  * 套题即 document_import_task（import_type=QUESTION_BANK 且 status=PUBLISHED）。
- * 题目主要经 question.source_stored_file_id = document_import_task.stored_file_id 关联；
- * V11 之前的历史数据两侧 stored_file_id 均为空，另经 file_url = source_file_url 兼容关联
- * （DATA-002 兼容分支，有明确停用条件，见 mapper/StudySetMapper.xml）。
- * 两个分支互斥，不会重复计数。
- * 一个来源对应多个已发布任务、以及既无 stored_file_id 又无可匹配 URL 的题目，
+ * 题目仅经 question.source_stored_file_id = document_import_task.stored_file_id 关联。
+ * 一个稳定来源对应多个已发布任务、以及没有 source_stored_file_id 的题目，
  * 归为「散题」（分组结果中 task_id 为 NULL）。
  * SQL 见 mapper/StudySetMapper.xml。
  */

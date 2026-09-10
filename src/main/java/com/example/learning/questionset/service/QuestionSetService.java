@@ -45,7 +45,7 @@ public class QuestionSetService {
                         subjectId, ImportType.QUESTION_BANK, TaskStatus.PUBLISHED);
         List<QuestionSetVO> sets = new ArrayList<>();
         for (DocumentImportTask t : tasks) {
-            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getQuestionSourceKey());
+            long count = questionRepository.countByStatusAndSourceStoredFileId(1, t.getStoredFileId());
             if (count > 0) {
                 sets.add(new QuestionSetVO(t.getId(), t.getFileName(), count, t.getCreatedAt()));
             }
@@ -57,14 +57,14 @@ public class QuestionSetService {
     public List<QuestionDetailVO> setQuestions(Long taskId, String mode, Long userId) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
         boolean includeAnswers = "view".equalsIgnoreCase(mode);
-        return questionService.detailsBySourceFileUrl(userId, task.getQuestionSourceKey(), includeAnswers);
+        return questionService.detailsBySourceStoredFileId(userId, task.getStoredFileId(), includeAnswers);
     }
 
     /** 随机练习配置所需的题型可用量；始终返回四种题型，前端可据此禁用空题型。 */
     public List<QuestionTypeCountVO> questionTypeCounts(Long taskId) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
         Map<QuestionType, Long> counts = new EnumMap<>(QuestionType.class);
-        for (Object[] row : questionRepository.countGroupByTypeAndStatusAndSourceFileUrl(1, task.getQuestionSourceKey())) {
+        for (Object[] row : questionRepository.countGroupByTypeAndStatusAndSourceStoredFileId(1, task.getStoredFileId())) {
             counts.put((QuestionType) row[0], ((Number) row[1]).longValue());
         }
         return Arrays.stream(QuestionType.values())
@@ -75,7 +75,7 @@ public class QuestionSetService {
     /** 从已发布套题内按题量及题型随机抽取，不暴露答案。 */
     public List<QuestionDetailVO> randomSetQuestions(Long taskId, String types, int count, Long userId) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
-        return questionService.randomBySourceFileUrl(userId, task.getQuestionSourceKey(), types, count);
+        return questionService.randomBySourceStoredFileId(userId, task.getStoredFileId(), types, count);
     }
 
     /** admin 套题选择器：全部已发布题库套题（含 0 题），带学科名 */
@@ -87,14 +87,14 @@ public class QuestionSetService {
                 .stream().collect(Collectors.toMap(Subject::getId, Subject::getName));
         List<AdminQuestionSetVO> result = new ArrayList<>();
         for (DocumentImportTask t : tasks) {
-            long count = questionRepository.countByStatusAndSourceFileUrl(1, t.getQuestionSourceKey());
+            long count = questionRepository.countByStatusAndSourceStoredFileId(1, t.getStoredFileId());
             result.add(new AdminQuestionSetVO(t.getId(), t.getFileName(), t.getSubjectId(),
                     t.getSubjectId() == null ? "" : subjectNames.getOrDefault(t.getSubjectId(), ""), count));
         }
         return result;
     }
 
-    /** admin：重命名套题（展示名=任务 fileName；fileUrl 不变，题目关联不受影响） */
+    /** admin：重命名套题（展示名=任务 fileName；题目继续通过 stored_file_id 稳定关联） */
     @Transactional
     public void renameSet(Long taskId, String name) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
@@ -114,9 +114,9 @@ public class QuestionSetService {
     public void deleteSet(Long taskId, boolean deleteQuestions) {
         DocumentImportTask task = requirePublishedQuestionBank(taskId);
         if (deleteQuestions) {
-            questionRepository.softDeleteBySourceFileUrl(task.getQuestionSourceKey());
+            questionRepository.softDeleteBySourceStoredFileId(task.getStoredFileId());
         } else {
-            questionRepository.clearSourceFileUrl(task.getQuestionSourceKey());
+            questionRepository.clearSourceStoredFile(task.getStoredFileId());
         }
         taskRepository.delete(task);
     }
@@ -125,8 +125,14 @@ public class QuestionSetService {
     public DocumentImportTask requirePublishedQuestionBank(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "套题不存在"));
+        if (task.getStatus() == TaskStatus.ARCHIVED) {
+            throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
+        }
         if (task.getImportType() != ImportType.QUESTION_BANK || task.getStatus() != TaskStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "套题不存在或未发布");
+        }
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "套题不存在或来源无效");
         }
         return task;
     }

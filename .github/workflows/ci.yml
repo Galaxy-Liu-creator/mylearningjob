@@ -4,8 +4,8 @@ on:
   push:
     branches: ['**']
   pull_request:
-  # W0 门禁要求「同一候选提交连续 5 次 backend 成功」。手动触发让这 5 次能落在同一个
-  # SHA 上；用空提交凑次数会改变 SHA，等于把计数重置。
+  # W0 门禁要求同一候选 SHA 的 backend、frontend、clamav-integration、dynamic-security
+  # 连续 5 次全绿。workflow_dispatch 可重复验证同一 SHA；空提交会重置计数。
   workflow_dispatch:
 
 jobs:
@@ -24,6 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Check committed demo credentials
         run: bash scripts/check-no-demo-credentials.sh
+      - name: Check legacy import file-url runtime reads
+        run: bash scripts/check-no-import-task-file-url-read.sh
       - name: Run backend tests
         run: ./gradlew test
 
@@ -98,9 +100,17 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
     env:
       SPRING_PROFILES_ACTIVE: dev
+      DB_NAME: learning_e2e_test
       DB_PASSWORD: root
       JWT_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
       MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
+      DEMO_DATA_ENABLED: 'true'
+      DEMO_ADMIN_PASSWORD: C1-Priv-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
+      DEMO_STUDENT_PASSWORD: C1-Learn-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
+      E2E_ADMIN_PASSWORD: C1-Priv-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
+      E2E_STUDENT_PASSWORD: C1-Learn-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
+      PWNED_PASSWORD_CHECK_ENABLED: 'false'
+      E2E_BASE_URL: http://127.0.0.1:5173
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -108,6 +118,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Start application
         run: |
           RUNNER_TRACKING_ID="" nohup ./gradlew bootRun > /tmp/learning-app.log 2>&1 &
@@ -118,6 +133,27 @@ jobs:
             cat /tmp/learning-app.log
             exit 1
           fi
+      - name: Seed stable-ID study-set fixture
+        run: MYSQL_PWD="$DB_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --user=root "$DB_NAME" < scripts/e2e-study-set-fixture.sql
+      - name: Install frontend and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start frontend
+        working-directory: frontend
+        run: |
+          RUNNER_TRACKING_ID="" nohup npm run dev -- --host 127.0.0.1 > /tmp/learning-frontend.log 2>&1 &
+          echo $! > /tmp/learning-frontend.pid
+      - name: Wait for frontend
+        run: |
+          if ! timeout 60 bash -c 'until curl -fsS http://127.0.0.1:5173/login >/dev/null; do sleep 2; done'; then
+            cat /tmp/learning-frontend.log
+            exit 1
+          fi
+      - name: Real API and database Playwright gate
+        working-directory: frontend
+        run: npm run test:e2e
       - name: Security contract smoke test
         run: bash scripts/security-baseline-check.sh http://localhost:8080
       - name: OWASP ZAP baseline
@@ -127,9 +163,27 @@ jobs:
           rules_file_name: .zap/rules.tsv
           fail_action: true
           allow_issue_writing: false
-      - name: Stop application
+      - name: Upload Playwright evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            frontend/playwright-report/
+            frontend/output/playwright/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Print service logs on failure
+        if: failure()
+        run: |
+          cat /tmp/learning-app.log || true
+          cat /tmp/learning-frontend.log || true
+      - name: Stop application and frontend
         if: always()
         run: |
+          if [ -f /tmp/learning-frontend.pid ]; then
+            kill "$(cat /tmp/learning-frontend.pid)" 2>/dev/null || true
+          fi
           if [ -f /tmp/learning-app.pid ]; then
             kill "$(cat /tmp/learning-app.pid)" 2>/dev/null || true
           fi

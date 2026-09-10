@@ -49,14 +49,14 @@ class QuestionServiceSetTest {
     }
 
     @Test
-    void detailsBySourceFileUrl_practiceMode_hidesAnswer() {
-        when(questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, "/upload/x.pdf"))
+    void detailsBySourceStoredFileId_practiceMode_hidesAnswer() {
+        when(questionRepository.findByStatusAndSourceStoredFileIdOrderByIdAsc(1, 501L))
                 .thenReturn(List.of(q(1L, QuestionType.JUDGE)));
         when(optionRepository.findByQuestionIdInOrderByLabelAsc(List.of(1L))).thenReturn(List.of());
         when(favoriteQuery.favoriteQuestionIds(99L, List.of(1L))).thenReturn(Set.of());
         when(categoryRepository.findAllById(Set.of(10L))).thenReturn(List.of());
 
-        List<QuestionDetailVO> result = service().detailsBySourceFileUrl(99L, "/upload/x.pdf", false);
+        List<QuestionDetailVO> result = service().detailsBySourceStoredFileId(99L, 501L, false);
 
         assertEquals(1, result.size());
         assertNull(result.get(0).answer());
@@ -64,22 +64,22 @@ class QuestionServiceSetTest {
     }
 
     @Test
-    void detailsBySourceFileUrl_viewMode_showsAnswer() {
-        when(questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, "/upload/x.pdf"))
+    void detailsBySourceStoredFileId_viewMode_showsAnswer() {
+        when(questionRepository.findByStatusAndSourceStoredFileIdOrderByIdAsc(1, 501L))
                 .thenReturn(List.of(q(1L, QuestionType.JUDGE)));
         when(optionRepository.findByQuestionIdInOrderByLabelAsc(List.of(1L))).thenReturn(List.of());
         when(favoriteQuery.favoriteQuestionIds(99L, List.of(1L))).thenReturn(Set.of());
         when(categoryRepository.findAllById(Set.of(10L))).thenReturn(List.of());
 
-        List<QuestionDetailVO> result = service().detailsBySourceFileUrl(99L, "/upload/x.pdf", true);
+        List<QuestionDetailVO> result = service().detailsBySourceStoredFileId(99L, 501L, true);
 
         assertEquals("A", result.get(0).answer());
         assertEquals("解析", result.get(0).analysis());
     }
 
     @Test
-    void detailsBySourceFileUrl_blank_returnsEmpty() {
-        assertTrue(service().detailsBySourceFileUrl(99L, "  ", true).isEmpty());
+    void detailsBySourceStoredFileId_null_returnsEmpty() {
+        assertTrue(service().detailsBySourceStoredFileId(99L, null, true).isEmpty());
         verifyNoInteractions(questionRepository);
     }
 }

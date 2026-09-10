@@ -11,9 +11,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级。
+ * 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级到 V14.4。
  *
  * <p><b>本类是破坏性的：</b>{@link #resetDatabase()} 会对目标库执行 {@code Flyway.clean()}，
  * 删除其中全部对象。目标库由 {@link TestBackend#migrationJdbcUrl()} 提供，该方法强制库名以
@@ -39,7 +40,7 @@ class FlywayMigrationIntegrationTest {
 
         flyway.migrate();
 
-        assertEquals("14", flyway.info().current().getVersion().getVersion());
+        assertEquals("14.4", flyway.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              ResultSet resultSet = connection.getMetaData().getColumns(null, null, "question", "source_stored_file_id")) {
             assertEquals(true, resultSet.next(), "V11 的题目来源文件 ID 列必须存在");
@@ -55,13 +56,25 @@ class FlywayMigrationIntegrationTest {
         Flyway latest = flyway(null);
         latest.migrate();
 
-        assertEquals("14", latest.info().current().getVersion().getVersion());
+        assertEquals("14.4", latest.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
                      "select source_stored_file_id from question where id = 3001");
              ResultSet resultSet = statement.executeQuery()) {
             assertEquals(true, resultSet.next());
             assertEquals(2001L, resultSet.getLong(1));
+        }
+        try (Connection connection = connection();
+             PreparedStatement archive = connection.prepareStatement(
+                     "update document_import_task set status='ARCHIVED' where id=4001")) {
+            assertEquals(1, archive.executeUpdate(), "V14.1 必须允许持久化 ARCHIVED");
+        }
+        try (Connection connection = connection();
+             PreparedStatement duplicate = connection.prepareStatement(
+                     "insert into document_import_task (id,owner_user_id,stored_file_id,version,file_name,import_type,status,created_at) "
+                             + "values (4002,1001,2001,0,'duplicate.pdf','QUESTION_BANK','UPLOADED',now(6))")) {
+            assertThrows(java.sql.SQLException.class, duplicate::executeUpdate,
+                    "V14.4 必须在数据库层拒绝同一 stored_file_id 的第二个任务");
         }
     }
 
@@ -96,6 +109,11 @@ class FlywayMigrationIntegrationTest {
                             + "1, ?, 'SAFE', now(6), now(6))")) {
                 storedFile.setString(1, "0".repeat(64));
                 storedFile.executeUpdate();
+            }
+            try (PreparedStatement task = connection.prepareStatement(
+                    "insert into document_import_task (id,owner_user_id,stored_file_id,version,file_name,import_type,status,created_at) "
+                            + "values (4001,1001,2001,0,'sample.pdf','QUESTION_BANK','PUBLISHED',now(6))")) {
+                task.executeUpdate();
             }
             try (PreparedStatement question = connection.prepareStatement(
                     "insert into question (id, category_id, content, created_at, difficulty, status, type, source_file_url, "

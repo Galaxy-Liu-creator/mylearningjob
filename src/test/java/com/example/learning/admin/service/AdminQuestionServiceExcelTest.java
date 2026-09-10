@@ -276,6 +276,21 @@ class AdminQuestionServiceExcelTest {
     }
 
     @Test
+    void importExcel_archivedSet_returnsStableConflict() {
+        DocumentImportTask task = new DocumentImportTask();
+        task.setId(7L);
+        task.setImportType(ImportType.QUESTION_BANK);
+        task.setStatus(TaskStatus.ARCHIVED);
+        when(taskRepository.findById(7L)).thenReturn(Optional.of(task));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.importExcel(excelFile(List.of()), 7L));
+
+        assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, ex.getErrorCode());
+        verifyNoInteractions(questionRepository);
+    }
+
+    @Test
     void importExcel_withPublishedSet_assignsStoredFileSource() {
         stubExistingCategory("第一章", 10L);
         DocumentImportTask task = new DocumentImportTask();

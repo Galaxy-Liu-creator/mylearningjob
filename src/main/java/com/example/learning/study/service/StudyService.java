@@ -6,6 +6,8 @@ import com.example.learning.common.result.PageResult;
 import com.example.learning.common.util.TextUtils;
 import com.example.learning.config.CacheConfig;
 import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.entity.ImportType;
+import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.entity.AnswerRecord;
 import com.example.learning.question.entity.Category;
@@ -282,10 +284,12 @@ public class StudyService {
     /** 套题(taskId)→其题目 id 集合；套题不存在或无题返回 null（调用方据此返回空页） */
     private Collection<Long> setQuestionIds(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId).orElse(null);
-        if (task == null || task.getQuestionSourceKey() == null) {
+        if (task == null || task.getStatus() != TaskStatus.PUBLISHED
+                || task.getImportType() != ImportType.QUESTION_BANK || task.getStoredFileId() == null) {
             return null;
         }
-        List<Long> ids = questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, task.getQuestionSourceKey())
+        List<Long> ids = questionRepository
+                .findByStatusAndSourceStoredFileIdOrderByIdAsc(1, task.getStoredFileId())
                 .stream().map(Question::getId).toList();
         return ids.isEmpty() ? null : ids;
     }

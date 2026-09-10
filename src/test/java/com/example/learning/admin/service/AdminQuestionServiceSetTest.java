@@ -45,10 +45,10 @@ class AdminQuestionServiceSetTest {
     }
 
     @Test
-    void create_withSetId_setsSourceFileUrlAndAlignsCategory() {
+    void create_withSetId_setsStoredFileSourceAndAlignsCategory() {
         DocumentImportTask task = new DocumentImportTask();
         task.setId(7L);
-        task.setFileUrl("/upload/set.pdf");
+        task.setStoredFileId(88L);
         task.setImportType(ImportType.QUESTION_BANK);
         task.setStatus(TaskStatus.PUBLISHED);
         task.setSubjectId(5L);
@@ -69,7 +69,8 @@ class AdminQuestionServiceSetTest {
 
         ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
         verify(questionRepository).save(captor.capture());
-        assertEquals("/upload/set.pdf", captor.getValue().getSourceFileUrl());
+        assertEquals("stored-file:88", captor.getValue().getSourceFileUrl());
+        assertEquals(88L, captor.getValue().getSourceStoredFileId());
         assertEquals(100L, captor.getValue().getCategoryId());
     }
 
@@ -83,5 +84,21 @@ class AdminQuestionServiceSetTest {
         when(taskRepository.findById(7L)).thenReturn(Optional.of(task));
 
         assertThrows(BusinessException.class, () -> service().create(judgeDto(7L)));
+    }
+
+    @Test
+    void create_withArchivedSet_returnsStableArchivedConflict() {
+        DocumentImportTask task = new DocumentImportTask();
+        task.setId(7L);
+        task.setImportType(ImportType.QUESTION_BANK);
+        task.setStatus(TaskStatus.ARCHIVED);
+        when(categoryRepository.findById(10L)).thenReturn(Optional.of(new Category()));
+        when(taskRepository.findById(7L)).thenReturn(Optional.of(task));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service().create(judgeDto(7L)));
+
+        assertEquals(com.example.learning.common.result.ErrorCode.IMPORT_TASK_ARCHIVED,
+                exception.getErrorCode());
     }
 }

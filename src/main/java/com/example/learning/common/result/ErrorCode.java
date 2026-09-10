@@ -30,6 +30,7 @@ public enum ErrorCode {
 
     /** 导入相关错误 */
     TASK_NOT_FOUND(40401, 404, "导入任务不存在"),
+    IMPORT_TASK_ARCHIVED(40901, 409, "导入任务已归档"),
     PARSE_FAILED(50001, 500, "文档解析失败"),
     AI_EXTRACT_FAILED(50002, 500, "AI抽取失败"),
     PUBLISH_FAILED(50003, 500, "发布失败"),

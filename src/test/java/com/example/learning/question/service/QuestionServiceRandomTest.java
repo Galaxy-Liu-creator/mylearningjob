@@ -60,17 +60,17 @@ class QuestionServiceRandomTest {
     }
 
     @Test
-    void randomBySourceFileUrl_keepsEverySelectedTypeAndHidesAnswers() {
+    void randomBySourceStoredFileId_keepsEverySelectedTypeAndHidesAnswers() {
         Question single = question(1L, QuestionType.SINGLE, "A");
         Question multiple = question(2L, QuestionType.MULTIPLE, "A,C");
         Question judge = question(3L, QuestionType.JUDGE, "T");
-        when(questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, "/sets/mock.pdf"))
+        when(questionRepository.findByStatusAndSourceStoredFileIdOrderByIdAsc(1, 501L))
                 .thenReturn(List.of(single, multiple, judge));
         when(optionRepository.findByQuestionIdInOrderByLabelAsc(anyList())).thenReturn(List.of());
         when(favoriteQuery.favoriteQuestionIds(eq(99L), anyList())).thenReturn(Set.of());
         when(categoryRepository.findAllById(anySet())).thenReturn(List.of());
 
-        var questions = service().randomBySourceFileUrl(99L, "/sets/mock.pdf", "SINGLE,MULTIPLE", 2);
+        var questions = service().randomBySourceStoredFileId(99L, 501L, "SINGLE,MULTIPLE", 2);
 
         assertEquals(2, questions.size());
         assertTrue(questions.stream().anyMatch(item -> item.type() == QuestionType.SINGLE));
@@ -80,14 +80,14 @@ class QuestionServiceRandomTest {
     }
 
     @Test
-    void randomBySourceFileUrl_rejectsCountBelowSelectedTypeCount() {
-        when(questionRepository.findByStatusAndSourceFileUrlOrderByIdAsc(1, "/sets/mock.pdf"))
+    void randomBySourceStoredFileId_rejectsCountBelowSelectedTypeCount() {
+        when(questionRepository.findByStatusAndSourceStoredFileIdOrderByIdAsc(1, 501L))
                 .thenReturn(List.of(
                         question(1L, QuestionType.SINGLE, "A"),
                         question(2L, QuestionType.MULTIPLE, "A,C")));
 
         assertThrows(BusinessException.class,
-                () -> service().randomBySourceFileUrl(99L, "/sets/mock.pdf", "SINGLE,MULTIPLE", 1));
+                () -> service().randomBySourceStoredFileId(99L, 501L, "SINGLE,MULTIPLE", 1));
     }
 
     private Question question(Long id, QuestionType type, String answer) {

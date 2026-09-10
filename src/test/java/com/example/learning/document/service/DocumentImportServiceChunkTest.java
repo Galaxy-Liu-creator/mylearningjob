@@ -67,7 +67,6 @@ class DocumentImportServiceChunkTest {
         DocumentImportTask task = new DocumentImportTask();
         task.setId(TASK_ID);
         task.setFileName("网络真题.pdf");
-        task.setFileUrl("/upload/a.pdf");
         task.setImportType(type);
         task.setStatus(TaskStatus.AI_EXTRACTING);
         task.setExtractedText(text);

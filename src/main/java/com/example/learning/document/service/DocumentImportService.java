@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -96,6 +97,9 @@ public class DocumentImportService {
         if (ownerUserId == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
         StoredFile stored = storedFileService.requireSafe(storedFileId, ownerUserId,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false);
+        if (taskRepository.existsByStoredFileId(stored.getId())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
+        }
         DocumentImportTask task = new DocumentImportTask();
         task.setFileName(fileName == null || fileName.isBlank() ? stored.getOriginalName() : fileName);
         task.setStoredFileId(stored.getId());
@@ -105,7 +109,12 @@ public class DocumentImportService {
         task.setCategoryId(categoryId);
         task.setOwnerUserId(ownerUserId);
         task.setStatus(TaskStatus.UPLOADED);
-        DocumentImportTask saved = taskRepository.save(task);
+        DocumentImportTask saved;
+        try {
+            saved = taskRepository.saveAndFlush(task);
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
+        }
         storedFileService.retain(storedFileId, ownerUserId);
         audit(saved.getId(), ownerUserId, "CREATE", null, saved.getStatus().name());
         return saved;
@@ -113,6 +122,7 @@ public class DocumentImportService {
 
     public void parseDocument(Long taskId, Long actorId, boolean reviewerOrAdmin) {
         DocumentImportTask task = getTaskForActor(taskId, actorId, reviewerOrAdmin);
+        requireNotArchived(task);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "旧版文件引用不能继续解析，请重新上传");
         }
@@ -164,6 +174,7 @@ public class DocumentImportService {
     void prepareAiExtract(Long taskId) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+        requireNotArchived(task);
 
         if (task.getExtractedText() == null || task.getExtractedText().isEmpty()) {
             throw new BusinessException(ErrorCode.DATA_NOT_READY, "文档尚未解析");
@@ -179,6 +190,7 @@ public class DocumentImportService {
 
     public void prepareAiExtract(Long taskId, Long actorId, boolean reviewerOrAdmin) {
         DocumentImportTask task = getTaskForActor(taskId, actorId, reviewerOrAdmin);
+        requireNotArchived(task);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能继续抽取");
         }
@@ -220,6 +232,7 @@ public class DocumentImportService {
     void aiExtract(Long taskId, String subjectName) {
         DocumentImportTask task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+        requireNotArchived(task);
 
         if (task.getExtractedText() == null || task.getExtractedText().isEmpty()) {
             throw new BusinessException(ErrorCode.DATA_NOT_READY, "文档尚未解析");
@@ -399,19 +412,21 @@ public class DocumentImportService {
      * 查询学科下的所有任务
      */
     public List<DocumentImportTask> getTasksBySubject(Long subjectId) {
-        return taskRepository.findBySubjectIdOrderByCreatedAtDesc(subjectId);
+        return taskRepository.findBySubjectIdAndStatusNotOrderByCreatedAtDesc(subjectId, TaskStatus.ARCHIVED);
     }
 
     public List<DocumentImportTask> getTasksBySubjectForActor(Long subjectId, Long actorUserId, boolean reviewerOrAdmin) {
         return reviewerOrAdmin
                 ? getTasksBySubject(subjectId)
-                : taskRepository.findBySubjectIdAndOwnerUserIdOrderByCreatedAtDesc(subjectId, actorUserId);
+                : taskRepository.findBySubjectIdAndOwnerUserIdAndStatusNotOrderByCreatedAtDesc(
+                        subjectId, actorUserId, TaskStatus.ARCHIVED);
     }
 
     @Transactional
     public DocumentImportTask updatePreview(Long taskId, Long actorUserId, boolean reviewerOrAdmin,
                                             Long expectedVersion, String aiResult) {
         DocumentImportTask task = getTaskForActor(taskId, actorUserId, reviewerOrAdmin);
+        requireNotArchived(task);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能修改预览");
         }
@@ -439,6 +454,7 @@ public class DocumentImportService {
     @Transactional
     public void markAsPublished(Long taskId, Long reviewerId) {
         DocumentImportTask task = getTask(taskId);
+        requireNotArchived(task);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
         }
@@ -454,11 +470,18 @@ public class DocumentImportService {
 
     void markAsPublished(Long taskId) {
         DocumentImportTask task = getTask(taskId);
+        requireNotArchived(task);
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
         }
         task.setStatus(TaskStatus.PUBLISHED);
         taskRepository.save(task);
+    }
+
+    private void requireNotArchived(DocumentImportTask task) {
+        if (task.getStatus() == TaskStatus.ARCHIVED) {
+            throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
+        }
     }
 
     private void audit(Long taskId, Long actorId, String action, String before, String after) {
@@ -471,7 +494,7 @@ public class DocumentImportService {
     public TaskCapabilities capabilities(DocumentImportTask task, com.example.learning.security.AuthUser actor) {
         boolean reviewerOrAdmin = "ROLE_REVIEWER".equals(actor.role()) || "ROLE_ADMIN".equals(actor.role());
         boolean owner = task.getOwnerUserId() != null && task.getOwnerUserId().equals(actor.id());
-        boolean legacyFrozen = task.getStoredFileId() == null;
+        boolean legacyFrozen = task.getStoredFileId() == null || task.getStatus() == TaskStatus.ARCHIVED;
         boolean reviewing = task.getStatus() == TaskStatus.REVIEWING;
         return new TaskCapabilities(!legacyFrozen && reviewing && (owner || reviewerOrAdmin),
                 !legacyFrozen && reviewing && reviewerOrAdmin, legacyFrozen);

@@ -34,30 +34,30 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     /** 学科题库：统计分类集合下的启用题目数（供学科「题目数」统计） */
     long countByStatusAndCategoryIdIn(Integer status, Collection<Long> categoryIds);
 
-    /** 套题题目：按来源文件 URL 查启用题目（同一 PDF 共享 sourceFileUrl），按 id 升序保证展示稳定 */
-    List<Question> findByStatusAndSourceFileUrlOrderByIdAsc(Integer status, String sourceFileUrl);
+    /** 套题题目：按稳定存储文件 ID 查启用题目，按 id 升序保证展示稳定 */
+    List<Question> findByStatusAndSourceStoredFileIdOrderByIdAsc(Integer status, Long sourceStoredFileId);
 
-    /** 套题题目数：统计某来源文件下的启用题目数 */
-    long countByStatusAndSourceFileUrl(Integer status, String sourceFileUrl);
+    /** 套题题目数：统计某稳定存储文件 ID 下的启用题目数 */
+    long countByStatusAndSourceStoredFileId(Integer status, Long sourceStoredFileId);
 
     /** 套题随机练习配置：按题型统计该套题内的启用题目数量。 */
-    @Query("select q.type, count(q) from Question q where q.status = :status and q.sourceFileUrl = :sourceFileUrl group by q.type")
-    List<Object[]> countGroupByTypeAndStatusAndSourceFileUrl(@Param("status") Integer status,
-                                                             @Param("sourceFileUrl") String sourceFileUrl);
+    @Query("select q.type, count(q) from Question q where q.status = :status and q.sourceStoredFileId = :sourceStoredFileId group by q.type")
+    List<Object[]> countGroupByTypeAndStatusAndSourceStoredFileId(@Param("status") Integer status,
+                                                                  @Param("sourceStoredFileId") Long sourceStoredFileId);
 
     /** 学科维度过滤：取分类集合下全部题目 id（含软删，用于错题/记录回溯） */
     @Query("select q.id from Question q where q.categoryId in :categoryIds")
     List<Long> findIdsByCategoryIds(@Param("categoryIds") Collection<Long> categoryIds);
 
-    /** 套题管理：删除套题时解除题目关联（题目保留在分类题库） */
+    /** 套题管理：删除套题时解除稳定来源关联（题目保留在分类题库） */
     @Modifying
-    @Query("update Question q set q.sourceFileUrl = null where q.sourceFileUrl = :url")
-    int clearSourceFileUrl(@Param("url") String url);
+    @Query("update Question q set q.sourceStoredFileId = null, q.sourceFileUrl = null where q.sourceStoredFileId = :storedFileId")
+    int clearSourceStoredFile(@Param("storedFileId") Long storedFileId);
 
     /** 套题管理：删除套题时连同题目软删（status 0） */
     @Modifying
-    @Query("update Question q set q.status = 0 where q.sourceFileUrl = :url and q.status = 1")
-    int softDeleteBySourceFileUrl(@Param("url") String url);
+    @Query("update Question q set q.status = 0 where q.sourceStoredFileId = :storedFileId and q.status = 1")
+    int softDeleteBySourceStoredFileId(@Param("storedFileId") Long storedFileId);
 
     boolean existsBySourceStoredFileId(Long storedFileId);
 }

@@ -1,6 +1,7 @@
 package com.example.learning.questionset.service;
 
 import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
@@ -19,7 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,11 +35,11 @@ class QuestionSetServiceTest {
         return new QuestionSetService(taskRepository, questionRepository, questionService, subjectRepository);
     }
 
-    private DocumentImportTask task(long id, String fileUrl) {
+    private DocumentImportTask task(long id, long storedFileId) {
         DocumentImportTask t = new DocumentImportTask();
         t.setId(id);
         t.setFileName("第1章.pdf");
-        t.setFileUrl(fileUrl);
+        t.setStoredFileId(storedFileId);
         t.setImportType(ImportType.QUESTION_BANK);
         t.setStatus(TaskStatus.PUBLISHED);
         t.setSubjectId(5L);
@@ -47,12 +48,12 @@ class QuestionSetServiceTest {
 
     @Test
     void listBySubject_filtersEmptySets() {
-        DocumentImportTask t1 = task(1L, "/upload/a.pdf");
-        DocumentImportTask t2 = task(2L, "/upload/b.pdf");
+        DocumentImportTask t1 = task(1L, 501L);
+        DocumentImportTask t2 = task(2L, 502L);
         when(taskRepository.findBySubjectIdAndImportTypeAndStatusOrderByCreatedAtDesc(
                 5L, ImportType.QUESTION_BANK, TaskStatus.PUBLISHED)).thenReturn(List.of(t1, t2));
-        when(questionRepository.countByStatusAndSourceFileUrl(1, "/upload/a.pdf")).thenReturn(8L);
-        when(questionRepository.countByStatusAndSourceFileUrl(1, "/upload/b.pdf")).thenReturn(0L);
+        when(questionRepository.countByStatusAndSourceStoredFileId(1, 501L)).thenReturn(8L);
+        when(questionRepository.countByStatusAndSourceStoredFileId(1, 502L)).thenReturn(0L);
 
         List<QuestionSetVO> sets = service().listBySubject(5L);
 
@@ -63,7 +64,7 @@ class QuestionSetServiceTest {
 
     @Test
     void setQuestions_rejectsNonPublished() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         t.setStatus(TaskStatus.REVIEWING);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
 
@@ -72,20 +73,20 @@ class QuestionSetServiceTest {
 
     @Test
     void setQuestions_viewModeDelegatesWithAnswers() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
-        when(questionService.detailsBySourceFileUrl(99L, "/upload/a.pdf", true)).thenReturn(List.of());
+        when(questionService.detailsBySourceStoredFileId(99L, 501L, true)).thenReturn(List.of());
 
         service().setQuestions(1L, "view", 99L);
 
-        verify(questionService).detailsBySourceFileUrl(99L, "/upload/a.pdf", true);
+        verify(questionService).detailsBySourceStoredFileId(99L, 501L, true);
     }
 
     @Test
     void questionTypeCounts_returnsAllTypesIncludingEmptyTypes() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
-        when(questionRepository.countGroupByTypeAndStatusAndSourceFileUrl(1, "/upload/a.pdf"))
+        when(questionRepository.countGroupByTypeAndStatusAndSourceStoredFileId(1, 501L))
                 .thenReturn(List.of(
                         new Object[]{QuestionType.SINGLE, 3L},
                         new Object[]{QuestionType.ESSAY, 1L}));
@@ -101,18 +102,18 @@ class QuestionSetServiceTest {
 
     @Test
     void randomSetQuestions_delegatesOnlyAfterPublishedSetValidation() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
-        when(questionService.randomBySourceFileUrl(99L, "/upload/a.pdf", "SINGLE", 5)).thenReturn(List.of());
+        when(questionService.randomBySourceStoredFileId(99L, 501L, "SINGLE", 5)).thenReturn(List.of());
 
         service().randomSetQuestions(1L, "SINGLE", 5, 99L);
 
-        verify(questionService).randomBySourceFileUrl(99L, "/upload/a.pdf", "SINGLE", 5);
+        verify(questionService).randomBySourceStoredFileId(99L, 501L, "SINGLE", 5);
     }
 
     @Test
     void renameSet_updatesFileName() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
 
         service().renameSet(1L, " 期末模拟卷 ");
@@ -123,33 +124,50 @@ class QuestionSetServiceTest {
 
     @Test
     void renameSet_blankName_throws() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
 
         assertThrows(BusinessException.class, () -> service().renameSet(1L, "  "));
     }
 
     @Test
+    void archivedSetRejectsRenameAndDeleteWithStableConflictCode() {
+        DocumentImportTask t = task(1L, 501L);
+        t.setStatus(TaskStatus.ARCHIVED);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        BusinessException rename = assertThrows(BusinessException.class,
+                () -> service().renameSet(1L, "new name"));
+        BusinessException delete = assertThrows(BusinessException.class,
+                () -> service().deleteSet(1L, true));
+
+        assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, rename.getErrorCode());
+        assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, delete.getErrorCode());
+        verifyNoInteractions(questionRepository);
+        verify(taskRepository, never()).delete(any());
+    }
+
+    @Test
     void deleteSet_default_unlinksQuestionsAndDeletesTask() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
 
         service().deleteSet(1L, false);
 
-        verify(questionRepository).clearSourceFileUrl("/upload/a.pdf");
-        verify(questionRepository, never()).softDeleteBySourceFileUrl(anyString());
+        verify(questionRepository).clearSourceStoredFile(501L);
+        verify(questionRepository, never()).softDeleteBySourceStoredFileId(anyLong());
         verify(taskRepository).delete(t);
     }
 
     @Test
     void deleteSet_withQuestions_softDeletesQuestions() {
-        DocumentImportTask t = task(1L, "/upload/a.pdf");
+        DocumentImportTask t = task(1L, 501L);
         when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
 
         service().deleteSet(1L, true);
 
-        verify(questionRepository).softDeleteBySourceFileUrl("/upload/a.pdf");
-        verify(questionRepository, never()).clearSourceFileUrl(anyString());
+        verify(questionRepository).softDeleteBySourceStoredFileId(501L);
+        verify(questionRepository, never()).clearSourceStoredFile(anyLong());
         verify(taskRepository).delete(t);
     }
 }

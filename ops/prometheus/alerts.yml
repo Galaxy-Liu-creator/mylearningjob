@@ -1,0 +1,67 @@
+groups:
+  - name: learning-api-recording
+    interval: 30s
+    rules:
+      - record: learning:security_rate_limiter_unavailable:rate5m
+        expr: sum(rate(security_rate_limiter_unavailable_total{job="learning-api"}[5m])) or on() vector(0)
+      - record: learning:file_cleanup_failed:increase26h
+        expr: sum(increase(security_file_cleanup_failed_total{job="learning-api"}[26h])) or on() vector(0)
+
+  - name: learning-api-availability
+    interval: 30s
+    rules:
+      - alert: LearningApiTargetDown
+        expr: up{job="learning-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: ops-oncall
+        annotations:
+          summary: Learning API Prometheus target is down
+          description: Prometheus could not scrape the HTTPS metrics target for two minutes.
+
+      - alert: LearningApiScrapeReturnedNoSamples
+        expr: up{job="learning-api"} == 1 and scrape_samples_scraped{job="learning-api"} == 0
+        for: 5m
+        labels:
+          severity: warning
+          owner: ops-oncall
+        annotations:
+          summary: Learning API scrape returned no samples
+          description: The target is reachable but its Prometheus response has no samples.
+
+      - alert: LearningApiHttp5xxRateHigh
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="learning-api",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="learning-api"}[5m])), 0.001)
+          ) > 0.05
+          and sum(rate(http_server_requests_seconds_count{job="learning-api"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: critical
+          owner: application-oncall
+        annotations:
+          summary: Learning API HTTP 5xx ratio is above 5 percent
+          description: The five-minute server-error ratio has remained above the release threshold.
+
+      - alert: LearningFileCleanupMetricMissing
+        expr: absent(security_file_cleanup_candidates_total{job="learning-api"})
+        for: 26h
+        labels:
+          severity: warning
+          owner: metrics-maintainer
+        annotations:
+          summary: Daily file-cleanup metric was never registered
+          description: The scheduled cleanup has not exposed its lazy counter during a complete daily window.
+
+      - alert: LearningFileCleanupFailed
+        expr: learning:file_cleanup_failed:increase26h > 0
+        for: 5m
+        labels:
+          severity: warning
+          owner: application-oncall
+        annotations:
+          summary: File cleanup reported failures
+          description: One or more cleanup candidates failed during the latest daily window.

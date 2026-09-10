@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.nio.file.Path;
 import java.util.Optional;
@@ -88,7 +89,7 @@ class DocumentImportServiceStateTest {
         StoredFile stored = storedFile();
         when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
-        when(taskRepository.save(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(taskRepository.saveAndFlush(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DocumentImportTask created = service.createTask("讲义.pdf", FILE_ID,
                 ImportType.QUESTION_BANK, 5L, 10L, OWNER_ID);
@@ -100,6 +101,38 @@ class DocumentImportServiceStateTest {
         assertEquals(5L, created.getSubjectId());
         assertEquals(10L, created.getCategoryId());
         verify(storedFileService).retain(FILE_ID, OWNER_ID);
+    }
+
+    @Test
+    void createTask_existingStoredFileIsRejectedBeforeInsert() {
+        StoredFile stored = storedFile();
+        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
+        when(taskRepository.existsByStoredFileId(FILE_ID)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.createTask("讲义.pdf", FILE_ID,
+                        ImportType.QUESTION_BANK, 5L, 10L, OWNER_ID));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
+        verify(taskRepository, never()).saveAndFlush(any());
+        verify(storedFileService, never()).retain(any(), any());
+    }
+
+    @Test
+    void createTask_concurrentDuplicateIsMappedToStableConflict() {
+        StoredFile stored = storedFile();
+        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
+        when(taskRepository.saveAndFlush(any(DocumentImportTask.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate stored_file_id"));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.createTask("讲义.pdf", FILE_ID,
+                        ImportType.QUESTION_BANK, 5L, 10L, OWNER_ID));
+
+        assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
+        verify(storedFileService, never()).retain(any(), any());
     }
 
     // ===== parseDocument =====
@@ -279,6 +312,50 @@ class DocumentImportServiceStateTest {
 
         task.setStoredFileId(null);
         assertEquals(new DocumentImportService.TaskCapabilities(false, false, true), service.capabilities(task, reviewer));
+    }
+
+    @Test
+    void archivedTaskRejectsAllMutationsWithStableConflictCode() {
+        DocumentImportTask task = uploadedTask();
+        task.setStatus(TaskStatus.ARCHIVED);
+        task.setExtractedText("parsed");
+        task.setAiResult("{}");
+        task.setVersion(2L);
+        when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
+
+        assertArchived(() -> service.parseDocument(TASK_ID, OWNER_ID, false));
+        assertArchived(() -> service.prepareAiExtract(TASK_ID, OWNER_ID, false));
+        assertArchived(() -> service.updatePreview(TASK_ID, OWNER_ID, false, 2L, "{}"));
+        assertArchived(() -> service.markAsPublished(TASK_ID, OWNER_ID));
+
+        verify(taskRepository, never()).save(any());
+        verify(taskRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(parserService, fileStorage);
+    }
+
+    @Test
+    void taskListsExcludeArchivedStatusAtRepositoryBoundary() {
+        service.getTasksBySubjectForActor(5L, OWNER_ID, true);
+        verify(taskRepository).findBySubjectIdAndStatusNotOrderByCreatedAtDesc(5L, TaskStatus.ARCHIVED);
+
+        service.getTasksBySubjectForActor(5L, OWNER_ID, false);
+        verify(taskRepository).findBySubjectIdAndOwnerUserIdAndStatusNotOrderByCreatedAtDesc(
+                5L, OWNER_ID, TaskStatus.ARCHIVED);
+    }
+
+    @Test
+    void archivedTaskCapabilitiesAreReadOnly() {
+        DocumentImportTask task = uploadedTask();
+        task.setStatus(TaskStatus.ARCHIVED);
+        AuthUser reviewer = new AuthUser(11L, "reviewer", "ROLE_REVIEWER", "jti", null);
+
+        assertEquals(new DocumentImportService.TaskCapabilities(false, false, true),
+                service.capabilities(task, reviewer));
+    }
+
+    private void assertArchived(org.junit.jupiter.api.function.Executable action) {
+        BusinessException ex = assertThrows(BusinessException.class, action);
+        assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, ex.getErrorCode());
     }
 
     private StoredFile storedFile() {

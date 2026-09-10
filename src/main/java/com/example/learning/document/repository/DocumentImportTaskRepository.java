@@ -23,9 +23,10 @@ public interface DocumentImportTaskRepository extends JpaRepository<DocumentImpo
     /**
      * 根据学科ID查询任务列表
      */
-    List<DocumentImportTask> findBySubjectIdOrderByCreatedAtDesc(Long subjectId);
+    List<DocumentImportTask> findBySubjectIdAndStatusNotOrderByCreatedAtDesc(Long subjectId, TaskStatus excludedStatus);
 
-    List<DocumentImportTask> findBySubjectIdAndOwnerUserIdOrderByCreatedAtDesc(Long subjectId, Long ownerUserId);
+    List<DocumentImportTask> findBySubjectIdAndOwnerUserIdAndStatusNotOrderByCreatedAtDesc(
+            Long subjectId, Long ownerUserId, TaskStatus excludedStatus);
 
     /** 套题列表：某学科下已发布的题库导入任务（一个任务=一套题），按创建时间倒序 */
     List<DocumentImportTask> findBySubjectIdAndImportTypeAndStatusOrderByCreatedAtDesc(
