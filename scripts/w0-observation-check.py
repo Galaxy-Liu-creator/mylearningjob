@@ -66,15 +66,30 @@ def collect(selection: dict) -> dict:
         raise PURGE.GateError("LEGACY_URL_MATCHED is not zero")
     if metrics.get("archived", 0) < 1:
         raise PURGE.GateError("archived purge audit is missing")
-    static_gate = subprocess.run(
-        ["bash", str(SCRIPT_DIR / "check-no-import-task-file-url-read.sh")],
-        cwd=SCRIPT_DIR.parent,
-        text=True,
-        capture_output=True,
-        check=False,
+    static_checks = (
+        (
+            r"getQuestionSourceKey|\.getFileUrl\(\)|find[A-Za-z0-9_]*By[A-Za-z0-9_]*FileUrl|"
+            r"count[A-Za-z0-9_]*By[A-Za-z0-9_]*FileUrl|document_import_task[^\n]*file_url|"
+            r"file_url[^\n]*document_import_task",
+            ("src/main/java", "src/main/resources/mapper"),
+        ),
+        (
+            r"fileUrl|file_url",
+            ("src/main/java/com/example/learning/document/entity/DocumentImportTask.java",),
+        ),
     )
-    if static_gate.returncode != 0:
-        raise PURGE.GateError("runtime import-task file_url read was detected")
+    for pattern, paths in static_checks:
+        static_gate = subprocess.run(
+            ["git", "grep", "-n", "-E", pattern, "--", *paths],
+            cwd=SCRIPT_DIR.parent,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if static_gate.returncode == 0:
+            raise PURGE.GateError("runtime import-task file_url read was detected")
+        if static_gate.returncode != 1:
+            raise PURGE.GateError("runtime import-task file_url scan could not complete")
     payload = {
         "schemaVersion": 1,
         "scope": "W0_POST_PURGE_OBSERVATION",

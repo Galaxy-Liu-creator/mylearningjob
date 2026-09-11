@@ -86,18 +86,21 @@ class StudySetHttpIntegrationTest extends AbstractMySqlRedisIntegrationTest {
         var actor = TestPrincipals.authentication(TestPrincipals.user(USER, "owner", "ROLE_USER"));
         http.perform(get("/api/study/" + path + "/sets").with(authentication(actor)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(3))
-                .andExpect(jsonPath("$.data[?(@.taskId == " + NEW_TASK + ")]." + countField).value(org.hamcrest.Matchers.contains(1)))
-                .andExpect(jsonPath("$.data[?(@.taskId == " + OLD_TASK + ")]." + countField + "").value(org.hamcrest.Matchers.contains(1)));
-        long[][] cases = {{NEW_TASK, NEW_QUESTION}, {OLD_TASK, OLD_QUESTION}};
-        for (long[] sample : cases) {
-            http.perform(get("/api/study/" + path).param("taskId", Long.toString(sample[0]))
-                            .with(authentication(actor)))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                    .andExpect(jsonPath("$.data.records[0].questionId").value(sample[1]));
-        }
-        http.perform(get("/api/study/" + path).param("ungrouped", "true").with(authentication(actor)))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[?(@.taskId == " + NEW_TASK + ")]." + countField)
+                        .value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.data[?(@.taskId == null)]." + countField)
+                        .value(org.hamcrest.Matchers.contains(2)));
+        http.perform(get("/api/study/" + path).param("taskId", Long.toString(NEW_TASK))
+                        .with(authentication(actor)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.records[0].questionId").value(ORPHAN_QUESTION));
+                .andExpect(jsonPath("$.data.records[0].questionId").value(NEW_QUESTION));
+        http.perform(get("/api/study/" + path).param("taskId", Long.toString(OLD_TASK))
+                        .with(authentication(actor)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        http.perform(get("/api/study/" + path).param("ungrouped", "true").with(authentication(actor)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.records[?(@.questionId == " + OLD_QUESTION + ")]").isNotEmpty())
+                .andExpect(jsonPath("$.data.records[?(@.questionId == " + ORPHAN_QUESTION + ")]").isNotEmpty());
     }
 }

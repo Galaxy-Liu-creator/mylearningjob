@@ -146,6 +146,7 @@ class LegacyQuestionPurgeCliIntegrationTest extends AbstractMySqlRedisIntegratio
                 + "for each row signal sqlstate '45000' set message_text='forced rollback'");
         ProcessResult failed = runApply();
         assertEquals(2, failed.exitCode());
+        assertTrue(failed.stderr().contains("mysql error 1644"), failed.stderr());
         assertEquals(149L, count("select count(*) from question"));
         assertEquals(1L, count("select count(*) from answer_record where question_id between "
                 + (FIRST_QUESTION + 78) + " and " + LAST_QUESTION));

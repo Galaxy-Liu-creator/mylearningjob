@@ -36,6 +36,17 @@ class GateError(RuntimeError):
     pass
 
 
+def mysql_failure_details(stderr: str) -> str:
+    """Return diagnostics that cannot expose query values, URLs, IDs, or credentials."""
+    match = re.search(r"ERROR\s+(\d+)\s+\(([0-9A-Z]+)\)(?:\s+at line\s+(\d+))?", stderr)
+    if not match:
+        return ""
+    details = f", mysql error {match.group(1)}, SQLSTATE {match.group(2)}"
+    if match.group(3):
+        details += f", statement line {match.group(3)}"
+    return details
+
+
 def canonical(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -135,7 +146,10 @@ def mysql(config: dict[str, str], sql: str) -> str:
     result = subprocess.run(command, input=sql, text=True, encoding="utf-8",
                             capture_output=True, env=env)
     if result.returncode:
-        raise GateError(f"Database operation failed (mysql exit {result.returncode}); no evidence accepted")
+        details = mysql_failure_details(result.stderr)
+        raise GateError(
+            f"Database operation failed (mysql exit {result.returncode}{details}); no evidence accepted"
+        )
     return result.stdout
 
 
@@ -333,22 +347,21 @@ def apply_purge(config: dict[str, str], selection: dict[str, Any], manifest: dic
     digest = manifest["manifestSha256"]
     locked_digest = manifest["lockedSelectionSha256"]
     summary = f"ARCHIVED manifest={digest} questions={expected_questions} backup={backup_evidence}"
-    identity_selects = [
-        "SELECT 'question' AS kind,q.id AS row_id,"
+    locked_identity_inserts = [
+        "INSERT INTO w0_locked_identity SELECT 'question',q.id,"
         "SHA2(CONCAT_WS('|',q.id,q.status,COALESCE(q.source_file_url,''),"
-        "COALESCE(q.created_at,''),COALESCE(q.updated_at,'')),256) AS row_hash "
-        "FROM question q JOIN w0_target_question x ON x.id=q.id",
-        "SELECT 'document_import_task' AS kind,t.id AS row_id,"
-        "SHA2(CONCAT_WS('|',t.id,t.status),256) AS row_hash "
-        "FROM document_import_task t JOIN w0_target_task x ON x.id=t.id",
+        "COALESCE(q.created_at,''),COALESCE(q.updated_at,'')),256) "
+        "FROM question q JOIN w0_target_question x ON x.id=q.id;",
+        "INSERT INTO w0_locked_identity SELECT 'document_import_task',t.id,"
+        "SHA2(CONCAT_WS('|',t.id,t.status),256) "
+        "FROM document_import_task t JOIN w0_target_task x ON x.id=t.id;",
     ]
     for table in DEPENDENCY_TABLES:
-        identity_selects.append(
-            f"SELECT '{table}' AS kind,d.id AS row_id,"
-            f"SHA2(CONCAT_WS('|',d.id,d.question_id),256) AS row_hash "
-            f"FROM {table} d JOIN w0_target_question x ON x.id=d.question_id"
+        locked_identity_inserts.append(
+            f"INSERT INTO w0_locked_identity SELECT '{table}',d.id,"
+            f"SHA2(CONCAT_WS('|',d.id,d.question_id),256) "
+            f"FROM {table} d JOIN w0_target_question x ON x.id=d.question_id;"
         )
-    locked_identity_sql = " UNION ALL ".join(identity_selects)
     statements = [
         "SET SESSION group_concat_max_len=16777216;",
         "SET SESSION TRANSACTION ISOLATION LEVEL SERIALIZABLE;",
@@ -365,9 +378,12 @@ def apply_purge(config: dict[str, str], selection: dict[str, Any], manifest: dic
         f"AND (SELECT COUNT(*) FROM user WHERE id={actor})=1,1,0));",
         "SELECT q.id FROM question q JOIN w0_target_question x ON x.id=q.id FOR UPDATE;",
         "SELECT t.id FROM document_import_task t JOIN w0_target_task x ON x.id=t.id FOR UPDATE;",
+        "CREATE TEMPORARY TABLE w0_locked_identity (kind VARCHAR(64) NOT NULL,"
+        "row_id BIGINT NOT NULL,row_hash CHAR(64) NOT NULL,PRIMARY KEY (kind,row_id)) ENGINE=MEMORY;",
+        *locked_identity_inserts,
         "SELECT LOWER(SHA2(COALESCE(GROUP_CONCAT(CONCAT(kind,':',row_id,':',row_hash) "
         "ORDER BY kind,row_id SEPARATOR '|'),''),256)) INTO @locked_selection_sha256 "
-        f"FROM ({locked_identity_sql}) locked_rows;",
+        "FROM w0_locked_identity;",
         f"INSERT INTO w0_guard VALUES (IF(@locked_selection_sha256='{locked_digest}',1,0));",
     ]
     for table in DEPENDENCY_TABLES:
