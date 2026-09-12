@@ -105,10 +105,10 @@ jobs:
       JWT_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
       MANAGEMENT_HEALTH_MAIL_ENABLED: 'false'
       DEMO_DATA_ENABLED: 'true'
-      DEMO_ADMIN_PASSWORD: C1-Priv-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
-      DEMO_STUDENT_PASSWORD: C1-Learn-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
-      E2E_ADMIN_PASSWORD: C1-Priv-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
-      E2E_STUDENT_PASSWORD: C1-Learn-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}!
+      DEMO_ADMIN_PASSWORD: "Lh060612#${{ github.run_id }}_${{ github.run_attempt }}_${{ github.sha }}"
+      DEMO_STUDENT_PASSWORD: "Lh060612&${{ github.run_id }}_${{ github.run_attempt }}_${{ github.sha }}"
+      E2E_ADMIN_PASSWORD: "Lh060612#${{ github.run_id }}_${{ github.run_attempt }}_${{ github.sha }}"
+      E2E_STUDENT_PASSWORD: "Lh060612&${{ github.run_id }}_${{ github.run_attempt }}_${{ github.sha }}"
       PWNED_PASSWORD_CHECK_ENABLED: 'false'
       E2E_BASE_URL: http://127.0.0.1:5173
     steps:
