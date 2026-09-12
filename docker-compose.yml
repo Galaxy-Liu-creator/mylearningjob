@@ -16,10 +16,13 @@
 # 注意：app 服务的镜像只打包宿主机产出的 build/libs/Learning-*.jar，不在容器内构建，
 # 因此 --build 前必须先执行 ./gradlew bootJar，否则构建会因找不到 jar 而失败。原因见 Dockerfile 头部。
 
+# Compose 项目名必须使用小写；Docker Desktop 会将下列服务归入 learningplant 项目。
+name: learningplant
+
 services:
   mysql:
-    image: mysql:8.0
-    container_name: learning-mysql
+    image: mysql:8.0.46
+    container_name: learningplant-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?需要在 .env 中设置 DB_PASSWORD}
@@ -28,7 +31,7 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     ports:
       # 宿主端口取 TEST_DB_PORT，避免与原生 mysqld 的 3306 冲突。
-      - "${TEST_DB_PORT:-3307}:3306"
+      - "127.0.0.1:${TEST_DB_PORT:-3307}:3306"
     volumes:
       - learning-mysql-data:/var/lib/mysql
       # 仅在数据卷首次初始化时执行；JDBC URL 带 createDatabaseIfNotExist=true 作为兜底。
@@ -41,8 +44,8 @@ services:
       start_period: 40s
 
   redis:
-    image: redis:7
-    container_name: learning-redis
+    image: redis:8.2.1-bookworm
+    container_name: learningplant-redis
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
@@ -52,7 +55,7 @@ services:
       - -c
       - 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --requirepass "$$REDIS_PASSWORD"; else exec redis-server; fi'
     ports:
-      - "${TEST_REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${TEST_REDIS_PORT:-6380}:6379"
     volumes:
       - learning-redis-data:/data
     healthcheck:
@@ -66,7 +69,7 @@ services:
     profiles: ["app"]
     build:
       context: .
-    container_name: learning-app
+    container_name: learningplant-app
     depends_on:
       mysql:
         condition: service_healthy
@@ -98,7 +101,7 @@ services:
   # 刻意不声明 volumes —— MySQL 镜像会创建匿名卷，销毁副本时连同匿名卷一起删即可。
   #
   # ⚠ 销毁副本**不要**用 `docker compose down -v`：down 作用于整个 project，
-  #   -v 会删掉 learning-mysql-data / learning-redis-data / learning-upload-data 这些命名卷，
+  #   -v 会删掉 learningplant-mysql-data / learningplant-redis-data / learningplant-upload-data，
   #   等于清空常驻测试库与上传数据。只能按服务名定向删除：
   #       docker compose --profile replica rm -sfv mysql-replica
   #   （-s 先停、-f 不确认、-v 删除该容器的匿名卷）
@@ -120,7 +123,7 @@ services:
     # 默认 8.0 与 CI / app 栈一致；源库是别的版本时用 REPLICA_MYSQL_IMAGE 覆盖，
     # 并在证据中记录实际版本（preflight 第 0 段会输出 VERSION()）。
     image: ${REPLICA_MYSQL_IMAGE:-mysql:8.0}
-    container_name: learning-mysql-replica
+    container_name: learningplant-mysql-replica
     restart: "no"
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?需要在 .env 中设置 DB_PASSWORD}
@@ -130,7 +133,7 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     ports:
       # 与常驻测试容器(3307)和原生 mysqld(3306)再错开一档。
-      - "${REPLICA_DB_PORT:-3308}:3306"
+      - "127.0.0.1:${REPLICA_DB_PORT:-3308}:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s
@@ -140,5 +143,8 @@ services:
 
 volumes:
   learning-mysql-data:
+    name: learningplant-mysql-data
   learning-redis-data:
+    name: learningplant-redis-data
   learning-upload-data:
+    name: learningplant-upload-data
