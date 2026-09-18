@@ -87,7 +87,7 @@ class DocumentImportServiceStateTest {
     @Test
     void createTask_initialStatusIsUploaded() {
         StoredFile stored = storedFile();
-        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+        when(storedFileService.requireSafeAndRetainForReference(FILE_ID, OWNER_ID,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
         when(taskRepository.saveAndFlush(any(DocumentImportTask.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -100,13 +100,14 @@ class DocumentImportServiceStateTest {
         assertEquals(ImportType.QUESTION_BANK, created.getImportType());
         assertEquals(5L, created.getSubjectId());
         assertEquals(10L, created.getCategoryId());
-        verify(storedFileService).retain(FILE_ID, OWNER_ID);
+        verify(storedFileService).requireSafeAndRetainForReference(FILE_ID, OWNER_ID,
+                StoredFile.Purpose.IMPORT_DOCUMENT, false);
     }
 
     @Test
     void createTask_existingStoredFileIsRejectedBeforeInsert() {
         StoredFile stored = storedFile();
-        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+        when(storedFileService.requireSafeAndRetainForReference(FILE_ID, OWNER_ID,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
         when(taskRepository.existsByStoredFileId(FILE_ID)).thenReturn(true);
 
@@ -116,13 +117,12 @@ class DocumentImportServiceStateTest {
 
         assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
         verify(taskRepository, never()).saveAndFlush(any());
-        verify(storedFileService, never()).retain(any(), any());
     }
 
     @Test
     void createTask_concurrentDuplicateIsMappedToStableConflict() {
         StoredFile stored = storedFile();
-        when(storedFileService.requireSafe(FILE_ID, OWNER_ID,
+        when(storedFileService.requireSafeAndRetainForReference(FILE_ID, OWNER_ID,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false)).thenReturn(stored);
         when(taskRepository.saveAndFlush(any(DocumentImportTask.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate stored_file_id"));
@@ -132,7 +132,6 @@ class DocumentImportServiceStateTest {
                         ImportType.QUESTION_BANK, 5L, 10L, OWNER_ID));
 
         assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
-        verify(storedFileService, never()).retain(any(), any());
     }
 
     // ===== parseDocument =====
@@ -262,7 +261,7 @@ class DocumentImportServiceStateTest {
         task.setStatus(TaskStatus.REVIEWING);
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.of(task));
 
-        service.markAsPublished(TASK_ID);
+        service.markAsPublished(TASK_ID, OWNER_ID);
 
         assertEquals(TaskStatus.PUBLISHED, task.getStatus());
         verify(taskRepository).save(task);
@@ -273,7 +272,7 @@ class DocumentImportServiceStateTest {
         when(taskRepository.findById(TASK_ID)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.markAsPublished(TASK_ID));
+                () -> service.markAsPublished(TASK_ID, OWNER_ID));
 
         assertEquals(ErrorCode.TASK_NOT_FOUND, ex.getErrorCode());
     }

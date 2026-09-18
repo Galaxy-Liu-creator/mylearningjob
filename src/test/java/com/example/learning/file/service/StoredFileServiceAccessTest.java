@@ -15,12 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class StoredFileServiceAccessTest {
@@ -34,7 +36,7 @@ class StoredFileServiceAccessTest {
             mock(FileSignatureVerifier.class),
             mock(MalwareScanner.class),
             accessAuthorizer,
-            mock(FileReferenceChecker.class),
+
             mock(StoredFilePublicationAuditRepository.class),
             mock(FileCleanupControlRepository.class),
             mock(FileCleanupControlAuditRepository.class),
@@ -94,6 +96,39 @@ class StoredFileServiceAccessTest {
         file.setPurpose(StoredFile.Purpose.IMAGE);
         file.setVisibility(StoredFile.Visibility.PRIVATE);
         assertError(ErrorCode.NOT_FOUND, () -> service.downloadPublicImage(42L));
+    }
+
+    @Test
+    void businessReferenceUsesTheCleanupRowLockAndRetainsTheFile() {
+        StoredFile file = storedFile();
+        file.setExpiresAt(LocalDateTime.now().plusHours(1));
+        file.setExpiryReason(StoredFile.ExpiryReason.TEMPORARY_IMPORT);
+        when(repository.findByIdForUpdate(42L)).thenReturn(Optional.of(file));
+        when(repository.save(file)).thenReturn(file);
+
+        StoredFile result = service.requireSafeAndRetainForReference(
+                42L, 7L, StoredFile.Purpose.IMPORT_DOCUMENT, false);
+
+        assertSame(file, result);
+        assertEquals(null, file.getExpiresAt());
+        assertEquals(null, file.getExpiryReason());
+        verify(repository).findByIdForUpdate(42L);
+        verify(repository).save(file);
+    }
+
+    @Test
+    void explicitRetainAlsoUsesTheCleanupRowLock() {
+        StoredFile file = storedFile();
+        file.setExpiresAt(LocalDateTime.now().plusHours(1));
+        file.setExpiryReason(StoredFile.ExpiryReason.TEMPORARY_IMPORT);
+        when(repository.findByIdForUpdate(42L)).thenReturn(Optional.of(file));
+
+        service.retain(42L, 7L);
+
+        assertEquals(null, file.getExpiresAt());
+        assertEquals(null, file.getExpiryReason());
+        verify(repository).findByIdForUpdate(42L);
+        verify(repository).save(file);
     }
 
     private StoredFile storedFile() {

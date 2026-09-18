@@ -6,6 +6,7 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionOption;
@@ -61,6 +62,9 @@ class PublishImportServiceTest {
     @Mock
     private SubjectRepository subjectRepository;
 
+    @Mock
+    private StoredFileService storedFileService;
+
     /** 真实 ObjectMapper：直接传入构造器，保证 aiResult 的序列化/反序列化走真实 Jackson 逻辑 */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -70,7 +74,7 @@ class PublishImportServiceTest {
     void setUp() {
         publishImportService = new PublishImportService(
                 importService, resourceService, questionRepository,
-                optionRepository, categoryRepository, subjectRepository, objectMapper);
+                optionRepository, categoryRepository, subjectRepository, objectMapper, storedFileService);
     }
 
     // ---------- 工具方法 ----------
@@ -131,7 +135,7 @@ class PublishImportServiceTest {
         when(importService.getTask(TASK_ID)).thenReturn(task);
         stubQuestionSaveAssignsId();
 
-        publishImportService.publishTask(TASK_ID);
+        publishImportService.publishTask(TASK_ID, 99L, true);
 
         ArgumentCaptor<Question> questionCaptor = ArgumentCaptor.forClass(Question.class);
         verify(questionRepository).save(questionCaptor.capture());
@@ -152,7 +156,7 @@ class PublishImportServiceTest {
         assertEquals(1000L, optionCaptor.getAllValues().get(0).getQuestionId());
         assertEquals("A", optionCaptor.getAllValues().get(0).getLabel());
 
-        verify(importService).markAsPublished(TASK_ID);
+        verify(importService).markAsPublished(TASK_ID, 99L);
     }
 
     @Test
@@ -178,7 +182,7 @@ class PublishImportServiceTest {
             return c;
         });
 
-        publishImportService.publishTask(TASK_ID);
+        publishImportService.publishTask(TASK_ID, 99L, true);
 
         // 验证两次分类创建：先顶级（学科名，parentId=null），再子级（章节名，parentId=父id）
         ArgumentCaptor<Category> categoryCaptor = ArgumentCaptor.forClass(Category.class);
@@ -195,7 +199,7 @@ class PublishImportServiceTest {
         verify(questionRepository).save(questionCaptor.capture());
         assertEquals(101L, questionCaptor.getValue().getCategoryId());
 
-        verify(importService).markAsPublished(TASK_ID);
+        verify(importService).markAsPublished(TASK_ID, 99L);
     }
 
     @Test
@@ -223,7 +227,7 @@ class PublishImportServiceTest {
         when(categoryRepository.findFirstByNameAndParentId("第二章 线性表", 200L))
                 .thenReturn(Optional.of(existingChild));
 
-        publishImportService.publishTask(TASK_ID);
+        publishImportService.publishTask(TASK_ID, 99L, true);
 
         verify(categoryRepository, never()).save(any(Category.class));
 
@@ -243,7 +247,7 @@ class PublishImportServiceTest {
         when(importService.getTask(TASK_ID)).thenReturn(task);
         stubQuestionSaveAssignsId();
 
-        publishImportService.publishTask(TASK_ID);
+        publishImportService.publishTask(TASK_ID, 99L, true);
 
         ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
         verify(questionRepository).save(captor.capture());
@@ -254,46 +258,37 @@ class PublishImportServiceTest {
     }
 
     @Test
-    void publishTask_objectiveAnswerOver255Chars_truncatedTo255() throws Exception {
+    void publishTask_objectiveAnswerOver255Chars_failsWithoutTruncation() throws Exception {
         String longAnswer = "A".repeat(300);
         DocumentImportTask task = buildQuestionBankTask(42L, null,
                 aiResultJson("第四章", draft("SINGLE", "超长答案题", longAnswer)));
 
         when(importService.getTask(TASK_ID)).thenReturn(task);
-        stubQuestionSaveAssignsId();
 
-        publishImportService.publishTask(TASK_ID);
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> publishImportService.publishTask(TASK_ID, 99L, true));
 
-        ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
-        verify(questionRepository).save(captor.capture());
-        Question saved = captor.getValue();
-        assertNotNull(saved.getAnswer());
-        assertEquals(255, saved.getAnswer().length());
-        assertEquals(longAnswer.substring(0, 255), saved.getAnswer());
-        assertNull(saved.getReferenceAnswer());
+        assertEquals(ErrorCode.PUBLISH_FAILED, exception.getErrorCode());
+        verify(questionRepository, never()).save(any());
+        verify(importService, never()).markAsPublished(any(), any());
     }
 
     // ---------- 容错与前置校验 ----------
 
     @Test
-    void publishTask_unknownQuestionType_skippedWithoutFailingOthers() throws Exception {
+    void publishTask_unknownQuestionType_failsTheWholePublication() throws Exception {
         DocumentImportTask task = buildQuestionBankTask(42L, null, aiResultJson("第五章",
                 draft("UNKNOWN", "非法题型的题目", "A"),
                 draft("SINGLE", "合法的单选题", "B")));
 
         when(importService.getTask(TASK_ID)).thenReturn(task);
-        stubQuestionSaveAssignsId();
 
-        assertDoesNotThrow(() -> publishImportService.publishTask(TASK_ID));
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> publishImportService.publishTask(TASK_ID, 99L, true));
 
-        // 仅合法题被保存
-        ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
-        verify(questionRepository, times(1)).save(captor.capture());
-        assertEquals("合法的单选题", captor.getValue().getContent());
-        assertEquals(QuestionType.SINGLE, captor.getValue().getType());
-
-        // 整体仍发布成功
-        verify(importService).markAsPublished(TASK_ID);
+        assertEquals(ErrorCode.PUBLISH_FAILED, exception.getErrorCode());
+        verify(questionRepository, never()).save(any());
+        verify(importService, never()).markAsPublished(any(), any());
     }
 
     @Test
@@ -302,10 +297,10 @@ class PublishImportServiceTest {
         when(importService.getTask(TASK_ID)).thenReturn(task);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> publishImportService.publishTask(TASK_ID));
+                () -> publishImportService.publishTask(TASK_ID, 99L, true));
         assertEquals(ErrorCode.DATA_NOT_READY, ex.getErrorCode());
 
-        verify(importService, never()).markAsPublished(any());
+        verify(importService, never()).markAsPublished(any(), any());
         verifyNoInteractions(questionRepository, optionRepository, categoryRepository,
                 subjectRepository, resourceService);
     }
@@ -318,10 +313,10 @@ class PublishImportServiceTest {
         when(importService.getTask(TASK_ID)).thenReturn(task);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> publishImportService.publishTask(TASK_ID));
+                () -> publishImportService.publishTask(TASK_ID, 99L, true));
 
         assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
-        verify(importService, never()).markAsPublished(any());
+        verify(importService, never()).markAsPublished(any(), any());
         verifyNoInteractions(questionRepository, optionRepository, resourceService);
     }
 }

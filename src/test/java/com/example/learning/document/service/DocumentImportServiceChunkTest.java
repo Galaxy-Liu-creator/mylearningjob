@@ -10,6 +10,8 @@ import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.service.StoredFileService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,15 @@ class DocumentImportServiceChunkTest {
     @Mock
     private AiExtractionService aiExtractionService;
 
+    @Mock
+    private StoredFileService storedFileService;
+
+    @Mock
+    private FileStorage fileStorage;
+
+    @Mock
+    private ImportTaskAuditService auditService;
+
     private DocumentImportService service;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -60,7 +71,8 @@ class DocumentImportServiceChunkTest {
     void setUp() {
         // 同步执行器：分块并行逻辑退化为顺序执行，保证 Mockito 桩按序命中
         service = new DocumentImportService(taskRepository, chunkRepository,
-                parserService, aiExtractionService, objectMapper, Runnable::run);
+                parserService, aiExtractionService, objectMapper, Runnable::run,
+                storedFileService, fileStorage, auditService);
     }
 
     private DocumentImportTask task(ImportType type, String text) {
@@ -173,7 +185,8 @@ class DocumentImportServiceChunkTest {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             DocumentImportService parallelService = new DocumentImportService(taskRepository, chunkRepository,
-                    parserService, aiExtractionService, objectMapper, pool);
+                    parserService, aiExtractionService, objectMapper, pool,
+                    storedFileService, fileStorage, auditService);
             parallelService.aiExtract(TASK_ID, SUBJECT);
         } finally {
             pool.shutdownNow();

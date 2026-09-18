@@ -2,9 +2,12 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
-import com.example.learning.file.service.FileStorage;
+import com.example.learning.file.service.StoredFileService;
+import com.example.learning.security.session.AuthSessionService;
+import com.example.learning.security.session.SessionVersionService;
 import com.example.learning.user.dto.BindAccountRequest;
 import com.example.learning.user.dto.BindingChannel;
+import com.example.learning.user.dto.ChangePasswordRequest;
 import com.example.learning.user.dto.SendVerifyCodeRequest;
 import com.example.learning.user.dto.UserVO;
 import com.example.learning.user.entity.User;
@@ -33,7 +36,7 @@ class UserServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private FileStorage fileStorage;
+    private StoredFileService storedFileService;
 
     @Mock
     private VerifyCodeService verifyCodeService;
@@ -42,7 +45,10 @@ class UserServiceTest {
     private com.example.learning.user.repository.LoginLogRepository loginLogRepository;
 
     @Mock
-    private com.example.learning.security.RefreshTokenStore refreshTokenStore;
+    private AuthSessionService authSessionService;
+
+    @Mock
+    private SessionVersionService sessionVersionService;
 
     @Mock
     private com.example.learning.security.password.PasswordPolicyService passwordPolicyService;
@@ -51,8 +57,8 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, passwordEncoder, fileStorage, verifyCodeService,
-                loginLogRepository, refreshTokenStore, passwordPolicyService);
+        userService = new UserService(userRepository, passwordEncoder, storedFileService, verifyCodeService,
+                loginLogRepository, passwordPolicyService, authSessionService, sessionVersionService);
     }
 
     private User user(Long id) {
@@ -202,7 +208,8 @@ class UserServiceTest {
         assertEquals("alice#deleted7", u.getUsername());
         assertEquals("a@qq.com#deleted7", u.getEmail());
         assertEquals("13800000000#deleted7", u.getPhone());
-        verify(refreshTokenStore).delete(7L);
+        verify(authSessionService).revokeAll(7L);
+        verify(sessionVersionService).evict(7L);
     }
 
     @Test
@@ -217,6 +224,41 @@ class UserServiceTest {
         assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
         assertEquals(0, u.getDeleted());
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void changePassword_regularUser_usesRegularPolicyWithAllKnownContext() {
+        User u = user(7L);
+        u.setNickname("Alice N");
+        u.setEmail("alice.mail@example.test");
+        when(userRepository.findById(7L)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("old", "ENCODED")).thenReturn(true);
+        when(passwordEncoder.encode("New#Password_2026")).thenReturn("NEW_ENCODED");
+
+        userService.changePassword(7L, new ChangePasswordRequest("old", "New#Password_2026"));
+
+        verify(passwordPolicyService).validateUserPassword(
+                "New#Password_2026", "alice", "Alice N", "alice.mail@example.test");
+        verify(passwordPolicyService, never()).validatePrivilegedPassword(any(), any(), any(), any());
+        verify(authSessionService).revokeAll(7L);
+        verify(sessionVersionService).evict(7L);
+    }
+
+    @Test
+    void changePassword_privilegedRole_usesPrivilegedPolicy() {
+        User u = user(8L);
+        u.setRole("ROLE_REVIEWER");
+        u.setNickname("Reviewer");
+        u.setEmail("reviewer@example.test");
+        when(userRepository.findById(8L)).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("old", "ENCODED")).thenReturn(true);
+        when(passwordEncoder.encode("New#Password_2026")).thenReturn("NEW_ENCODED");
+
+        userService.changePassword(8L, new ChangePasswordRequest("old", "New#Password_2026"));
+
+        verify(passwordPolicyService).validatePrivilegedPassword(
+                "New#Password_2026", "alice", "Reviewer", "reviewer@example.test");
+        verify(passwordPolicyService, never()).validateUserPassword(any(), any(), any(), any());
     }
 
     // ===== 脱敏 =====

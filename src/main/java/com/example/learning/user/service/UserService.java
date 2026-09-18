@@ -4,8 +4,6 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.file.entity.StoredFile;
 import com.example.learning.file.service.StoredFileService;
-import com.example.learning.file.service.FileStorage;
-import com.example.learning.security.RefreshTokenStore;
 import com.example.learning.security.session.AuthSessionService;
 import com.example.learning.security.session.SessionVersionService;
 import com.example.learning.user.dto.AvatarVO;
@@ -22,14 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
 public class UserService {
-
-    private static final long AVATAR_MAX_SIZE = 2L * 1024 * 1024;
-    private static final Set<String> AVATAR_CONTENT_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
@@ -42,10 +36,7 @@ public class UserService {
     private final com.example.learning.security.password.PasswordPolicyService passwordPolicyService;
     private final AuthSessionService authSessionService;
     private final SessionVersionService sessionVersionService;
-    private final FileStorage legacyFileStorage;
-    private final RefreshTokenStore legacyRefreshTokenStore;
 
-    @org.springframework.beans.factory.annotation.Autowired
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                        StoredFileService storedFileService, VerifyCodeService verifyCodeService,
                        com.example.learning.user.repository.LoginLogRepository loginLogRepository,
@@ -59,25 +50,6 @@ public class UserService {
         this.passwordPolicyService = passwordPolicyService;
         this.authSessionService = authSessionService;
         this.sessionVersionService = sessionVersionService;
-        this.legacyFileStorage = null;
-        this.legacyRefreshTokenStore = null;
-    }
-
-    UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                FileStorage fileStorage, VerifyCodeService verifyCodeService,
-                com.example.learning.user.repository.LoginLogRepository loginLogRepository,
-                RefreshTokenStore refreshTokenStore,
-                com.example.learning.security.password.PasswordPolicyService passwordPolicyService) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.storedFileService = null;
-        this.verifyCodeService = verifyCodeService;
-        this.loginLogRepository = loginLogRepository;
-        this.passwordPolicyService = passwordPolicyService;
-        this.authSessionService = null;
-        this.sessionVersionService = null;
-        this.legacyFileStorage = fileStorage;
-        this.legacyRefreshTokenStore = refreshTokenStore;
     }
 
     /** 注销账号：软删除 + 唯一键改写（原值#deleted{id}，释放用户名/邮箱/手机号）+ refresh token 全部失效 */
@@ -131,7 +103,13 @@ public class UserService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "旧密码不正确");
         }
-        passwordPolicyService.validateUserPassword(request.newPassword(), user.getUsername(), user.getNickname(), user.getEmail());
+        if ("ROLE_ADMIN".equals(user.getRole()) || "ROLE_REVIEWER".equals(user.getRole())) {
+            passwordPolicyService.validatePrivilegedPassword(
+                    request.newPassword(), user.getUsername(), user.getNickname(), user.getEmail());
+        } else {
+            passwordPolicyService.validateUserPassword(
+                    request.newPassword(), user.getUsername(), user.getNickname(), user.getEmail());
+        }
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         user.setSessionVersion((user.getSessionVersion() == null ? 0L : user.getSessionVersion()) + 1);
@@ -141,18 +119,8 @@ public class UserService {
 
     @Transactional
     public AvatarVO uploadAvatar(Long userId, MultipartFile file) {
-        String url;
-        if (storedFileService != null) {
-            StoredFile stored = storedFileService.uploadImage(userId, file);
-            url = "/api/files/" + stored.getId() + "/download?inline=true";
-        } else {
-            if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择头像文件");
-            if (file.getSize() > AVATAR_MAX_SIZE) throw new BusinessException(ErrorCode.PARAM_ERROR, "头像文件不能超过2MB");
-            if (file.getContentType() == null || !AVATAR_CONTENT_TYPES.contains(file.getContentType())) {
-                throw new BusinessException(ErrorCode.PARAM_ERROR, "头像仅支持 jpg/png/webp 格式");
-            }
-            url = "/upload/" + legacyFileStorage.store(file);
-        }
+        StoredFile stored = storedFileService.uploadImage(userId, file);
+        String url = "/api/files/" + stored.getId() + "/download?inline=true";
         User user = getUser(userId);
         user.setAvatar(url);
         userRepository.save(user);
@@ -218,11 +186,7 @@ public class UserService {
     }
 
     private void revokeAllSessions(Long userId) {
-        if (authSessionService != null) {
-            authSessionService.revokeAll(userId);
-            sessionVersionService.evict(userId);
-        } else {
-            legacyRefreshTokenStore.delete(userId);
-        }
+        authSessionService.revokeAll(userId);
+        sessionVersionService.evict(userId);
     }
 }

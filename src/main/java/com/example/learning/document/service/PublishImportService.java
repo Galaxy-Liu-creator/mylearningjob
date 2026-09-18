@@ -6,6 +6,7 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.question.entity.Category;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionOption;
@@ -39,15 +40,11 @@ public class PublishImportService {
     private final CategoryRepository categoryRepository;
     private final SubjectRepository subjectRepository;
     private final ObjectMapper objectMapper;
+    private final StoredFileService storedFileService;
 
     /**
      * 发布导入任务
      */
-    @Transactional
-    void publishTask(Long taskId) {
-        publishTaskInternal(taskId, null);
-    }
-
     @Transactional
     public void publishTask(Long taskId, Long reviewerId, boolean reviewerOrAdmin) {
         if (!reviewerOrAdmin) throw new BusinessException(ErrorCode.FORBIDDEN);
@@ -70,6 +67,8 @@ public class PublishImportService {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
         }
 
+        storedFileService.lockForBusinessReference(task.getStoredFileId());
+
         try {
             if (task.getImportType() == ImportType.QUESTION_BANK) {
                 publishQuestions(task);
@@ -78,13 +77,14 @@ public class PublishImportService {
             }
 
             // 标记任务为已发布
-            if (reviewerId == null) importService.markAsPublished(taskId);
-            else importService.markAsPublished(taskId, reviewerId);
+            importService.markAsPublished(taskId, reviewerId);
 
             log.info("导入任务发布成功, taskId={}, type={}", taskId, task.getImportType());
+        } catch (BusinessException e) {
+            throw e;
         } catch (Exception e) {
             log.error("发布导入任务失败, taskId={}", taskId, e);
-            throw new BusinessException(ErrorCode.PUBLISH_FAILED, e.getMessage());
+            throw new BusinessException(ErrorCode.PUBLISH_FAILED, "发布导入任务失败");
         }
     }
 
@@ -92,74 +92,65 @@ public class PublishImportService {
      * 发布题目。
      * <p>分类兜底：task.categoryId 为空时，按「学科名作父分类 + 章节名作子分类」find-or-create；
      * ESSAY 题答案写入 referenceAnswer（answer 列长 255 且语义为客观题答案）；
-     * 单题失败（如 AI 输出了未知题型）仅告警跳过，不影响整体发布。
+     * 任一题数据无效时整体失败并回滚，禁止静默跳过或截断 AI 输出。
      */
     private void publishQuestions(DocumentImportTask task) throws JsonProcessingException {
         QuestionBankExtractionResult result = objectMapper.readValue(
                 task.getAiResult(), QuestionBankExtractionResult.class);
 
         int questionCount = 0;
-        int skippedCount = 0;
-
         for (QuestionBankExtractionResult.Chapter chapter : result.getChapters()) {
             Long categoryId = resolveCategoryId(task, chapter);
 
             for (QuestionBankExtractionResult.QuestionDraft draft : chapter.getQuestions()) {
+                QuestionType type;
                 try {
-                    QuestionType type = QuestionType.valueOf(draft.getType());
-
-                    Question question = new Question();
-                    question.setCategoryId(categoryId);
-                    question.setType(type);
-                    question.setContent(draft.getContent());
-                    if (type == QuestionType.ESSAY) {
-                        // 大题：答案是长文本参考答案，answer 列（255、客观题语义）置空
-                        question.setReferenceAnswer(draft.getAnswer());
-                        question.setAnswer(null);
-                    } else {
-                        String answer = draft.getAnswer();
-                        if (answer != null && answer.length() > 255) {
-                            answer = answer.substring(0, 255);
-                        }
-                        question.setAnswer(answer);
-                    }
-                    question.setAnalysis(draft.getAnalysis());
-                    question.setDifficulty(draft.getDifficulty() != null ? draft.getDifficulty() : 3);
-                    question.setStatus(1);
-
-                    // 保存知识点
-                    if (draft.getKnowledgePoints() != null && !draft.getKnowledgePoints().isEmpty()) {
-                        question.setKnowledgePoints(objectMapper.writeValueAsString(draft.getKnowledgePoints()));
-                    }
-
-                    // 保存来源信息
-                    question.setSourceFileUrl("stored-file:" + task.getStoredFileId());
-                    question.setSourceStoredFileId(task.getStoredFileId());
-                    question.setSourcePage(draft.getPageNo());
-
-                    question = questionRepository.save(question);
-
-                    // 保存选项（仅选择题）
-                    if (draft.getOptions() != null && !draft.getOptions().isEmpty()) {
-                        for (QuestionBankExtractionResult.Option optionData : draft.getOptions()) {
-                            QuestionOption option = new QuestionOption();
-                            option.setQuestionId(question.getId());
-                            option.setLabel(optionData.getLabel());
-                            option.setContent(optionData.getContent());
-                            optionRepository.save(option);
-                        }
-                    }
-
-                    questionCount++;
-                } catch (Exception e) {
-                    skippedCount++;
-                    log.warn("发布单题失败已跳过, taskId={}, type={}, 原因: {}",
-                            task.getId(), draft.getType(), e.getMessage());
+                    type = QuestionType.valueOf(draft.getType());
+                } catch (RuntimeException exception) {
+                    throw new BusinessException(ErrorCode.PUBLISH_FAILED, "AI 输出包含未知题型");
                 }
+
+                Question question = new Question();
+                question.setCategoryId(categoryId);
+                question.setType(type);
+                question.setContent(draft.getContent());
+                if (type == QuestionType.ESSAY) {
+                    question.setReferenceAnswer(draft.getAnswer());
+                    question.setAnswer(null);
+                } else {
+                    String answer = draft.getAnswer();
+                    if (answer != null && answer.length() > 255) {
+                        throw new BusinessException(ErrorCode.PUBLISH_FAILED, "客观题答案超过 255 字符");
+                    }
+                    question.setAnswer(answer);
+                }
+                question.setAnalysis(draft.getAnalysis());
+                question.setDifficulty(draft.getDifficulty() != null ? draft.getDifficulty() : 3);
+                question.setStatus(1);
+
+                if (draft.getKnowledgePoints() != null && !draft.getKnowledgePoints().isEmpty()) {
+                    question.setKnowledgePoints(objectMapper.writeValueAsString(draft.getKnowledgePoints()));
+                }
+
+                question.setSourceFileUrl("stored-file:" + task.getStoredFileId());
+                question.setSourceStoredFileId(task.getStoredFileId());
+                question.setSourcePage(draft.getPageNo());
+                question = questionRepository.save(question);
+
+                if (draft.getOptions() != null && !draft.getOptions().isEmpty()) {
+                    for (QuestionBankExtractionResult.Option optionData : draft.getOptions()) {
+                        QuestionOption option = new QuestionOption();
+                        option.setQuestionId(question.getId());
+                        option.setLabel(optionData.getLabel());
+                        option.setContent(optionData.getContent());
+                        optionRepository.save(option);
+                    }
+                }
+                questionCount++;
             }
         }
 
-        log.info("发布题目完成, taskId={}, count={}, skipped={}", task.getId(), questionCount, skippedCount);
+        log.info("发布题目完成, taskId={}, count={}", task.getId(), questionCount);
     }
 
     /**
@@ -188,8 +179,10 @@ public class PublishImportService {
     }
 
     private Category findOrCreateCategory(String name, Long parentId) {
-        // category.name 列长 50，防止 AI 输出超长章节名导致整体发布失败
-        String finalName = name.length() > 50 ? name.substring(0, 50) : name;
+        if (name.length() > 50) {
+            throw new BusinessException(ErrorCode.PUBLISH_FAILED, "AI 输出的分类名称超过 50 字符");
+        }
+        String finalName = name;
         return (parentId == null
                 ? categoryRepository.findFirstByNameAndParentIdIsNull(finalName)
                 : categoryRepository.findFirstByNameAndParentId(finalName, parentId))

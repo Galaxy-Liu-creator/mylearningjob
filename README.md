@@ -7,11 +7,45 @@
 - **JDK**: 21+
 - **Node.js**: 18+
 - **MySQL**: 8.0+
-- **Redis**: 7.0+（可选）
+- **Redis**: 7.0+（必需）
+- **Docker Desktop + Docker Compose**：使用一键全栈启动时只需这一项
 
 ---
 
 ## 🚀 快速启动
+
+### Docker 一键启动（推荐）
+
+首次运行先复制环境变量模板为 `.env`，填写 `DB_PASSWORD` 和至少 32 字节的
+`JWT_SECRET`，然后执行：
+
+```bash
+bash scripts/docker-up.sh
+```
+
+该命令会构建并启动前端、后端、MySQL、Redis 和 ClamAV。启动完成后访问：
+
+- 前端：http://localhost:8080
+- 后端健康检查：http://localhost:18080/actuator/health/readiness
+
+脚本会等待全部服务健康，并在终端输出前端、后端、Swagger 和健康检查的实际访问地址。
+需要直接调用 Compose 时可使用 `docker compose --profile app up -d --build --wait`。
+
+查看状态和日志：
+
+```bash
+docker compose --profile app ps
+docker compose --profile app logs -f backend frontend
+```
+
+停止服务但保留数据库、Redis、病毒库和上传文件：
+
+```bash
+docker compose --profile app down
+```
+
+不要执行 `docker compose down -v`，它会删除上述持久化数据。完整说明见
+[Docker 一键启动](docs/Docker一键启动.md)。
 
 ### Windows PowerShell 启动
 

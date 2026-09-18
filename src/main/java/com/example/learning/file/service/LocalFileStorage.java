@@ -52,11 +52,9 @@ public class LocalFileStorage implements FileStorage {
         String relativePath = (subDir == null || subDir.isBlank() ? "" : subDir + "/")
                 + dateDir + "/" + filename;
         try {
-            Path target = root.resolve(relativePath).normalize();
-            if (!target.startsWith(root)) {
-                throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的存储路径");
-            }
+            Path target = safeTarget(relativePath, false);
             Files.createDirectories(target.getParent());
+            rejectSymbolicLinks(target);
             file.transferTo(target.toFile());
             return relativePath;
         } catch (IOException e) {
@@ -69,7 +67,7 @@ public class LocalFileStorage implements FileStorage {
         Path target = safeTarget(storageKey, false);
         try {
             Files.createDirectories(target.getParent());
-            rejectSymbolicLinks(target.getParent());
+            rejectSymbolicLinks(target);
             file.transferTo(target.toFile());
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "文件保存失败");
@@ -90,7 +88,11 @@ public class LocalFileStorage implements FileStorage {
     public void delete(String relativePath) {
         try {
             Path target = safeTarget(relativePath, false);
-            rejectSymbolicLinks(target.getParent());
+            rejectSymbolicLinks(target);
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)
+                    && !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "只允许删除普通文件");
+            }
             Files.deleteIfExists(target);
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "文件删除失败");
@@ -115,11 +117,19 @@ public class LocalFileStorage implements FileStorage {
 
     private Path safeTarget(String storageKey, boolean mustExist) {
         if (storageKey == null || storageKey.isBlank() || storageKey.indexOf('\0') >= 0
-                || storageKey.contains("\\") || Paths.get(storageKey).isAbsolute()) {
+                || storageKey.contains("\\") || storageKey.contains(":") || storageKey.contains("%")
+                || Paths.get(storageKey).isAbsolute()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的存储路径");
         }
-        Path target = root.resolve(storageKey).normalize();
-        if (!target.startsWith(root) || (mustExist && !Files.exists(target, LinkOption.NOFOLLOW_LINKS))) {
+        Path relative = Paths.get(storageKey);
+        for (Path segment : relative) {
+            if (".".equals(segment.toString()) || "..".equals(segment.toString())) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的存储路径");
+            }
+        }
+        Path target = root.resolve(relative).normalize();
+        if (target.equals(root) || !target.startsWith(root)
+                || (mustExist && !Files.exists(target, LinkOption.NOFOLLOW_LINKS))) {
             throw new BusinessException(mustExist ? ErrorCode.NOT_FOUND : ErrorCode.PARAM_ERROR, "非法的存储路径");
         }
         return target;

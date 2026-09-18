@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 @Setter
 public class FileCleanupRun {
 
-    public enum RunStatus { RUNNING, COMPLETED, FAILED }
+    public enum RunStatus { RUNNING, COMPLETED, COMPLETED_WITH_FAILURES, FAILED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,8 +31,11 @@ public class FileCleanupRun {
     private Boolean dryRun;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "run_status", nullable = false, length = 20)
+    @Column(name = "run_status", nullable = false, length = 30)
     private RunStatus runStatus;
+
+    @Column(name = "lease_owner", nullable = false, length = 100)
+    private String leaseOwner;
 
     @Column(name = "candidate_count", nullable = false)
     private int candidateCount;

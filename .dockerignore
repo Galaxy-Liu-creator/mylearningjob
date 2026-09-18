@@ -9,12 +9,15 @@
 *.env
 !.env.example
 
-# 构建产物整体排除，但保留镜像所需的启动 jar（由宿主机 ./gradlew bootJar 产出）。
+# 构建产物由 Dockerfile 的 build stage 生成，不发送宿主机构建缓存。
 build/
-!build/libs/*.jar
 .gradle/
 out/
 *.log
+/output/
+/coverage/
+/test-results/
+/playwright-report/
 
 frontend/
 upload/

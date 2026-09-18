@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+output/
+.playwright-cli/
+.playwright-mcp/
+.superpowers/
+*.log
+.env
+.env.*
+.idea/
+.vscode/

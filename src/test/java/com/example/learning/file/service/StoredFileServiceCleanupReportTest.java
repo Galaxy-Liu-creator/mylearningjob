@@ -36,7 +36,7 @@ class StoredFileServiceCleanupReportTest {
             mock(FileSignatureVerifier.class),
             mock(MalwareScanner.class),
             mock(FileAccessAuthorizer.class),
-            mock(FileReferenceChecker.class),
+
             mock(StoredFilePublicationAuditRepository.class),
             mock(FileCleanupControlRepository.class),
             mock(FileCleanupControlAuditRepository.class),
@@ -110,6 +110,8 @@ class StoredFileServiceCleanupReportTest {
                 () -> service.listCleanupRuns(-1, 20)).getErrorCode());
         assertEquals(ErrorCode.PARAM_ERROR, assertThrows(BusinessException.class,
                 () -> service.listCleanupRuns(0, 0)).getErrorCode());
+        assertEquals(ErrorCode.PARAM_ERROR, assertThrows(BusinessException.class,
+                () -> service.listCleanupRuns(1_001, 20)).getErrorCode());
         assertEquals(ErrorCode.PARAM_ERROR, assertThrows(BusinessException.class,
                 () -> service.listCleanupItems(null, 0, 20)).getErrorCode());
     }

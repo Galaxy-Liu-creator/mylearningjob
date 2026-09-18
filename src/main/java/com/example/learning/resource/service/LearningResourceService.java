@@ -5,6 +5,7 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.resource.dto.ResourceBlockVO;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.entity.LearningResource;
@@ -35,6 +36,7 @@ public class LearningResourceService {
     private final LearningResourceBlockRepository blockRepository;
     private final DocumentImportTaskRepository taskRepository;
     private final ObjectMapper objectMapper;
+    private final StoredFileService storedFileService;
 
     /**
      * 从导入任务发布学习资源
@@ -44,6 +46,10 @@ public class LearningResourceService {
         if (task.getAiResult() == null) {
             throw new BusinessException(ErrorCode.DATA_NOT_READY, "任务尚未完成AI抽取");
         }
+        if (task.getStoredFileId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
+        }
+        storedFileService.lockForBusinessReference(task.getStoredFileId());
 
         try {
             LearningResourceExtractionResult extractionResult = objectMapper.readValue(

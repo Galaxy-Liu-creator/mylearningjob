@@ -4,6 +4,7 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
+import com.example.learning.file.service.StoredFileService;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.entity.LearningResource;
 import com.example.learning.resource.entity.ResourceStatus;
@@ -43,11 +44,15 @@ class LearningResourceServiceUpdateTest {
     @Mock
     private DocumentImportTaskRepository taskRepository;
 
+    @Mock
+    private StoredFileService storedFileService;
+
     private LearningResourceService service;
 
     @BeforeEach
     void setUp() {
-        service = new LearningResourceService(resourceRepository, blockRepository, taskRepository, new ObjectMapper());
+        service = new LearningResourceService(resourceRepository, blockRepository, taskRepository, new ObjectMapper(),
+                storedFileService);
     }
 
     private LearningResource resource() {

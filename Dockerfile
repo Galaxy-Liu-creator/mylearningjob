@@ -1,17 +1,24 @@
 # syntax=docker/dockerfile:1
 
-# EliteAcademy 后端运行镜像。
-#
-# 前置：先在宿主机构建启动 jar
-#     ./gradlew bootJar
-# 本镜像只做打包与运行，不在容器内重新解析依赖——容器内访问 repo.maven.apache.org
-# 在部分网络环境下会 TLS 握手失败，且每次构建重下全套依赖没有收益。
-# 构建与测试的权威入口始终是 ./gradlew（CI 亦然），镜像不重复实现构建逻辑。
-#
-# 说明：后端自动化测试**不使用本文件**。测试走 Testcontainers，由测试进程直接调用宿主机
-# Docker daemon 拉起 mysql:8.0 / redis:7（见 AbstractMySqlRedisIntegrationTest），
-# 因此运行 ./gradlew test 只需要 Docker daemon 可用，不需要先构建本镜像。
-# 本镜像用于以非测试上下文运行应用，例如核对 Actuator 端点的真实可达性。
+# EliteAcademy 后端构建与运行镜像。
+# 构建在容器内完成，宿主机只需要 Docker，不需要预装 JDK/Gradle 或提前生成 jar。
+
+FROM eclipse-temurin:21-jdk AS build
+
+WORKDIR /workspace
+
+# 先复制构建入口以复用依赖缓存，再复制源码。
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle ./gradle
+RUN chmod +x gradlew
+
+COPY src ./src
+
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar \
+    && JAR_FILE="$(find build/libs -maxdepth 1 -type f -name 'Learning-*.jar' ! -name '*-plain.jar' -print -quit)" \
+    && test -n "$JAR_FILE" \
+    && cp "$JAR_FILE" /workspace/app.jar
 
 FROM eclipse-temurin:21-jre AS runtime
 
@@ -23,8 +30,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-ARG JAR_FILE=build/libs/Learning-*.jar
-COPY ${JAR_FILE} app.jar
+COPY --from=build /workspace/app.jar /app/app.jar
 
 # 上传目录需可写；生产应挂载独立卷，避免容器重建丢失文件。
 RUN mkdir -p /app/upload && chown -R app:app /app
@@ -37,5 +43,5 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=10 \
     CMD curl -fsS http://localhost:8080/actuator/health/readiness || exit 1
 
 # 密钥一律由运行时环境注入（JWT_SECRET 等），镜像内不得内置任何可用默认值。
-ENV JAVA_OPTS=""
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENV JAVA_TOOL_OPTIONS=""
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

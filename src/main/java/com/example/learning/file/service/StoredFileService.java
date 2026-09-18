@@ -4,8 +4,6 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.file.entity.FileCleanupControl;
 import com.example.learning.file.entity.FileCleanupControlAudit;
-import com.example.learning.file.entity.FileCleanupItemAudit;
-import com.example.learning.file.entity.FileCleanupRun;
 import com.example.learning.file.entity.StoredFile;
 import com.example.learning.file.entity.StoredFilePublicationAudit;
 import com.example.learning.file.repository.FileCleanupControlRepository;
@@ -18,13 +16,10 @@ import com.example.learning.file.dto.FileCleanupItemAuditVO;
 import com.example.learning.file.dto.FileCleanupRunVO;
 import com.example.learning.security.AuthUser;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -41,7 +36,6 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class StoredFileService {
     private static final Tika TIKA = new Tika();
     private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("yyyy/MM/dd");
@@ -55,14 +49,13 @@ public class StoredFileService {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "text/plain", "text/markdown", "application/rtf");
-    private static final int MAX_CLEANUP_REPORT_PAGE = 10_000;
+    private static final int MAX_CLEANUP_REPORT_PAGE = 1_000;
 
     private final StoredFileRepository repository;
     private final FileStorage storage;
     private final FileSignatureVerifier signatureVerifier;
     private final MalwareScanner malwareScanner;
     private final FileAccessAuthorizer fileAccessAuthorizer;
-    private final FileReferenceChecker fileReferenceChecker;
     private final StoredFilePublicationAuditRepository publicationAuditRepository;
     private final FileCleanupControlRepository cleanupControlRepository;
     private final FileCleanupControlAuditRepository cleanupControlAuditRepository;
@@ -78,8 +71,6 @@ public class StoredFileService {
     private long maxAttachmentBytes;
     @Value("${app.upload.clamav.required:false}")
     private boolean malwareScanRequired;
-    @Value("${app.upload.cleanup.dry-run:true}")
-    private boolean cleanupDryRun;
 
     @Transactional
     public StoredFile uploadImage(Long ownerId, MultipartFile file) {
@@ -170,9 +161,42 @@ public class StoredFileService {
         return file;
     }
 
+    /**
+     * 建立首个业务引用前锁定 stored_file，并在同一事务内取消临时过期标记。
+     * 调用方必须在自己的事务内完成引用写入，和清理逐项事务形成同一行锁边界。
+     */
+    @Transactional
+    public StoredFile requireSafeAndRetainForReference(Long id, Long actorId, StoredFile.Purpose purpose,
+                                                       boolean privilegedActor) {
+        StoredFile file = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
+        if (file.getStatus() != StoredFile.Status.SAFE || file.getPurpose() != purpose) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "文件尚未通过安全检查或用途不匹配");
+        }
+        if (!privilegedActor && !file.getOwnerUserId().equals(actorId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        file.setExpiresAt(null);
+        file.setExpiryReason(null);
+        return repository.save(file);
+    }
+
+    /** 在新增题目或资源来源引用前取得与清理器相同的 stored_file 行锁。 */
+    @Transactional
+    public StoredFile lockForBusinessReference(Long id) {
+        StoredFile file = repository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
+        if (file.getStatus() != StoredFile.Status.SAFE) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "文件尚未通过安全检查");
+        }
+        file.setExpiresAt(null);
+        file.setExpiryReason(null);
+        return repository.save(file);
+    }
+
     @Transactional
     public void retain(Long id, Long actorId) {
-        StoredFile file = repository.findById(id)
+        StoredFile file = repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "文件不存在"));
         if (!file.getOwnerUserId().equals(actorId) || file.getStatus() != StoredFile.Status.SAFE) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
@@ -259,7 +283,7 @@ public class StoredFileService {
 
     @Transactional
     public CleanupControlView updateCleanupControl(boolean enabled, String reason, AuthUser actor) {
-        FileCleanupControl control = cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
+        FileCleanupControl control = cleanupControlRepository.findByIdForUpdate(FileCleanupControl.SINGLETON_ID)
                 .orElseGet(FileCleanupControl::new);
         control.setEnabled(enabled);
         control.setUpdatedByUserId(actor.id());
@@ -314,108 +338,6 @@ public class StoredFileService {
                 .toList();
     }
 
-    @Scheduled(cron = "${app.upload.cleanup.cron:0 30 3 * * *}")
-    @Transactional
-    public void cleanupExpired() {
-        if (!cleanupEnabled()) {
-            log.info("security_audit=file_cleanup skipped=disabled");
-            return;
-        }
-        FileCleanupRun run = new FileCleanupRun();
-        run.setDryRun(cleanupDryRun);
-        run.setRunStatus(FileCleanupRun.RunStatus.RUNNING);
-        run = cleanupRunRepository.save(run);
-
-        LocalDateTime before = LocalDateTime.now();
-        LocalDateTime lastExpiresAt = null;
-        long lastId = 0L;
-        int candidates = 0;
-        int protectedCount = 0;
-        int deleted = 0;
-        int failed = 0;
-        long candidateBytes = 0L;
-        long protectedBytes = 0L;
-        long reclaimedBytes = 0L;
-        Pageable batch = PageRequest.of(0, 200);
-        boolean continueCleanup = true;
-        try {
-            while (continueCleanup && cleanupEnabled()) {
-                List<StoredFile> expired = repository.findNextExpired(
-                        List.of(StoredFile.Status.QUARANTINED, StoredFile.Status.REJECTED, StoredFile.Status.SAFE),
-                        before, lastExpiresAt, lastId, batch);
-                if (expired.isEmpty()) {
-                    break;
-                }
-                for (StoredFile file : expired) {
-                    lastExpiresAt = file.getExpiresAt();
-                    lastId = file.getId();
-                    if (!cleanupEnabled()) {
-                        continueCleanup = false;
-                        break;
-                    }
-                    candidates++;
-                    candidateBytes += file.getSizeBytes();
-                    FileReferenceChecker.ReferenceState referenceState = fileReferenceChecker.referenceState(file.getId());
-                    if (referenceState != FileReferenceChecker.ReferenceState.NONE) {
-                        protectedCount++;
-                        protectedBytes += file.getSizeBytes();
-                        auditCleanupItem(run.getId(), file, referenceState.name(), "PROTECTED", null);
-                        continue;
-                    }
-                    if (cleanupDryRun) {
-                        auditCleanupItem(run.getId(), file, referenceState.name(), "DRY_RUN", null);
-                        continue;
-                    }
-                    try {
-                        storage.delete(file.getStorageKey());
-                        file.setStatus(StoredFile.Status.DELETED);
-                        repository.save(file);
-                        deleted++;
-                        reclaimedBytes += file.getSizeBytes();
-                        auditCleanupItem(run.getId(), file, referenceState.name(), "DELETED", null);
-                    } catch (RuntimeException e) {
-                        failed++;
-                        auditCleanupItem(run.getId(), file, referenceState.name(), "FAILED", e.getClass().getSimpleName());
-                        log.warn("security_audit=file_cleanup_delete_failed fileId={} errorType={}",
-                                file.getId(), e.getClass().getSimpleName());
-                    }
-                }
-                if (expired.size() < 200) {
-                    break;
-                }
-            }
-            run.setRunStatus(FileCleanupRun.RunStatus.COMPLETED);
-        } catch (RuntimeException e) {
-            failed++;
-            run.setRunStatus(FileCleanupRun.RunStatus.FAILED);
-            log.error("security_audit=file_cleanup_run_failed errorType={}", e.getClass().getSimpleName());
-        }
-        run.setCandidateCount(candidates);
-        run.setProtectedCount(protectedCount);
-        run.setDeletedCount(deleted);
-        run.setFailedCount(failed);
-        run.setCandidateBytes(candidateBytes);
-        run.setProtectedBytes(protectedBytes);
-        run.setReclaimedBytes(reclaimedBytes);
-        run.setFinishedAt(LocalDateTime.now());
-        cleanupRunRepository.save(run);
-        meterRegistry.counter("security.file_cleanup.candidates").increment(candidates);
-        meterRegistry.counter("security.file_cleanup.protected").increment(protectedCount);
-        meterRegistry.counter("security.file_cleanup.deleted").increment(deleted);
-        meterRegistry.counter("security.file_cleanup.failed").increment(failed);
-        meterRegistry.counter("security.file_cleanup.candidate_bytes").increment(candidateBytes);
-        meterRegistry.counter("security.file_cleanup.protected_bytes").increment(protectedBytes);
-        meterRegistry.counter("security.file_cleanup.reclaimed_bytes").increment(reclaimedBytes);
-        log.info("security_audit=file_cleanup runId={} dryRun={} candidates={} protected={} deleted={} failed={} candidateBytes={} reclaimedBytes={}",
-                run.getId(), cleanupDryRun, candidates, protectedCount, deleted, failed, candidateBytes, reclaimedBytes);
-    }
-
-    private boolean cleanupEnabled() {
-        return cleanupControlRepository.findById(FileCleanupControl.SINGLETON_ID)
-                .map(control -> Boolean.TRUE.equals(control.getEnabled()))
-                .orElse(false);
-    }
-
     private int boundedReportLimit(int requestedLimit) {
         if (requestedLimit < 1 || requestedLimit > 100) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "报告数量必须在 1 到 100 之间");
@@ -428,29 +350,6 @@ public class StoredFileService {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "报告页码超出范围");
         }
         return requestedPage;
-    }
-
-    private void auditCleanupItem(Long runId, StoredFile file, String referenceState, String action, String errorCategory) {
-        FileCleanupItemAudit audit = new FileCleanupItemAudit();
-        audit.setRunId(runId);
-        audit.setStoredFileId(file.getId());
-        audit.setFileStatus(file.getStatus().name());
-        audit.setExpiryReason(file.getExpiryReason() == null ? null : file.getExpiryReason().name());
-        audit.setReferenceState(referenceState);
-        audit.setAction(action);
-        audit.setRedactedSummary("purpose=" + file.getPurpose().name() + ";sizeBucket=" + sizeBucket(file.getSizeBytes()));
-        audit.setErrorCategory(errorCategory);
-        cleanupItemAuditRepository.save(audit);
-    }
-
-    private String sizeBucket(long bytes) {
-        if (bytes < 1_024L * 1_024L) {
-            return "lt1MiB";
-        }
-        if (bytes < 10L * 1_024L * 1_024L) {
-            return "1to10MiB";
-        }
-        return "gte10MiB";
     }
 
     private String objectKey(StoredFile.Purpose purpose) {

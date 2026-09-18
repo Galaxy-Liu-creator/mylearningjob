@@ -11,7 +11,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
-/** QQ SMTP 真实发码（仅 app.mail.enabled=true 时装配；手机通道无短信供应商，仍打日志） */
+/** SMTP 真实发码（仅 app.mail.enabled=true 时装配；未接入的通道显式拒绝）。 */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")
@@ -28,8 +28,7 @@ public class SmtpCodeSender implements CodeSender {
     @Override
     public void send(BindingChannel channel, String target, String code) {
         if (channel != BindingChannel.EMAIL) {
-            log.info("[VERIFY] 非邮箱通道暂不支持真实发送 channel={} target={} code={}", channel, target, code);
-            return;
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "当前环境未配置该验证码发送通道");
         }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
@@ -39,7 +38,7 @@ public class SmtpCodeSender implements CodeSender {
         try {
             mailSender.send(message);
         } catch (MailException e) {
-            log.error("邮件发送失败 target={}", target, e);
+            log.error("验证码邮件发送失败 errorType={}", e.getClass().getSimpleName());
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "邮件发送失败，请稍后重试");
         }
     }

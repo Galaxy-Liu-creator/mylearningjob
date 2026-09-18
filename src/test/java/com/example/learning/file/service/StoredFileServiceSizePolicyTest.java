@@ -33,7 +33,7 @@ class StoredFileServiceSizePolicyTest {
     private StoredFileService newService() {
         return new StoredFileService(mock(StoredFileRepository.class), mock(FileStorage.class),
                 mock(FileSignatureVerifier.class), mock(MalwareScanner.class),
-                mock(FileAccessAuthorizer.class), mock(FileReferenceChecker.class),
+                mock(FileAccessAuthorizer.class),
                 mock(StoredFilePublicationAuditRepository.class), mock(FileCleanupControlRepository.class),
                 mock(FileCleanupControlAuditRepository.class), mock(FileCleanupRunRepository.class),
                 mock(FileCleanupItemAuditRepository.class), new SimpleMeterRegistry());

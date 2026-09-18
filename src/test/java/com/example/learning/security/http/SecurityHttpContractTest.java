@@ -5,7 +5,10 @@ import com.example.learning.config.SecurityConfig;
 import com.example.learning.document.controller.DocumentImportController;
 import com.example.learning.document.service.DocumentImportService;
 import com.example.learning.document.service.PublishImportService;
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.file.controller.AdminFileCleanupController;
+import com.example.learning.file.controller.AdminStoredFileController;
 import com.example.learning.file.controller.FileController;
 import com.example.learning.file.controller.PublicFileController;
 import com.example.learning.file.entity.StoredFile;
@@ -15,6 +18,7 @@ import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.entity.ResourceStatus;
 import com.example.learning.resource.service.LearningResourceService;
 import com.example.learning.security.JwtAuthenticationFilter;
+import com.example.learning.security.ClientIpResolver;
 import com.example.learning.security.JwtTokenProvider;
 import com.example.learning.security.RestAccessDeniedHandler;
 import com.example.learning.security.RestAuthenticationEntryPoint;
@@ -25,6 +29,9 @@ import com.example.learning.support.TestPrincipals;
 import com.example.learning.support.TestResources;
 import com.example.learning.user.entity.User;
 import com.example.learning.user.repository.UserRepository;
+import com.example.learning.user.controller.AuthController;
+import com.example.learning.user.service.AuthService;
+import com.example.learning.user.service.PasswordResetService;
 import com.example.learning.subject.repository.SubjectRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,10 +55,12 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -67,8 +76,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         FileController.class,
         PublicFileController.class,
         AdminFileCleanupController.class,
+        AdminStoredFileController.class,
         LearningResourceController.class,
-        DocumentImportController.class
+        DocumentImportController.class,
+        AuthController.class
 })
 @Import({
         SecurityConfig.class,
@@ -115,11 +126,33 @@ class SecurityHttpContractTest {
     @MockitoBean
     private AuthSessionService authSessionService;
 
+    @MockitoBean
+    private AuthService authService;
+
+    @MockitoBean
+    private PasswordResetService passwordResetService;
+
+    @MockitoBean
+    private ClientIpResolver clientIpResolver;
+
     @Test
     void anonymousPrivateFileDownloadIsRejectedByProductionSecurityChain() throws Exception {
         mockMvc.perform(get("/api/files/42/download"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40100));
+                .andExpect(jsonPath("$.code").value(40100))
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'self'; script-src 'self'; style-src 'self'; "
+                                + "img-src 'self' data:; font-src 'self'; object-src 'none'; "
+                                + "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"));
+    }
+
+    @Test
+    void swaggerUiAllowsOnlyItsRequiredInlineStyles() throws Exception {
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                + "img-src 'self' data:; font-src 'self'; object-src 'none'; "
+                                + "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"));
     }
 
     @Test
@@ -180,6 +213,41 @@ class SecurityHttpContractTest {
     }
 
     @Test
+    void filePublicationRequiresAdministratorAndReturnsTheControlledPublicRoute() throws Exception {
+        when(storedFileService.updatePublication(eq(77L), eq(true), eq("SUBJECT_COVER"), eq(5L),
+                eq("approved cover"), any())).thenReturn(new StoredFileService.PublicationResult(
+                77L, StoredFile.Visibility.PUBLISHED_PUBLIC, "/api/public/files/77"));
+        String body = """
+                {"published":true,"referenceType":"SUBJECT_COVER","referenceId":5,"reason":"approved cover"}
+                """;
+
+        mockMvc.perform(put("/api/admin/stored-files/77/publication")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(put("/api/admin/stored-files/77/publication")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken(16L, "reviewer", "ROLE_REVIEWER"))
+                        .contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/admin/stored-files/77/publication")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken(17L, "admin", "ROLE_ADMIN"))
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicUrl").value("/api/public/files/77"));
+    }
+
+    @Test
+    void filePublicationRejectsMissingBusinessReferenceAndReason() throws Exception {
+        mockMvc.perform(put("/api/admin/stored-files/77/publication")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken(17L, "admin", "ROLE_ADMIN"))
+                        .contentType("application/json")
+                        .content("{\"published\":true,\"referenceType\":\"\",\"referenceId\":0,\"reason\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40000));
+    }
+
+    @Test
     void revokedOrInactiveSessionTokenIsRejectedBeforeControllerInvocation() throws Exception {
         String token = bearerToken(10L, "revoked", "ROLE_USER");
         when(authSessionService.isActive("session-10", 10L)).thenReturn(false);
@@ -188,6 +256,76 @@ class SecurityHttpContractTest {
                         .header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40100));
+    }
+
+    @Test
+    void disabledRoleChangedAndSessionVersionChangedUsersLoseOldTokensImmediately() throws Exception {
+        assertInvalidatedUserToken(31L, "disabled", "ROLE_USER", user -> user.setStatus(0), SESSION_VERSION);
+        assertInvalidatedUserToken(32L, "demoted", "ROLE_ADMIN", user -> user.setRole("ROLE_USER"), SESSION_VERSION);
+        assertInvalidatedUserToken(33L, "password-changed", "ROLE_USER", user -> { }, SESSION_VERSION + 1);
+    }
+
+    @Test
+    void mustChangePasswordTokenCannotReachOrdinaryBusinessEndpoints() throws Exception {
+        User user = TestPrincipals.persistedUser("reset-admin", "ROLE_ADMIN");
+        user.setId(34L);
+        user.setMustChangePassword(true);
+        when(userRepository.findById(34L)).thenReturn(Optional.of(user));
+        when(sessionVersionService.currentVersion(user)).thenReturn(SESSION_VERSION);
+        when(authSessionService.isActive("session-34", 34L)).thenReturn(true);
+        when(tokenBlacklist.contains(anyString())).thenReturn(false);
+        String token = "Bearer " + jwtTokenProvider.createAccessToken(
+                34L, "reset-admin", "ROLE_ADMIN", SESSION_VERSION, "session-34");
+
+        mockMvc.perform(get("/api/admin/file-cleanup/control")
+                        .header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    void passwordResetRequestIsAnonymousAndPreserves429Versus503Semantics() throws Exception {
+        when(clientIpResolver.resolve(any())).thenReturn("198.51.100.8");
+        String body = "{\"email\":\"user@example.com\"}";
+
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        doThrow(new BusinessException(ErrorCode.TOO_MANY_REQUESTS))
+                .when(passwordResetService).request("limited@example.com", "198.51.100.8");
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType("application/json").content("{\"email\":\"limited@example.com\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(42900));
+
+        doThrow(new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE))
+                .when(passwordResetService).request("unavailable@example.com", "198.51.100.8");
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType("application/json").content("{\"email\":\"unavailable@example.com\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(50301));
+    }
+
+    @Test
+    void sessionEndpointsRequireAuthenticationAndUseTheCurrentUserBoundary() throws Exception {
+        mockMvc.perform(get("/api/auth/sessions"))
+                .andExpect(status().isUnauthorized());
+
+        when(authSessionService.list(21L, "session-21")).thenReturn(java.util.List.of());
+        mockMvc.perform(get("/api/auth/sessions")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken(21L, "owner", "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+        verify(authSessionService).list(21L, "session-21");
+
+        doThrow(new BusinessException(ErrorCode.FORBIDDEN)).when(authSessionService)
+                .revokeOne(21L, "another-users-session");
+        mockMvc.perform(delete("/api/auth/sessions/another-users-session")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken(21L, "owner", "ROLE_USER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40300));
     }
 
     @Test
@@ -253,6 +391,24 @@ class SecurityHttpContractTest {
         when(tokenBlacklist.contains(anyString())).thenReturn(false);
         return "Bearer " + jwtTokenProvider.createAccessToken(userId, username, role, SESSION_VERSION,
                 "session-" + userId);
+    }
+
+    private void assertInvalidatedUserToken(long userId, String username, String tokenRole,
+                                            java.util.function.Consumer<User> mutate,
+                                            long currentVersion) throws Exception {
+        User user = TestPrincipals.persistedUser(username, tokenRole);
+        user.setId(userId);
+        mutate.accept(user);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(sessionVersionService.currentVersion(user)).thenReturn(currentVersion);
+        when(authSessionService.isActive("session-" + userId, userId)).thenReturn(true);
+        when(tokenBlacklist.contains(anyString())).thenReturn(false);
+        String token = "Bearer " + jwtTokenProvider.createAccessToken(
+                userId, username, tokenRole, SESSION_VERSION, "session-" + userId);
+
+        mockMvc.perform(get("/api/files/42/download").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40100));
     }
 
     private StoredFile downloadableFile() {

@@ -75,4 +75,31 @@ class SecurityRateLimiterTest {
 
         assertEquals(ErrorCode.RATE_LIMITER_UNAVAILABLE, exception.getErrorCode());
     }
+
+    @Test
+    void recordsAllowedExceededUnavailableAndRecoveryOutcomes() {
+        RedisRateLimitCounterStore counterStore = mock(RedisRateLimitCounterStore.class);
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        SecurityRateLimiter limiter = new SecurityRateLimiter(counterStore, meterRegistry);
+
+        when(counterStore.get(anyString())).thenReturn(null, null, "8");
+        limiter.assertLoginAllowed("learner", "203.0.113.8");
+        BusinessException exceeded = assertThrows(BusinessException.class,
+                () -> limiter.assertLoginAllowed("learner", "203.0.113.8"));
+        assertEquals(ErrorCode.TOO_MANY_REQUESTS, exceeded.getErrorCode());
+
+        limiter.unavailable("verification_code_send", new IllegalStateException("timeout"));
+        limiter.recordSuccess("verification_code_send");
+
+        assertEquals(2.0, outcome(meterRegistry, "login_read", "success"));
+        assertEquals(1.0, outcome(meterRegistry, "login_read", "exceeded"));
+        assertEquals(1.0, outcome(meterRegistry, "verification_code_send", "unavailable"));
+        assertEquals(1.0, outcome(meterRegistry, "verification_code_send", "success"));
+        assertEquals(1.0, outcome(meterRegistry, "verification_code_send", "recovered"));
+    }
+
+    private double outcome(SimpleMeterRegistry registry, String operation, String outcome) {
+        return registry.get("security.rate_limiter.outcome")
+                .tag("operation", operation).tag("outcome", outcome).counter().count();
+    }
 }

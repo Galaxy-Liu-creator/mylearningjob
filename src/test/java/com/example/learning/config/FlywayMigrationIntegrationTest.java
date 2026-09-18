@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级到 V14.4。
+ * 验证生产 Flyway 脚本可从空库迁移，并可从当前 V14 基线样例升级到当前版本。
  *
  * <p><b>本类是破坏性的：</b>{@link #resetDatabase()} 会对目标库执行 {@code Flyway.clean()}，
  * 删除其中全部对象。目标库由 {@link TestBackend#migrationJdbcUrl()} 提供，该方法强制库名以
@@ -40,7 +40,7 @@ class FlywayMigrationIntegrationTest {
 
         flyway.migrate();
 
-        assertEquals("14.4", flyway.info().current().getVersion().getVersion());
+        assertEquals("14.6", flyway.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              ResultSet resultSet = connection.getMetaData().getColumns(null, null, "question", "source_stored_file_id")) {
             assertEquals(true, resultSet.next(), "V11 的题目来源文件 ID 列必须存在");
@@ -56,13 +56,42 @@ class FlywayMigrationIntegrationTest {
         Flyway latest = flyway(null);
         latest.migrate();
 
-        assertEquals("14.4", latest.info().current().getVersion().getVersion());
+        assertEquals("14.6", latest.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
                      "select source_stored_file_id from question where id = 3001");
              ResultSet resultSet = statement.executeQuery()) {
             assertEquals(true, resultSet.next());
             assertEquals(2001L, resultSet.getLong(1));
+        }
+        try (Connection connection = connection();
+             PreparedStatement first = connection.prepareStatement(
+                     "insert into security_operation_audit (operation_type,status,target_username,operator_identifier,"
+                             + "approval_reference,reason,started_at) values ('ADMIN_PASSWORD_RECOVERY','STARTED',"
+                             + "'migration-admin','operator','SEC-MIGRATION-1','test',now(6))")) {
+            assertEquals(1, first.executeUpdate());
+        }
+        try (Connection connection = connection();
+             PreparedStatement duplicateApproval = connection.prepareStatement(
+                     "insert into security_operation_audit (operation_type,status,target_username,operator_identifier,"
+                             + "approval_reference,reason,started_at) values ('ADMIN_PASSWORD_RECOVERY','STARTED',"
+                             + "'migration-admin','operator','SEC-MIGRATION-1','test',now(6))")) {
+            assertThrows(java.sql.SQLException.class, duplicateApproval::executeUpdate,
+                    "V14.5 必须在数据库层拒绝重复审批引用");
+        }
+        try (Connection connection = connection();
+             PreparedStatement legacyRun = connection.prepareStatement(
+                     "select lease_owner from file_cleanup_run where id=5001");
+             ResultSet resultSet = legacyRun.executeQuery()) {
+            assertEquals(true, resultSet.next());
+            assertEquals("legacy", resultSet.getString(1), "V14.6 必须兼容并回填既有清理运行记录");
+        }
+        try (Connection connection = connection();
+             PreparedStatement acquire = connection.prepareStatement(
+                     "update file_cleanup_control set lease_owner='migration-instance',"
+                             + "lease_expires_at=timestampadd(minute,5,now(6)),lease_heartbeat_at=now(6) "
+                             + "where id=1 and enabled=1 and lease_owner is null")) {
+            assertEquals(1, acquire.executeUpdate(), "V14.6 必须允许数据库条件更新原子领取租约");
         }
         try (Connection connection = connection();
              PreparedStatement archive = connection.prepareStatement(
@@ -120,6 +149,12 @@ class FlywayMigrationIntegrationTest {
                             + "source_stored_file_id) values (3001, 1, 'migration sample', now(6), 3, 1, 'SINGLE', "
                             + "'stored-file:2001', 2001)")) {
                 question.executeUpdate();
+            }
+            try (PreparedStatement cleanupRun = connection.prepareStatement(
+                    "insert into file_cleanup_run (id,dry_run,run_status,candidate_count,protected_count,deleted_count,"
+                            + "failed_count,candidate_bytes,protected_bytes,reclaimed_bytes,started_at) "
+                            + "values (5001,1,'COMPLETED',0,0,0,0,0,0,0,now(6))")) {
+                cleanupRun.executeUpdate();
             }
         }
     }

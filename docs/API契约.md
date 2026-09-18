@@ -30,7 +30,9 @@
 | 40400 | 资源不存在 | Toast / 404 页 |
 | 40900 | 冲突（用户名已存在等） | 表单内联提示 |
 | 40901 | 导入任务已归档（`IMPORT_TASK_ARCHIVED`） | 刷新列表并禁止解析、编辑、发布或删除 |
+| 42900 | 安全限流已超限 | 按提示稍后重试，不自动重放 |
 | 50000 | 服务器内部错误 | Toast「服务繁忙」 |
+| 50301 | 安全限流基础设施不可用 | 显示暂不可用；不得伪装为密码错误或 429 |
 
 ### 0.3 分页
 
@@ -44,7 +46,7 @@
 
 - `QuestionType`：`SINGLE` 单选 | `MULTIPLE` 多选 | `JUDGE` 判断 | `ESSAY` 大题
 - 判断题答案：`"T"` / `"F"`；多选答案：升序字母逗号连接，如 `"A,C"`；单选：`"A"`
-- 角色 `role`：`ROLE_USER` | `ROLE_ADMIN`；用户状态 `status`：`1` 正常 | `0` 封禁
+- 角色 `role`：`ROLE_USER` | `ROLE_REVIEWER` | `ROLE_ADMIN`；用户状态 `status`：`1` 正常 | `0` 封禁
 - 难度 `difficulty`：1~5
 
 ### 0.5 公共对象
@@ -67,12 +69,18 @@ CategoryVO   = { id, name, parentId: number|null, sort, questionCount, children:
 
 | # | 方法&路径 | 请求体 | 响应 data |
 |---|----------|--------|-----------|
-| 1.1 🔓 | `POST /api/auth/register` | `{ username(4-20字母数字), password(6-32), nickname? }` | `null`（用户名重复→40900） |
+| 1.1 🔓 | `POST /api/auth/register` | `{ username(4-20字母数字), password(12-128), nickname? }` | `null`（用户名重复→40900） |
 | 1.2 🔓 | `POST /api/auth/login` | `{ username, password }` | `{ accessToken, refreshToken, user: UserVO }`（密码错→40100，封禁→40300） |
 | 1.3 🔓 | `POST /api/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }`（双 token 轮换；失效→40102） |
 | 1.4 | `POST /api/auth/logout` | 无 | `null`（注销 refresh + access 入黑名单） |
+| 1.5 🔓 | `POST /api/auth/password-reset/request` | `{ email }` | 始终 `null`，不暴露账号是否存在 |
+| 1.6 🔓 | `POST /api/auth/password-reset/verify` | `{ email, code }` | `{ ticket }`（一次性验证码；过期、重放或超限失败） |
+| 1.7 🔓 | `POST /api/auth/password-reset/confirm` | `{ ticket, newPassword(12-128), confirmPassword }` | `null`（ticket 一次性；成功后撤销全部会话） |
+| 1.8 | `GET /api/auth/sessions` | - | 当前用户的会话列表 |
+| 1.9 | `DELETE /api/auth/sessions/{sid}` | - | 仅撤销当前用户指定会话 |
+| 1.10 | `DELETE /api/auth/sessions` | - | 撤销当前用户全部会话并递增 session version |
 
-Token 规格：accessToken 30 分钟，HS256，claims `{ sub: username, uid, role, jti }`；refreshToken 7 天，服务端存 Redis `refresh:{uid}`。
+Token 规格：accessToken 30 分钟、refreshToken 7 天，均为 HS256，claims 包含 `{ sub, uid, role, jti, type, sv, sid }`。服务端以数据库 `auth_session` 保存 refresh-token 哈希和会话状态，Redis 只缓存 session version/黑名单等快速判定；refresh token 每次使用后轮换，重放旧 token 会撤销整条会话。用户封禁、降权、改密、删除、session version 变化或会话撤销后，旧 token 在下一次请求返回 401。`mustChangePassword=true` 时只允许改密、登出和 OPTIONS。
 
 ## 2. 用户 `/api/users`
 
@@ -80,8 +88,8 @@ Token 规格：accessToken 30 分钟，HS256，claims `{ sub: username, uid, rol
 |---|----------|------|-----------|
 | 2.1 | `GET /api/users/me` | - | `UserVO` |
 | 2.2 | `PUT /api/users/me` | `{ nickname?, email? }` | `UserVO`（更新后） |
-| 2.3 | `PUT /api/users/me/password` | `{ oldPassword, newPassword(6-32) }` | `null`（旧密码错→40000） |
-| 2.4 | `POST /api/users/me/avatar` | multipart `file`（jpg/png/webp ≤2MB） | `{ url }` 并更新用户头像 |
+| 2.3 | `PUT /api/users/me/password` | `{ oldPassword, newPassword(12-128) }` | `null`（旧密码错→40000；管理员/审核员走特权密码策略） |
+| 2.4 | `POST /api/users/me/avatar` | multipart `file`（jpg/png/webp/gif ≤5MB） | `{ url }` 并更新为鉴权下载地址 |
 
 ## 3. 题库 `/api/categories` `/api/questions` `/api/practice`
 
@@ -159,7 +167,7 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 | 5.2.1 | `GET /api/admin/users` | `keyword?,status?,page,size` | 分页 `{ id, username, nickname, email, role, status, answeredCount, createdAt }` |
 | 5.2.2 | `PUT /api/admin/users/{id}/status` | `{ status: 0\|1 }` | `null`（封禁同时踢下线：删 refresh） |
 | 5.2.3 | `PUT /api/admin/users/{id}/role` | `{ role }` | `null` |
-| 5.2.4 | `PUT /api/admin/users/{id}/password-reset` | - | `{ newPassword }`（随机8位，仅此次返回） |
+| 5.2.4 | `PUT /api/admin/users/{id}/password-reset` | - | `{ newPassword }`（随机16位、特权策略，仅此次返回；置 `mustChangePassword` 并撤销全部会话） |
 
 ### 5.3 统计
 
@@ -173,7 +181,7 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 
 | # | 方法&路径 | 请求 | 响应 data |
 |---|----------|------|-----------|
-| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar`（图片≤5MB） | `{ id, url: "/api/files/{id}/download", filename }` |
+| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar\|subject-cover`（图片≤5MB；封面仅管理员） | `{ id, url: "/api/files/{id}/download", filename }` |
 | 6.2 | `GET /api/files/{id}/download` | Bearer Token，`inline?` | 私有下载：仅文件 owner、管理员或业务 ACL 明确授权者可读取 |
 | 6.3 🔓 | `GET /api/public/files/{id}` | - | 仅 `SAFE + IMAGE + PUBLISHED_PUBLIC` 图片；其余一律 404，内联且 `no-store` |
 | 6.4 | `PUT /api/admin/stored-files/{id}/publication` | `{ published, referenceType, referenceId, reason }` | 管理员发布/撤销安全图片，写发布审计 |

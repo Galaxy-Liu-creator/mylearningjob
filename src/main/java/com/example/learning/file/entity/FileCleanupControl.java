@@ -33,6 +33,15 @@ public class FileCleanupControl {
     @Column(length = 500)
     private String reason;
 
+    @Column(name = "lease_owner", length = 100)
+    private String leaseOwner;
+
+    @Column(name = "lease_expires_at")
+    private LocalDateTime leaseExpiresAt;
+
+    @Column(name = "lease_heartbeat_at")
+    private LocalDateTime leaseHeartbeatAt;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 

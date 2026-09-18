@@ -78,16 +78,6 @@ public class DocumentImportService {
         this.auditService = auditService;
     }
 
-    DocumentImportService(DocumentImportTaskRepository taskRepository,
-                          DocumentChunkRepository chunkRepository,
-                          DocumentParserService parserService,
-                          AiExtractionService aiExtractionService,
-                          ObjectMapper objectMapper,
-                          Executor aiChunkExecutor) {
-        this(taskRepository, chunkRepository, parserService, aiExtractionService, objectMapper, aiChunkExecutor,
-                null, null, null);
-    }
-
     /** 正在后台抽取的任务，防重复触发 */
     private final Set<Long> runningExtractions = ConcurrentHashMap.newKeySet();
 
@@ -95,7 +85,7 @@ public class DocumentImportService {
     public DocumentImportTask createTask(String fileName, Long storedFileId, ImportType importType,
                                          Long subjectId, Long categoryId, Long ownerUserId) {
         if (ownerUserId == null) throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        StoredFile stored = storedFileService.requireSafe(storedFileId, ownerUserId,
+        StoredFile stored = storedFileService.requireSafeAndRetainForReference(storedFileId, ownerUserId,
                 StoredFile.Purpose.IMPORT_DOCUMENT, false);
         if (taskRepository.existsByStoredFileId(stored.getId())) {
             throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
@@ -115,7 +105,6 @@ public class DocumentImportService {
         } catch (DataIntegrityViolationException ex) {
             throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
         }
-        storedFileService.retain(storedFileId, ownerUserId);
         audit(saved.getId(), ownerUserId, "CREATE", null, saved.getStatus().name());
         return saved;
     }
@@ -468,16 +457,6 @@ public class DocumentImportService {
         audit(taskId, reviewerId, "PUBLISH", "REVIEWING", "PUBLISHED");
     }
 
-    void markAsPublished(Long taskId) {
-        DocumentImportTask task = getTask(taskId);
-        requireNotArchived(task);
-        if (task.getStoredFileId() == null) {
-            throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能发布");
-        }
-        task.setStatus(TaskStatus.PUBLISHED);
-        taskRepository.save(task);
-    }
-
     private void requireNotArchived(DocumentImportTask task) {
         if (task.getStatus() == TaskStatus.ARCHIVED) {
             throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
@@ -485,7 +464,7 @@ public class DocumentImportService {
     }
 
     private void audit(Long taskId, Long actorId, String action, String before, String after) {
-        if (auditService != null && actorId != null) {
+        if (actorId != null) {
             auditService.record(taskId, actorId, action, before, after, null);
         }
     }

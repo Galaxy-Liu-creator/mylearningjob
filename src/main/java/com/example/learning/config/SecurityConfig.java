@@ -29,6 +29,15 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private static final String DEFAULT_CONTENT_SECURITY_POLICY =
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+                    + "img-src 'self' data:; font-src 'self'; object-src 'none'; "
+                    + "base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+    private static final String SWAGGER_CONTENT_SECURITY_POLICY =
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    + "img-src 'self' data:; font-src 'self'; object-src 'none'; "
+                    + "base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
@@ -61,10 +70,15 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .headers(headers -> headers
-                        .addHeaderWriter(new StaticHeadersWriter("Content-Security-Policy",
-                                "default-src 'self'; script-src 'self'; style-src 'self'; "
-                                        + "img-src 'self' data:; font-src 'self'; object-src 'none'; "
-                                        + "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"))
+                        .addHeaderWriter((request, response) -> {
+                            if (!response.containsHeader("Content-Security-Policy")) {
+                                response.setHeader(
+                                        "Content-Security-Policy",
+                                        isSwaggerUiRequest(request.getRequestURI(), request.getContextPath())
+                                                ? SWAGGER_CONTENT_SECURITY_POLICY
+                                                : DEFAULT_CONTENT_SECURITY_POLICY);
+                            }
+                        })
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
                                 "camera=(), microphone=(), geolocation=(), payment=(), usb=()"))
                         .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Embedder-Policy", "require-corp"))
@@ -94,6 +108,11 @@ public class SecurityConfig {
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static boolean isSwaggerUiRequest(String requestUri, String contextPath) {
+        String path = requestUri.substring(contextPath.length());
+        return path.equals("/swagger-ui.html") || path.startsWith("/swagger-ui/");
     }
 
     @Bean

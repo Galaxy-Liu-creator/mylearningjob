@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
@@ -20,8 +22,8 @@ import java.util.regex.Pattern;
  */
 @Component
 public class PasswordBlocklist {
-    private static final String HASH_RESOURCE = "/security/password-blocklist-v1.sha256";
     private static final String METADATA_RESOURCE = "/security/password-blocklist.properties";
+    private static final Pattern VERSION = Pattern.compile("^[1-9][0-9]*$");
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
 
     private final Set<String> hashes;
@@ -91,12 +93,18 @@ public class PasswordBlocklist {
         } catch (IOException exception) {
             throw new IllegalStateException("密码阻止名单元数据无法读取", exception);
         }
-        if (!"1".equals(metadata.getProperty("version"))
+        String version = metadata.getProperty("version", "").trim();
+        if (!VERSION.matcher(version).matches()
                 || metadata.getProperty("source", "").isBlank()
-                || metadata.getProperty("reviewed-at", "").isBlank()) {
+                || metadata.getProperty("reviewed-at", "").isBlank()
+                || metadata.getProperty("reviewer-role", "").isBlank()
+                || metadata.getProperty("next-review-at", "").isBlank()
+                || metadata.getProperty("rollback-rule", "").isBlank()) {
             throw new IllegalStateException("密码阻止名单元数据无效");
         }
-        try (InputStream stream = resourceOpener.open(HASH_RESOURCE)) {
+        validateReviewDates(metadata);
+        String hashResource = "/security/password-blocklist-v" + version + ".sha256";
+        try (InputStream stream = resourceOpener.open(hashResource)) {
             if (stream == null) {
                 throw new IllegalStateException("密码阻止名单缺失");
             }
@@ -114,6 +122,18 @@ public class PasswordBlocklist {
             return Set.copyOf(values);
         } catch (IOException exception) {
             throw new IllegalStateException("密码阻止名单无法读取", exception);
+        }
+    }
+
+    private void validateReviewDates(Properties metadata) {
+        try {
+            LocalDate reviewedAt = LocalDate.parse(metadata.getProperty("reviewed-at").trim());
+            LocalDate nextReviewAt = LocalDate.parse(metadata.getProperty("next-review-at").trim());
+            if (!nextReviewAt.isAfter(reviewedAt)) {
+                throw new IllegalStateException("密码阻止名单下次复核日期必须晚于本次复核日期");
+            }
+        } catch (DateTimeParseException exception) {
+            throw new IllegalStateException("密码阻止名单复核日期无效", exception);
         }
     }
 

@@ -6,6 +6,10 @@ groups:
         expr: sum(rate(security_rate_limiter_unavailable_total{job="learning-api"}[5m])) or on() vector(0)
       - record: learning:file_cleanup_failed:increase26h
         expr: sum(increase(security_file_cleanup_failed_total{job="learning-api"}[26h])) or on() vector(0)
+      - record: learning:clamav_unavailable:rate5m
+        expr: sum(rate(security_clamav_unavailable_total{job="learning-api"}[5m])) or on() vector(0)
+      - record: learning:session_version_cache_failures:increase5m
+        expr: sum(increase(security_session_version_cache_failures_total{job="learning-api"}[5m])) or on() vector(0)
 
   - name: learning-api-availability
     interval: 30s
@@ -65,3 +69,43 @@ groups:
         annotations:
           summary: File cleanup reported failures
           description: One or more cleanup candidates failed during the latest daily window.
+
+      - alert: LearningSecurityRateLimiterUnavailable
+        expr: learning:security_rate_limiter_unavailable:rate5m > 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: application-oncall
+        annotations:
+          summary: Security rate limiter is unavailable
+          description: Authentication or password-recovery rate limiting has failed closed for two minutes.
+
+      - alert: LearningClamAvUnavailable
+        expr: security_clamav_health{job="learning-api"} == 0 or learning:clamav_unavailable:rate5m > 0
+        for: 2m
+        labels:
+          severity: critical
+          owner: security-oncall
+        annotations:
+          summary: Required ClamAV scanning is unavailable
+          description: The application cannot reach clamd or recent upload scans returned unavailable.
+
+      - alert: LearningFileCleanupSystemFailure
+        expr: increase(security_file_cleanup_system_failures_total{job="learning-api"}[26h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          owner: application-oncall
+        annotations:
+          summary: File cleanup stopped on a system or lease failure
+          description: A cleanup run failed before safely completing its candidate set.
+
+      - alert: LearningSessionVersionCacheFailure
+        expr: learning:session_version_cache_failures:increase5m > 0
+        for: 2m
+        labels:
+          severity: warning
+          owner: application-oncall
+        annotations:
+          summary: Session-version Redis mirror could not be read or repaired
+          description: Authentication remains database-authoritative, but the Redis mirror needs investigation.

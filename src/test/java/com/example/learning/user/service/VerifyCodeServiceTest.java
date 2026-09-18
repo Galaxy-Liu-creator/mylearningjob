@@ -2,7 +2,6 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
-import com.example.learning.security.RedisRateLimitCounterStore;
 import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.user.dto.BindingChannel;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +36,7 @@ class VerifyCodeServiceTest {
     private com.example.learning.user.service.sender.CodeSender codeSender;
 
     @Mock
-    private RedisRateLimitCounterStore counterStore;
+    private RedisVerificationCodeStore verificationCodeStore;
 
     @Mock
     private SecurityRateLimiter securityRateLimiter;
@@ -47,7 +46,9 @@ class VerifyCodeServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
+        lenient().when(securityRateLimiter.tooManyRequests(anyString()))
+                .thenReturn(new BusinessException(ErrorCode.TOO_MANY_REQUESTS));
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, verificationCodeStore);
     }
 
     // ===== 发送 =====
@@ -77,18 +78,22 @@ class VerifyCodeServiceTest {
     // ===== 校验 =====
 
     @Test
-    void verify_correctCode_deletesKeys() {
-        when(valueOps.get(CODE_KEY)).thenReturn("123456");
+    void verify_correctCode_isConsumedAtomically() {
+        when(verificationCodeStore.verifyAndConsume(
+                CODE_KEY, TRIES_KEY, "123456", Duration.ofMinutes(10), 5))
+                .thenReturn(RedisVerificationCodeStore.VerificationResult.MATCHED);
 
         assertDoesNotThrow(() -> service.verify(BindingChannel.EMAIL, "a@b.com", "123456"));
 
-        verify(redisTemplate).delete(CODE_KEY);
-        verify(redisTemplate).delete(TRIES_KEY);
+        verify(verificationCodeStore).verifyAndConsume(
+                CODE_KEY, TRIES_KEY, "123456", Duration.ofMinutes(10), 5);
+        verify(securityRateLimiter).recordSuccess("verification_code_verify");
     }
 
     @Test
     void verify_expiredCode_throws40003() {
-        when(valueOps.get(CODE_KEY)).thenReturn(null);
+        when(verificationCodeStore.verifyAndConsume(anyString(), anyString(), anyString(), any(), anyInt()))
+                .thenReturn(RedisVerificationCodeStore.VerificationResult.MISSING);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "123456"));
@@ -97,49 +102,50 @@ class VerifyCodeServiceTest {
     }
 
     @Test
-    void verify_wrongCode_throws40003AndCountsTries() {
-        when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(1L);
+    void verify_wrongCode_throws40003AndCountsInsideAtomicScript() {
+        when(verificationCodeStore.verifyAndConsume(
+                CODE_KEY, TRIES_KEY, "000000", Duration.ofMinutes(10), 5))
+                .thenReturn(RedisVerificationCodeStore.VerificationResult.MISMATCHED);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
 
         assertEquals(ErrorCode.VERIFY_CODE_INVALID, ex.getErrorCode());
-        verify(redisTemplate, never()).delete(CODE_KEY);
-        verify(counterStore).incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10));
+        verify(verificationCodeStore).verifyAndConsume(
+                CODE_KEY, TRIES_KEY, "000000", Duration.ofMinutes(10), 5);
     }
 
     @Test
-    void verify_fifthWrongTry_invalidatesCode() {
-        when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(5L);
+    void verify_mismatchNeverPerformsANonAtomicDeleteInTheService() {
+        when(verificationCodeStore.verifyAndConsume(anyString(), anyString(), anyString(), any(), anyInt()))
+                .thenReturn(RedisVerificationCodeStore.VerificationResult.MISMATCHED);
 
         assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
 
-        verify(redisTemplate).delete(CODE_KEY);
-        verify(redisTemplate).delete(TRIES_KEY);
+        verify(redisTemplate, never()).delete(CODE_KEY);
+        verify(redisTemplate, never()).delete(TRIES_KEY);
     }
 
     @Test
-    void productionConstructorUsesAtomicCounterForWrongCode() {
-        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
-        when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(counterStore.incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10))).thenReturn(1L);
+    void productionConstructorUsesAtomicStoreForWrongCode() {
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, verificationCodeStore);
+        when(verificationCodeStore.verifyAndConsume(anyString(), anyString(), anyString(), any(), anyInt()))
+                .thenReturn(RedisVerificationCodeStore.VerificationResult.MISMATCHED);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.verify(BindingChannel.EMAIL, "a@b.com", "000000"));
 
         assertEquals(ErrorCode.VERIFY_CODE_INVALID, ex.getErrorCode());
-        verify(counterStore).incrementWithTtl(TRIES_KEY, Duration.ofMinutes(10));
-        verify(redisTemplate, never()).expire(anyString(), any(Duration.class));
+        verify(verificationCodeStore).verifyAndConsume(
+                CODE_KEY, TRIES_KEY, "000000", Duration.ofMinutes(10), 5);
     }
 
     @Test
     void atomicCounterFailureIsMappedToRateLimiterUnavailable() {
-        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, counterStore);
-        when(valueOps.get(CODE_KEY)).thenReturn("123456");
-        when(counterStore.incrementWithTtl(anyString(), any())).thenThrow(new IllegalStateException("redis timeout"));
+        service = new VerifyCodeService(redisTemplate, codeSender, securityRateLimiter, verificationCodeStore);
+        when(verificationCodeStore.verifyAndConsume(anyString(), anyString(), anyString(), any(), anyInt()))
+                .thenThrow(new IllegalStateException("redis timeout"));
         when(securityRateLimiter.unavailable(eq("verification_code_verify"), any(RuntimeException.class)))
                 .thenReturn(new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE));
 

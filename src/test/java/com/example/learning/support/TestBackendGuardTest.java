@@ -3,6 +3,7 @@ package com.example.learning.support;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,6 +51,18 @@ class TestBackendGuardTest {
         // 迁移库同样满足主测试库的后缀要求，不应被主规则误拒。
         assertEquals("learning_migration_test",
                 TestBackend.requireIsolatedDatabase("learning_migration_test", "_test"));
+    }
+
+    @Test
+    void resolvesExplicitTestBackendModeBeforeLegacyHostDetection() {
+        assertTrue(TestBackend.resolveExternalContainers("external", "localhost"));
+        assertFalse(TestBackend.resolveExternalContainers("testcontainers", "localhost"));
+        assertTrue(TestBackend.resolveExternalContainers(null, "localhost"));
+        assertFalse(TestBackend.resolveExternalContainers(null, null));
+        assertThrows(IllegalStateException.class,
+                () -> TestBackend.resolveExternalContainers("external", null));
+        assertThrows(IllegalStateException.class,
+                () -> TestBackend.resolveExternalContainers("unsupported", "localhost"));
     }
 
     @Test

@@ -2,10 +2,8 @@ package com.example.learning.user.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
-import com.example.learning.security.RedisRateLimitCounterStore;
 import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.user.dto.BindingChannel;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -17,7 +15,6 @@ import java.time.Duration;
  * 账号绑定验证码服务。发送渠道由 CodeSender 决定：SMTP 真实发码或日志打码兜底。
  * Redis 键：learning:verify:code|cooldown|tries:{channel}:{target}
  */
-@Slf4j
 @Service
 public class VerifyCodeService {
 
@@ -32,18 +29,18 @@ public class VerifyCodeService {
     private final StringRedisTemplate redisTemplate;
     private final com.example.learning.user.service.sender.CodeSender codeSender;
     private final SecurityRateLimiter securityRateLimiter;
-    private final RedisRateLimitCounterStore counterStore;
+    private final RedisVerificationCodeStore verificationCodeStore;
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
     public VerifyCodeService(StringRedisTemplate redisTemplate,
                              com.example.learning.user.service.sender.CodeSender codeSender,
                              SecurityRateLimiter securityRateLimiter,
-                             RedisRateLimitCounterStore counterStore) {
+                             RedisVerificationCodeStore verificationCodeStore) {
         this.redisTemplate = redisTemplate;
         this.codeSender = codeSender;
         this.securityRateLimiter = securityRateLimiter;
-        this.counterStore = counterStore;
+        this.verificationCodeStore = verificationCodeStore;
     }
 
     /** 发送验证码：60s 冷却（setIfAbsent 原子占位），重置错误计数 */
@@ -56,7 +53,7 @@ public class VerifyCodeService {
             throw redisUnavailable("verification_code_send", exception);
         }
         if (!Boolean.TRUE.equals(acquired)) {
-            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS);
+            throw securityRateLimiter.tooManyRequests("verification_code_send");
         }
         String code = "%06d".formatted(random.nextInt(1_000_000));
         try {
@@ -65,6 +62,7 @@ public class VerifyCodeService {
         } catch (RuntimeException exception) {
             throw redisUnavailable("verification_code_send", exception);
         }
+        securityRateLimiter.recordSuccess("verification_code_send");
         codeSender.send(channel, target, code);
     }
 
@@ -72,45 +70,19 @@ public class VerifyCodeService {
     public void verify(BindingChannel channel, String target, String code) {
         String codeKey = CODE_KEY.formatted(channel, target);
         String triesKey = TRIES_KEY.formatted(channel, target);
-        String stored;
+        RedisVerificationCodeStore.VerificationResult result;
         try {
-            stored = redisTemplate.opsForValue().get(codeKey);
+            result = verificationCodeStore.verifyAndConsume(codeKey, triesKey, code, CODE_TTL, MAX_TRIES);
         } catch (RuntimeException exception) {
             throw redisUnavailable("verification_code_verify", exception);
         }
-        if (stored == null || !stored.equals(code)) {
-            if (stored != null) {
-                try {
-                    long tries = incrementTries(triesKey);
-                    if (tries >= MAX_TRIES) {
-                        redisTemplate.delete(codeKey);
-                        redisTemplate.delete(triesKey);
-                    }
-                } catch (RuntimeException exception) {
-                    throw redisUnavailable("verification_code_verify", exception);
-                }
-            }
+        if (result != RedisVerificationCodeStore.VerificationResult.MATCHED) {
             throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
         }
-        try {
-            redisTemplate.delete(codeKey);
-            redisTemplate.delete(triesKey);
-        } catch (RuntimeException exception) {
-            throw redisUnavailable("verification_code_verify", exception);
-        }
+        securityRateLimiter.recordSuccess("verification_code_verify");
     }
 
     private BusinessException redisUnavailable(String operation, RuntimeException exception) {
-        if (securityRateLimiter != null) {
-            return securityRateLimiter.unavailable(operation, exception);
-        }
-        log.warn("verification-code Redis unavailable operation={} errorType={}", operation,
-                exception.getClass().getSimpleName());
-        return new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE);
-    }
-
-    /** 通过 Lua 原子自增并补足 TTL，避免 Redis 在 INCR 与 EXPIRE 之间故障时留下永久计数键。 */
-    private long incrementTries(String triesKey) {
-        return counterStore.incrementWithTtl(triesKey, CODE_TTL);
+        return securityRateLimiter.unavailable(operation, exception);
     }
 }

@@ -3,9 +3,10 @@ package com.example.learning.user.service;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.security.JwtTokenProvider;
-import com.example.learning.security.RefreshTokenStore;
+import com.example.learning.security.SecurityRateLimiter;
 import com.example.learning.security.TokenBlacklist;
 import com.example.learning.security.password.PasswordPolicyService;
+import com.example.learning.security.session.AuthSessionService;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
 import com.example.learning.user.dto.RegisterRequest;
@@ -50,7 +51,10 @@ class AuthServiceTest {
     private JwtTokenProvider jwtTokenProvider;
 
     @Mock
-    private RefreshTokenStore refreshTokenStore;
+    private AuthSessionService authSessionService;
+
+    @Mock
+    private SecurityRateLimiter rateLimiter;
 
     @Mock
     private TokenBlacklist tokenBlacklist;
@@ -66,7 +70,8 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(userRepository, passwordEncoder,
-                jwtTokenProvider, refreshTokenStore, tokenBlacklist, loginLogRepository, passwordPolicyService);
+                jwtTokenProvider, tokenBlacklist, loginLogRepository, passwordPolicyService,
+                authSessionService, rateLimiter);
     }
 
     private User user(Long id, String username, Integer status) {
@@ -128,8 +133,10 @@ class AuthServiceTest {
         User user = user(1L, "alice", 1);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("pw123456", "ENCODED")).thenReturn(true);
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT");
+        when(jwtTokenProvider.createAccessToken(eq(1L), eq("alice"), eq("ROLE_USER"), eq(0L), anyString()))
+                .thenReturn("AT");
+        when(jwtTokenProvider.createRefreshToken(eq(1L), eq("alice"), eq("ROLE_USER"), eq(0L), anyString()))
+                .thenReturn("RT");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
 
         LoginVO vo = authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA");
@@ -138,7 +145,9 @@ class AuthServiceTest {
         assertEquals("RT", vo.refreshToken());
         assertEquals(1L, vo.user().id());
         assertEquals("alice", vo.user().username());
-        verify(refreshTokenStore).save(1L, "RT", REFRESH_TTL);
+        verify(authSessionService).createWithSid(anyString(), eq(1L), eq("RT"), eq(REFRESH_TTL),
+                eq("1.2.3.4"), eq("TestUA"));
+        verify(rateLimiter).clearLoginFailures("alice");
 
         ArgumentCaptor<com.example.learning.user.entity.LoginLog> logCaptor =
                 ArgumentCaptor.forClass(com.example.learning.user.entity.LoginLog.class);
@@ -167,7 +176,7 @@ class AuthServiceTest {
                 () -> authService.login(new LoginRequest("alice", "wrong"), "1.2.3.4", "TestUA"));
 
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getErrorCode());
-        verifyNoInteractions(jwtTokenProvider, refreshTokenStore);
+        verifyNoInteractions(jwtTokenProvider, authSessionService);
     }
 
     @Test
@@ -179,7 +188,7 @@ class AuthServiceTest {
                 () -> authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA"));
 
         assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
-        verifyNoInteractions(jwtTokenProvider, refreshTokenStore);
+        verifyNoInteractions(jwtTokenProvider, authSessionService);
     }
 
     // ===== 刷新 =====
@@ -196,16 +205,17 @@ class AuthServiceTest {
     @Test
     void refresh_validToken_rotatesAndReturnsNewPair() {
         refreshClaims(1L);
+        when(jwtTokenProvider.getSessionId(any(Claims.class))).thenReturn("sid-1");
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "alice", 1)));
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT2");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT2");
+        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L, "sid-1")).thenReturn("AT2");
+        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L, "sid-1")).thenReturn("RT2");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
-        when(refreshTokenStore.rotate(1L, "OLD_RT", "RT2", REFRESH_TTL)).thenReturn(true);
 
         TokenVO tokens = authService.refresh("OLD_RT");
 
         assertEquals("AT2", tokens.accessToken());
         assertEquals("RT2", tokens.refreshToken());
+        verify(authSessionService).rotate("sid-1", 1L, "OLD_RT", "RT2", REFRESH_TTL);
     }
 
     @Test
@@ -216,7 +226,7 @@ class AuthServiceTest {
                 () -> authService.refresh("BROKEN"));
 
         assertEquals(ErrorCode.REFRESH_TOKEN_INVALID, ex.getErrorCode());
-        verifyNoInteractions(refreshTokenStore);
+        verifyNoInteractions(authSessionService);
     }
 
     @Test
@@ -230,17 +240,19 @@ class AuthServiceTest {
                 () -> authService.refresh("ACCESS_AS_REFRESH"));
 
         assertEquals(ErrorCode.REFRESH_TOKEN_INVALID, ex.getErrorCode());
-        verifyNoInteractions(refreshTokenStore);
+        verifyNoInteractions(authSessionService);
     }
 
     @Test
-    void refresh_rotateRejected_throwsRefreshTokenInvalid() {
+    void refresh_rotateRejected_propagatesRefreshTokenInvalid() {
         refreshClaims(1L);
+        when(jwtTokenProvider.getSessionId(any(Claims.class))).thenReturn("sid-1");
         when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "alice", 1)));
-        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("AT2");
-        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L)).thenReturn("RT2");
+        when(jwtTokenProvider.createAccessToken(1L, "alice", "ROLE_USER", 0L, "sid-1")).thenReturn("AT2");
+        when(jwtTokenProvider.createRefreshToken(1L, "alice", "ROLE_USER", 0L, "sid-1")).thenReturn("RT2");
         when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
-        when(refreshTokenStore.rotate(1L, "OLD_RT", "RT2", REFRESH_TTL)).thenReturn(false);
+        doThrow(new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID))
+                .when(authSessionService).rotate("sid-1", 1L, "OLD_RT", "RT2", REFRESH_TTL);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> authService.refresh("OLD_RT"));
@@ -257,8 +269,8 @@ class AuthServiceTest {
                 () -> authService.refresh("OLD_RT"));
 
         assertEquals(ErrorCode.FORBIDDEN, ex.getErrorCode());
-        verify(refreshTokenStore).delete(1L);
-        verify(refreshTokenStore, never()).rotate(any(), any(), any(), any());
+        verify(authSessionService).revokeAll(1L);
+        verify(authSessionService, never()).rotate(any(), any(), any(), any(), any());
     }
 
     // ===== 登出 =====
@@ -268,12 +280,13 @@ class AuthServiceTest {
         Claims claims = mock(Claims.class);
         when(jwtTokenProvider.parse("AT")).thenReturn(claims);
         when(jwtTokenProvider.getUid(claims)).thenReturn(1L);
+        when(jwtTokenProvider.getSessionId(claims)).thenReturn("sid-1");
         when(claims.getExpiration()).thenReturn(Date.from(Instant.now().plus(Duration.ofMinutes(10))));
         when(claims.getId()).thenReturn("jti-123");
 
         authService.logout("AT");
 
-        verify(refreshTokenStore).delete(1L);
+        verify(authSessionService).revokeOne(1L, "sid-1");
         ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
         verify(tokenBlacklist).add(eq("jti-123"), ttlCaptor.capture());
         // 黑名单 TTL 约等于 access token 剩余有效期
@@ -287,13 +300,25 @@ class AuthServiceTest {
 
         assertDoesNotThrow(() -> authService.logout("EXPIRED"));
 
-        verifyNoInteractions(refreshTokenStore, tokenBlacklist);
+        verifyNoInteractions(authSessionService, tokenBlacklist);
     }
 
     @Test
     void logout_blankToken_isNoop() {
         authService.logout("  ");
 
-        verifyNoInteractions(jwtTokenProvider, refreshTokenStore, tokenBlacklist);
+        verifyNoInteractions(jwtTokenProvider, authSessionService, tokenBlacklist);
+    }
+
+    @Test
+    void login_rateLimiterUnavailable_failsClosedBeforeCredentialLookup() {
+        doThrow(new BusinessException(ErrorCode.RATE_LIMITER_UNAVAILABLE))
+                .when(rateLimiter).assertLoginAllowed("alice", "1.2.3.4");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> authService.login(new LoginRequest("alice", "pw123456"), "1.2.3.4", "TestUA"));
+
+        assertEquals(ErrorCode.RATE_LIMITER_UNAVAILABLE, ex.getErrorCode());
+        verifyNoInteractions(userRepository, passwordEncoder, authSessionService);
     }
 }

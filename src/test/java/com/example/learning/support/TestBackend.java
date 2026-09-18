@@ -9,10 +9,10 @@ import java.util.Locale;
 /**
  * 集成测试所用 MySQL / Redis 的来源，以及防止误指向开发库的守卫。
  *
- * <p><b>两种模式。</b>设置了 {@code TEST_DB_HOST} 时使用本地 {@code docker compose} 起的长期容器
- * （容器有固定名字、常驻、端口与本机原生服务错开）；未设置时回退 Testcontainers，由测试进程
- * 自行拉起一次性容器。CI 上既没有 {@code .env} 也没有 {@code TEST_DB_HOST}，因此自动走
- * Testcontainers，保持可复现——W0-C「CI 改用 Testcontainers」的决定未被推翻。</p>
+ * <p><b>两种模式。</b>{@code TEST_BACKEND_MODE=external} 使用本地 {@code docker compose} 起的长期容器，
+ * {@code TEST_BACKEND_MODE=testcontainers} 强制使用一次性容器。未显式设置模式时，为兼容既有环境，
+ * 仍以是否设置 {@code TEST_DB_HOST} 作为判断。CI 上没有 {@code .env}，因此自动走 Testcontainers，
+ * 保持可复现——W0-C「CI 改用 Testcontainers」的决定未被推翻。</p>
  *
  * <p><b>凭据。</b>只从真实环境变量或 {@code .env} 读取，源码不含任何凭据。取值顺序与应用的
  * {@code DotenvEnvironmentPostProcessor} 一致：真实环境变量优先，{@code .env} 兜底。
@@ -52,7 +52,25 @@ public final class TestBackend {
 
     /** true 表示使用本地长期容器；false 表示使用 Testcontainers。 */
     public static boolean usesExternalContainers() {
-        return setting("TEST_DB_HOST") != null;
+        return resolveExternalContainers(setting("TEST_BACKEND_MODE"), setting("TEST_DB_HOST"));
+    }
+
+    static boolean resolveExternalContainers(String mode, String databaseHost) {
+        if (mode == null || mode.isBlank()) {
+            return databaseHost != null && !databaseHost.isBlank();
+        }
+        return switch (mode.strip().toLowerCase(Locale.ROOT)) {
+            case "external" -> {
+                if (databaseHost == null || databaseHost.isBlank()) {
+                    throw new IllegalStateException(
+                            "TEST_BACKEND_MODE=external 时必须显式设置 TEST_DB_HOST");
+                }
+                yield true;
+            }
+            case "testcontainers" -> false;
+            default -> throw new IllegalStateException(
+                    "TEST_BACKEND_MODE 仅允许 external 或 testcontainers，当前值无效");
+        };
     }
 
     // ---------------------------------------------------------------- MySQL
