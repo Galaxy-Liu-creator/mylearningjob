@@ -1,0 +1,218 @@
+{
+  "date": "2026-10-27",
+  "source": "current working tree after copy cleanup",
+  "checks": [
+    {
+      "name": "preference layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "preference layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "preference layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "preference layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "preference layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "preference light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "preference dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "practice layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "practice layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "practice layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "practice layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "practice layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "practice light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "practice dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "answers layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "answers layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "answers layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "answers layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "answers layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "answers light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "answers dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "settings contain no helper slogans or repeated page heading",
+      "pass": false
+    },
+    {
+      "name": "reading preview contains subject content only",
+      "pass": true
+    },
+    {
+      "name": "preference changes persist",
+      "pass": true
+    },
+    {
+      "name": "export-wrong includes 101 rows across two pages",
+      "pass": true
+    },
+    {
+      "name": "export-records includes 101 rows across two pages",
+      "pass": true
+    },
+    {
+      "name": "draft restores after reload",
+      "pass": true
+    },
+    {
+      "name": "save failure retains answer",
+      "pass": true
+    },
+    {
+      "name": "browser check completed",
+      "pass": false,
+      "detail": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('回答正确', { exact: true }) to be visible\u001b[22m\n\n    at /tmp/learning-ui-resume-13-15/check.mjs:69:49"
+    }
+  ],
+  "a11y": [
+    {
+      "name": "preference light",
+      "violations": []
+    },
+    {
+      "name": "preference dark",
+      "violations": []
+    },
+    {
+      "name": "practice light",
+      "violations": []
+    },
+    {
+      "name": "practice dark",
+      "violations": []
+    },
+    {
+      "name": "answers light",
+      "violations": []
+    },
+    {
+      "name": "answers dark",
+      "violations": []
+    }
+  ],
+  "errors": [],
+  "passed": 27,
+  "total": 29
+}

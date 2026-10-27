@@ -1,0 +1,53 @@
+{
+  "referencePages": [
+    "/study/dashboard",
+    "/study/wrong-book"
+  ],
+  "pages": [
+    {
+      "screen": "preference",
+      "backButtons": 0,
+      "headings": [
+        {
+          "height": 0.9943181276321412,
+          "text": "偏好设置",
+          "width": 0.9943181276321412
+        }
+      ],
+      "height": 797,
+      "overflow": 0,
+      "scrollWidth": 752,
+      "width": 762
+    },
+    {
+      "screen": "practice",
+      "backButtons": 0,
+      "headings": [
+        {
+          "height": 0.9943181276321412,
+          "text": "现代密码学与网络安全 · 综合练习",
+          "width": 0.9943181276321412
+        }
+      ],
+      "height": 797,
+      "overflow": 0,
+      "scrollWidth": 752,
+      "width": 762
+    },
+    {
+      "screen": "answers",
+      "backButtons": 0,
+      "headings": [
+        {
+          "height": 0.9943181276321412,
+          "text": "现代密码学与网络安全 · 综合练习",
+          "width": 0.9943181276321412
+        }
+      ],
+      "height": 797,
+      "overflow": 0,
+      "scrollWidth": 752,
+      "width": 762
+    }
+  ]
+}

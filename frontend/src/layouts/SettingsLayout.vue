@@ -14,7 +14,7 @@ function goBack() {
 <template>
   <LearningWorkspace :flush="route.name === 'settings-profile'">
     <div :class="{ 'settings-content': route.name !== 'settings-profile' }">
-      <button v-if="route.name !== 'settings-profile'" type="button" class="settings-back learning-text-link" @click="goBack">
+      <button v-if="route.name === 'settings-security'" type="button" class="settings-back learning-text-link" @click="goBack">
         <ArrowLeft :size="16" aria-hidden="true" />返回
       </button>
       <RouterView />

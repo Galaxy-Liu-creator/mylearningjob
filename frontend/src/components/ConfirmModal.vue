@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -15,15 +15,52 @@ const props = withDefaults(
 
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
-watch(
-  () => props.open,
-  (open) => {
-    document.body.style.overflow = open ? 'hidden' : ''
-  },
-)
+const dialog = ref<HTMLElement | null>(null)
+const titleId = useId()
+let previousFocus: HTMLElement | null = null
+let previousOverflow = ''
+
+function restorePage() {
+  document.body.style.overflow = previousOverflow
+  if (previousFocus?.isConnected) previousFocus.focus()
+}
+
+watch(() => props.open, async (open) => {
+  if (open) {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    await nextTick()
+    if (props.open) dialog.value?.focus()
+  } else {
+    restorePage()
+  }
+})
+
+onBeforeUnmount(() => { if (props.open) restorePage() })
+
+function cancel() {
+  if (!props.loading) emit('cancel')
+}
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') emit('cancel')
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    cancel()
+  }
+  if (event.key !== 'Tab') return
+  const controls = dialog.value?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')
+  if (!controls?.length) { event.preventDefault(); return }
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || active === dialog.value)) {
+    event.preventDefault()
+    last?.focus()
+  } else if (!event.shiftKey && (active === last || active === dialog.value)) {
+    event.preventDefault()
+    first?.focus()
+  }
 }
 </script>
 
@@ -32,22 +69,24 @@ function onKeydown(event: KeyboardEvent) {
     <Transition name="modal">
       <div
         v-if="open"
+        ref="dialog"
         class="modal-mask"
         role="dialog"
         aria-modal="true"
-        :aria-label="title"
+        :aria-labelledby="titleId"
+        :aria-busy="loading"
         tabindex="-1"
         @keydown="onKeydown"
-        @click.self="emit('cancel')"
+        @click.self="cancel"
       >
         <div class="modal-panel">
-          <h3 class="modal-title font-display">{{ title }}</h3>
+          <h3 :id="titleId" class="modal-title font-display">{{ title }}</h3>
           <div class="modal-body">
             <slot />
           </div>
           <div class="modal-actions">
             <slot name="actions">
-              <button type="button" class="modal-btn is-cancel" @click="emit('cancel')">
+              <button type="button" class="modal-btn is-cancel" :disabled="loading" @click="cancel">
                 {{ cancelText }}
               </button>
               <button
@@ -81,7 +120,9 @@ function onKeydown(event: KeyboardEvent) {
 
 .modal-panel {
   width: 100%;
-  max-width: 420px;
+  max-width: 460px;
+  max-height: calc(100svh - 48px);
+  overflow-y: auto;
   padding: 28px;
   background: var(--bg-surface);
   border-radius: var(--radius-lg);
@@ -103,12 +144,13 @@ function onKeydown(event: KeyboardEvent) {
 .modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 24px;
 }
 
 .modal-btn {
-  height: 40px;
+  min-height: 40px;
   padding: 0 20px;
   border-radius: var(--radius-sm);
   font-size: 14px;
@@ -127,6 +169,8 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 .is-cancel:hover { background: var(--primary-50); }
+
+html.dark .is-confirm, html.dark .is-danger { color: var(--ink-900); }
 
 .is-confirm {
   background: var(--primary-600);
@@ -161,4 +205,5 @@ function onKeydown(event: KeyboardEvent) {
 .modal-enter-from .modal-panel {
   transform: scale(0.96);
 }
+@media (prefers-reduced-motion: reduce) { .modal-mask, .modal-panel, .modal-btn { animation: none !important; transition: none !important; } }
 </style>

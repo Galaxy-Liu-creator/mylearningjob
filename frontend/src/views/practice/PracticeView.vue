@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Bold,
+  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Flag,
-  GraduationCap,
-  Italic,
-  List,
+  Send,
   Sparkles,
-  Underline,
   X,
 } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
+import '@/styles/learning-feedback.css'
 import AiExplanationStream from '@/components/AiExplanationStream.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import CountdownTimer from '@/components/CountdownTimer.vue'
@@ -24,8 +22,8 @@ import QuestionPalette from '@/components/QuestionPalette.vue'
 import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { usePreferenceStore } from '@/stores/preference'
-import { cnIndex, questionTypeLabel } from '@/utils/format'
-import type { QuestionType } from '@/types/api'
+import LearningWorkspace from '@/components/LearningWorkspace.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
@@ -36,6 +34,10 @@ const question = computed(() => practiceStore.currentQuestion)
 const answerState = computed(() => practiceStore.currentAnswer)
 const currentIndex = computed(() => session.value?.currentIndex ?? 0)
 
+const operationError = ref('')
+const finishError = ref('')
+const startingSet = ref(false)
+const viewedIndices = ref(new Set<number>())
 const saving = ref(false)
 const grading = ref(false)
 const showSubmitConfirm = ref(false)
@@ -48,6 +50,15 @@ let exitTarget: string | null = null
 
 const isLast = computed(() => currentIndex.value >= practiceStore.total - 1)
 const isAnswerReview = computed(() => session.value?.mode === 'ANSWER_REVIEW')
+const busy = computed(() => saving.value || grading.value || finishing.value || exiting.value || startingSet.value)
+const reviewFlags = computed(() => session.value?.questions.map((_, index) => viewedIndices.value.has(index)) ?? [])
+const completedCount = computed(() => isAnswerReview.value ? viewedIndices.value.size : practiceStore.answeredCount)
+const progressPercent = computed(() => practiceStore.total ? Math.round(completedCount.value / practiceStore.total * 100) : 0)
+const questionLabel = computed(() => `第 ${currentIndex.value + 1} 题`)
+watch([() => session.value, currentIndex], ([currentSession, index], previous) => {
+  if (currentSession !== previous?.[0]) viewedIndices.value = new Set()
+  if (currentSession?.mode === 'ANSWER_REVIEW') viewedIndices.value.add(index)
+}, { immediate: true })
 /** 每题是否"已作答未保存"（有草稿、未提交），供调色板高亮 */
 const draftedFlags = computed(
   () => session.value?.answers.map((a) => !a.submitted && a.userAnswer.trim() !== '') ?? [],
@@ -80,19 +91,6 @@ watch(currentIndex, () => {
 watch(isAnswerReview, (reviewing) => {
   if (reviewing) stopTimer()
   else startTimer()
-})
-
-/* ---------- 题型分组标题 ---------- */
-const TYPE_ORDER: QuestionType[] = ['SINGLE', 'MULTIPLE', 'JUDGE', 'ESSAY']
-
-const groupHeading = computed(() => {
-  const q = question.value
-  const s = session.value
-  if (!q || !s) return ''
-  const presentTypes = TYPE_ORDER.filter((t) => s.questions.some((item) => item.type === t))
-  const idx = presentTypes.indexOf(q.type) + 1
-  const count = s.questions.filter((item) => item.type === q.type).length
-  return `${cnIndex(idx)}、${questionTypeLabel(q.type)}（本卷共 ${count} 题）`
 })
 
 /* ---------- 作答交互 ---------- */
@@ -166,7 +164,8 @@ function toggleExplanation(questionId: number): void {
 /** 保存当前题（即提交判分）；无草稿或已保存则跳过 */
 async function saveCurrent(): Promise<void> {
   const a = answerState.value
-  if (isAnswerReview.value || !a || a.submitted || !a.userAnswer.trim()) return
+  if (busy.value || isAnswerReview.value || !a || a.submitted || !a.userAnswer.trim()) return
+  operationError.value = ''
   saving.value = true
   try {
     const timeSpent = Math.max(1, Math.round((Date.now() - enteredAt) / 1000))
@@ -181,19 +180,20 @@ async function saveCurrent(): Promise<void> {
       }
     }
   } catch {
-    // 拦截器已 Toast
+    operationError.value = '答案保存失败，作答已保留，请重试。'
   } finally {
     saving.value = false
   }
 }
 
 async function gradeSelf(correct: boolean) {
-  if (isAnswerReview.value) return
+  if (busy.value || isAnswerReview.value) return
+  operationError.value = ''
   grading.value = true
   try {
     await practiceStore.gradeCurrent(correct)
   } catch {
-    // 拦截器已 Toast
+    operationError.value = '自评保存失败，请重试。'
   } finally {
     grading.value = false
   }
@@ -201,30 +201,40 @@ async function gradeSelf(correct: boolean) {
 
 /* ---------- 导航 ---------- */
 function go(delta: number) {
+  if (busy.value) return
+  operationError.value = ''
   practiceStore.setIndex(currentIndex.value + delta)
 }
 
 function jumpTo(index: number) {
+  if (busy.value) return
+  operationError.value = ''
   practiceStore.setIndex(index)
 }
 
 /* ---------- 交卷 ---------- */
 function requestFinish() {
+  finishError.value = ''
   showSubmitConfirm.value = true
 }
 
 async function confirmFinish() {
+  if (finishing.value) return
   finishing.value = true
+  finishError.value = ''
   try {
-    // 未保存的草稿在交卷时统一保存并计分；完全未作答的题保持未提交（按 0 分）
-    await practiceStore.submitAllDrafts()
-  } catch {
-    // 单题失败不阻塞交卷
-  } finally {
+    const results = await practiceStore.submitAllDrafts()
+    if (results.some((result) => result.status === 'rejected')) {
+      finishError.value = '部分答案保存失败，请重试交卷，或返回检查。已保存的答案会保留。'
+      return
+    }
     practiceStore.finish()
     showSubmitConfirm.value = false
-    finishing.value = false
     router.replace('/practice/result')
+  } catch {
+    finishError.value = '交卷失败，请重试。当前作答已保留。'
+  } finally {
+    finishing.value = false
   }
 }
 
@@ -271,12 +281,18 @@ async function keepCompletedAndExit() {
   }
 }
 
-function startSetPracticeFromReview() {
+async function startSetPracticeFromReview() {
   const source = session.value?.source
-  if (!source?.setId || !session.value) return
-  void practiceStore.startSet(source.setId, session.value.title, source.subjectId).catch(() => {
-    // 请求拦截器已 Toast
-  })
+  if (startingSet.value || !source?.setId || !session.value) return
+  startingSet.value = true
+  operationError.value = ''
+  try {
+    await practiceStore.startSet(source.setId, session.value.title, source.subjectId)
+  } catch {
+    operationError.value = '练习加载失败，请重试。'
+  } finally {
+    startingSet.value = false
+  }
 }
 
 /* ---------- 生命周期 ---------- */
@@ -310,46 +326,46 @@ onBeforeRouteLeave((to) => {
 </script>
 
 <template>
-  <div v-if="session && question && answerState" class="practice-page">
-    <!-- ============ 顶栏 ============ -->
-    <header class="exam-topbar">
-      <div class="topbar-left">
-        <RouterLink to="/" class="brand" aria-label="退出练习并返回首页" @click.prevent="requestExit('/')">
-          <span class="brand-mark" aria-hidden="true"><GraduationCap :size="18" :stroke-width="1.75" /></span>
-          <strong class="font-display">EliteAcademy</strong>
-        </RouterLink>
-        <span class="paper-name">{{ session.title }}</span>
-      </div>
-      <div class="topbar-right">
-        <template v-if="isAnswerReview">
-          <span class="answer-review-status font-mono">答案查看 · 不计入答题记录</span>
-          <AppButton variant="secondary" size="sm" @click="requestExit(defaultExitTarget())">返回题库</AppButton>
-          <AppButton size="sm" @click="startSetPracticeFromReview">开始本套练习</AppButton>
-        </template>
-        <template v-else>
-          <CountdownTimer :seconds="session.elapsedSeconds" />
-          <button type="button" class="exit-practice-btn" @click="requestExit()">退出练习</button>
-          <AppButton variant="gold" @click="requestFinish">交 卷</AppButton>
-        </template>
-      </div>
-    </header>
+  <LearningWorkspace v-if="session && question && answerState" flush>
+    <div class="practice-page" :class="{ 'is-answer-review': isAnswerReview }" data-testid="practice-page" :data-mode="isAnswerReview ? 'answer-review' : 'practice'" :data-question-id="question.id" :data-state="busy ? 'busy' : operationError ? 'error' : 'ready'">
+      <header class="exam-topbar">
+        <LearningPageHeader :title="session.title" />
+        <div class="paper-overview">
+          <div class="paper-progress-summary">
+            <div class="overview-row">
+              <p class="question-position"><strong>{{ currentIndex + 1 }}</strong><span>/ {{ practiceStore.total }} 题</span></p>
+              <span v-if="isAnswerReview" class="review-count">本次已查看 {{ completedCount }} 题</span>
+              <div v-else class="elapsed-time"><span>已用时</span><CountdownTimer :seconds="session.elapsedSeconds" /></div>
+            </div>
+            <div class="paper-progress" role="progressbar" :aria-label="isAnswerReview ? '本次答案浏览进度' : '已保存答题进度'" :aria-valuenow="completedCount" :aria-valuemax="practiceStore.total" aria-valuemin="0"><span :style="{ width: `${progressPercent}%` }" /></div>
+          </div>
+          <div class="topbar-right">
+            <AppButton v-if="isAnswerReview && session.source?.setId" :loading="startingSet" size="sm" @click="startSetPracticeFromReview">开始本套练习</AppButton>
+            <template v-else-if="!isAnswerReview">
+              <button type="button" class="exit-practice-btn" :disabled="busy" @click="requestExit()">退出练习</button>
+              <AppButton variant="gold" size="sm" :disabled="busy" data-testid="finish-practice" @click="requestFinish"><Send :size="15" aria-hidden="true" />交卷</AppButton>
+            </template>
+          </div>
+        </div>
+      </header>
+      <p v-if="operationError" class="operation-error" role="alert">{{ operationError }}</p>
 
     <!-- ============ 主体 ============ -->
     <div class="exam-body">
-      <main class="question-area">
+      <section class="question-area" aria-label="题目与答案">
         <article class="question-card">
-          <p class="group-heading">{{ groupHeading }}</p>
 
           <div class="question-head">
             <div class="question-head-left">
               <QuestionTypeBadge :type="question.type" />
-              <h1 class="question-no font-display">第 {{ currentIndex + 1 }} 题</h1>
+              <span class="question-no">{{ questionLabel }}</span>
             </div>
             <button
               v-if="!isAnswerReview"
               type="button"
               class="mark-btn"
               :class="{ 'is-marked': answerState.marked }"
+              :disabled="busy"
               :aria-pressed="answerState.marked"
               aria-label="标记复查"
               @click="practiceStore.toggleMark()"
@@ -359,8 +375,8 @@ onBeforeRouteLeave((to) => {
             </button>
           </div>
 
-          <p class="question-content">{{ question.content }}</p>
-          <p class="question-meta">{{ question.categoryName }}</p>
+          <h2 class="question-content font-display" data-testid="question-content" tabindex="-1">{{ question.content }}</h2>
+          <p v-if="question.categoryName" class="question-meta">{{ question.categoryName }}</p>
 
           <!-- ===== 单选 / 多选 ===== -->
           <div
@@ -376,7 +392,7 @@ onBeforeRouteLeave((to) => {
               :content="opt.content"
               :multiple="question.type === 'MULTIPLE'"
               :selected="isChosen(opt.label)"
-              :disabled="answerState.submitted || isAnswerReview"
+              :disabled="answerState.submitted || isAnswerReview || busy"
               :state="optionState(opt.label)"
               :review="isAnswerReview"
               :pop="justCorrect && optionState(opt.label) === 'correct'"
@@ -399,7 +415,7 @@ onBeforeRouteLeave((to) => {
                 (answerState.submitted || isAnswerReview) && optionState(judge.value) !== 'idle' ? `is-${optionState(judge.value)}` : '',
                 { 'pop-correct': justCorrect && optionState(judge.value) === 'correct' },
               ]"
-              :disabled="answerState.submitted || isAnswerReview"
+              :disabled="answerState.submitted || isAnswerReview || busy"
               :aria-pressed="isChosen(judge.value)"
               @click="chooseJudge(judge.value)"
             >
@@ -411,38 +427,33 @@ onBeforeRouteLeave((to) => {
 
           <!-- ===== 大题 ===== -->
           <div v-else-if="isAnswerReview" class="answer-review-reference">
-            <p class="reference-kicker">参考答案</p>
+            <h3 class="reference-title"><BookOpen :size="18" aria-hidden="true" />参考答案</h3>
             <p class="reference-text">{{ answerState.referenceAnswer || question.referenceAnswer || '暂无参考答案' }}</p>
-            <p class="review-disclaimer">答案查看仅展示参考内容，不会填入作答区，也不会生成答题记录。</p>
           </div>
 
           <div v-else class="essay-area">
-            <div class="essay-toolbar" aria-hidden="true">
-              <span class="tool-btn"><Bold :size="15" :stroke-width="2" /></span>
-              <span class="tool-btn"><Italic :size="15" :stroke-width="2" /></span>
-              <span class="tool-btn"><Underline :size="15" :stroke-width="2" /></span>
-              <span class="tool-divider" />
-              <span class="tool-btn"><List :size="15" :stroke-width="2" /></span>
-            </div>
             <label class="visually-hidden" for="essay-input">作答区</label>
             <textarea
               id="essay-input"
               class="essay-input font-body"
               :value="answerState.userAnswer"
-              :disabled="answerState.submitted"
+              :disabled="answerState.submitted || busy"
               rows="8"
-              placeholder="在此输入您的计算过程与最终答案（支持输入 LaTeX 公式，例如 $x^2 + y^2 = r^2$）…"
+              placeholder="输入解题过程与答案…"
               @input="onEssayInput"
             />
-            <p class="essay-hint">草稿自动保存，刷新页面不丢失。</p>
           </div>
 
           <!-- ===== 作答反馈（保存后展示判定与解析） ===== -->
           <Transition name="reveal">
-            <section v-if="answerState.submitted || (isAnswerReview && answerState.analysis)" class="feedback" aria-live="polite">
+            <section v-if="answerState.submitted || isAnswerReview" class="feedback" aria-live="polite">
+              <div v-if="isAnswerReview && question.type !== 'ESSAY'" class="review-answer-summary">
+                <Check :size="20" aria-hidden="true" /><h3>正确答案</h3>
+                <strong>{{ answerState.answer === 'T' ? '正确' : answerState.answer === 'F' ? '错误' : answerState.answer || '暂无答案' }}</strong>
+              </div>
               <!-- 客观题判定 -->
               <p
-                v-if="answerState.correct !== null"
+                v-if="!isAnswerReview && answerState.correct !== null"
                 class="verdict"
                 :class="answerState.correct ? 'is-correct' : 'is-wrong'"
               >
@@ -474,9 +485,10 @@ onBeforeRouteLeave((to) => {
                 </p>
               </div>
 
+              <p v-if="isAnswerReview && !answerState.analysis" class="analysis-empty">暂无题目解析</p>
               <!-- 解析 -->
               <div v-if="answerState.analysis" class="analysis-card">
-                <h3>题目解析</h3>
+                <h3 class="reference-title"><BookOpen :size="18" aria-hidden="true" />题目解析</h3>
                 <p>{{ answerState.analysis }}</p>
               </div>
             </section>
@@ -485,25 +497,24 @@ onBeforeRouteLeave((to) => {
 
         <!-- 底部操作行：上一题 / 保存答案 / 下一题（保存与翻页解耦） -->
         <div class="nav-row">
-          <AppButton variant="secondary" :disabled="currentIndex === 0" @click="go(-1)">
+          <AppButton variant="secondary" :disabled="currentIndex === 0 || busy" @click="go(-1)">
             <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> 上一题
           </AppButton>
           <AppButton
             v-if="!isAnswerReview"
             variant="gold"
             :loading="saving"
-            :disabled="answerState.submitted || !answerState.userAnswer.trim()"
+            :disabled="busy || answerState.submitted || !answerState.userAnswer.trim()"
             @click="saveCurrent"
           >
             <Check :size="16" :stroke-width="2" aria-hidden="true" />
             {{ answerState.submitted ? '已保存' : '保存答案' }}
           </AppButton>
-          <p v-else class="answer-review-nav-tip">此模式仅查看答案；可随时开始一套新的正式练习。</p>
-          <AppButton variant="secondary" :disabled="isLast" @click="go(1)">
+          <AppButton variant="secondary" :disabled="isLast || busy" @click="go(1)">
             下一题 <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
           </AppButton>
         </div>
-      </main>
+      </section>
 
       <!-- 右侧题目导航 + AI解析 -->
       <div class="palette-col">
@@ -515,31 +526,30 @@ onBeforeRouteLeave((to) => {
             :drafted="draftedFlags"
             :marked="session.answers.map((a) => a.marked)"
             :answer-review="isAnswerReview"
+            :viewed="reviewFlags"
+            :disabled="busy"
             @jump="jumpTo"
           />
 
-          <!-- AI解析：按钮置于题目导航下方，随时可用（无需先保存）；
-               解析内容以右侧抽屉侧栏呈现，不再在按钮下方展开 -->
+          <!-- AI 解析与题目导航共用右栏，窄桌面随导航移至题目下方。 -->
           <section v-if="!isAnswerReview" class="ai-side" aria-label="AI 答案解析">
             <AppButton
               variant="secondary"
               size="sm"
               block
               :aria-expanded="isExplanationShown(question.id)"
+              aria-controls="practice-ai-analysis"
               @click="toggleExplanation(question.id)"
             >
               <Sparkles :size="16" :stroke-width="1.75" aria-hidden="true" />
               {{ isExplanationShown(question.id) ? '收起 AI 解析' : 'AI 答案解析' }}
             </AppButton>
           </section>
-        </div>
-      </div>
-    </div>
-
-    <!-- AI 解析抽屉：从右侧滑出，填补题目导航右侧空白，不遮挡作答区 -->
+    <!-- AI 解析在右栏内展开。 -->
     <Transition name="ai-drawer">
       <aside
         v-if="!isAnswerReview && isExplanationShown(question.id)"
+        id="practice-ai-analysis"
         class="ai-drawer"
         role="complementary"
         aria-label="AI 答案解析"
@@ -568,6 +578,10 @@ onBeforeRouteLeave((to) => {
       </aside>
     </Transition>
 
+        </div>
+      </div>
+    </div>
+
     <!-- 交卷确认 -->
     <ConfirmModal
       :open="showSubmitConfirm"
@@ -579,6 +593,7 @@ onBeforeRouteLeave((to) => {
       @confirm="confirmFinish"
       @cancel="showSubmitConfirm = false"
     >
+      <p v-if="finishError" class="finish-error" role="alert">{{ finishError }}</p>
       <template v-if="hasPending">
         <p class="pending-tip">
           还有<template v-if="practiceStore.blankCount > 0">
@@ -624,602 +639,117 @@ onBeforeRouteLeave((to) => {
         <button type="button" class="exit-choice is-cancel" :disabled="exiting" @click="closeExitConfirm">取消</button>
       </template>
     </ConfirmModal>
-  </div>
+    </div>
+  </LearningWorkspace>
 </template>
 
 <style scoped>
-.practice-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ============ 顶栏 ============ */
-.exam-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 64px;
-  padding: 0 28px;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-200);
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-900);
-  flex-shrink: 0;
-}
-
-.brand strong { font-size: 16px; font-weight: 900; }
-
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--ink-900);
-  color: var(--accent-500);
-}
-
-.paper-name {
-  font-size: 13px;
-  color: var(--text-500);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.answer-review-status {
-  color: var(--primary-700);
-  font-size: 12px;
-  letter-spacing: .02em;
-}
-
-.exit-practice-btn {
-  height: 36px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--border-200);
-  color: var(--text-500);
-  font-size: 13px;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.exit-practice-btn:hover { border-color: var(--danger-600); color: var(--danger-600); }
-
-/* ============ 主体两栏 ============ */
-.exam-body {
-  flex: 1;
-  display: flex;
-  gap: 0;
-  align-items: flex-start;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 28px 24px 64px;
-}
-
-.question-area {
-  flex: 1;
-  min-width: 0;
-  max-width: 760px;
-  padding-right: 48px;
-  border-right: 1px solid var(--border-200);
-}
-
-.group-heading {
-  font-size: 14px;
-  color: var(--text-500);
-  margin-bottom: 16px;
-}
-
-/* ---------- 题卡 ---------- */
-.question-card {
-  background: transparent;
-  border-top: 1px solid var(--border-200);
-  border-bottom: 1px solid var(--border-200);
-  border-radius: 0;
-  box-shadow: none;
-  padding: 28px 0 32px;
-}
-
-.question-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.question-head-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.question-no {
-  font-size: 26px;
-  font-weight: 900;
-}
-
-.mark-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border-200);
-  font-size: 13px;
-  color: var(--text-500);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
-.mark-btn:hover {
-  border-color: var(--accent-500);
-  color: var(--accent-500);
-}
-
-.mark-btn.is-marked {
-  background: var(--accent-100);
-  border-color: var(--accent-500);
-  color: var(--accent-700);
-  font-weight: 700;
-}
-
-.question-content {
-  font-size: 17px;
-  line-height: 30px;
-  color: var(--text-900);
-  white-space: pre-wrap;
-}
-
-.question-meta {
-  margin-top: 10px;
-  margin-bottom: 22px;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-/* ---------- 选项 ---------- */
-.options-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border-200);
-}
-
-/* ---------- 判断 ---------- */
-.judge-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.judge-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 64px;
-  border-radius: 0;
-  border: 1px solid var(--border-200);
-  background: transparent;
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--text-700);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
-.judge-btn:hover:not(:disabled) {
-  border-color: var(--primary-600);
-  color: var(--primary-700);
-}
-
-.judge-btn.is-selected {
-  background: transparent;
-  border-color: var(--primary-600);
-  color: var(--primary-700);
-  font-weight: 700;
-  box-shadow: inset 0 -3px 0 var(--primary-600);
-}
-
-.judge-btn.is-correct {
-  background: transparent;
-  border-color: var(--success-600);
-  color: var(--success-600);
-  font-weight: 700;
-  box-shadow: inset 0 -3px 0 var(--success-600);
-}
-
-.judge-btn.is-wrong {
-  background: transparent;
-  border-color: var(--danger-600);
-  color: var(--danger-600);
-  font-weight: 700;
-  box-shadow: inset 0 -3px 0 var(--danger-600);
-}
-
-.judge-btn:disabled { cursor: default; }
-
-/* ---------- 大题 ---------- */
-.essay-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 10px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-200);
-  border-bottom: none;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-}
-
-.tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--text-500);
-}
-
-.tool-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--border-200);
-}
-
-.essay-input {
-  width: 100%;
-  min-height: 200px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-200);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  background: var(--bg-surface);
-  font-size: 15px;
-  line-height: 26px;
-  color: var(--text-900);
-  resize: vertical;
-}
-
-.essay-input:focus {
-  outline: none;
-  border-color: var(--primary-600);
-  box-shadow: 0 0 0 3px var(--primary-100);
-}
-
-.essay-input:disabled {
-  background: var(--bg-page);
-  color: var(--text-700);
-}
-
-.essay-hint {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-500);
-}
-
-/* ---------- 反馈 ---------- */
-.feedback { margin-top: 24px; }
-
-.verdict {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  padding: 12px 0 12px 16px;
-  border-left: 3px solid currentColor;
-  border-radius: 0;
-}
-
-.verdict.is-correct {
-  background: transparent;
-  color: var(--success-600);
-}
-
-.verdict.is-wrong {
-  background: transparent;
-  color: var(--danger-600);
-}
-
-.verdict-answer {
-  margin-left: auto;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-700);
-}
-
-.reference-card,
-.analysis-card {
-  margin-top: 16px;
-  padding: 18px 0 18px 20px;
-  border: 0;
-  border-left: 1px solid var(--primary-600);
-  background: transparent;
-}
-
-.reference-card h3,
-.analysis-card h3 {
-  font-size: 14px;
-  color: var(--primary-600);
-  margin-bottom: 10px;
-}
-
-.reference-text,
-.analysis-card p {
-  font-size: 15px;
-  line-height: 26px;
-  color: var(--text-700);
-  white-space: pre-wrap;
-}
-
-.self-grade {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--border-200);
-}
-
-.self-grade-label {
-  font-size: 14px;
-  color: var(--text-700);
-  margin-bottom: 12px;
-}
-
-.self-grade-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.grade-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 500;
-  border: 1px solid var(--border-200);
-  background: var(--bg-surface);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
+.practice-page { --practice-danger: #ac3931; --practice-gold: #7a5516; width: 100%; max-width: 1580px; margin-inline: auto; color: var(--text-700); }
+html.dark .practice-page { --practice-danger: var(--danger-600); --practice-gold: var(--accent-700); }
+.exam-topbar { padding: 24px 36px; border-bottom: 1px solid var(--border-200); background: var(--bg-page); }
+.paper-overview { display: flex; align-items: center; flex-wrap: wrap; gap: 20px 32px; min-width: 0; }
+.paper-progress-summary { flex: 1; min-width: min(100%, 240px); max-width: 360px; }
+.overview-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.question-position { display: flex; align-items: baseline; gap: 8px; color: var(--text-500); font-size: 13px; font-variant-numeric: tabular-nums; }
+.question-position strong { color: var(--text-900); font: 700 24px/1.3 var(--font-display); }
+.elapsed-time { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-500); }
+.elapsed-time :deep(.timer-text) { font-size: 15px; letter-spacing: 0; }
+.elapsed-time :deep(svg) { width: 16px; height: 16px; }
+.review-count { font-size: 12px; color: var(--text-500); }
+.paper-progress { height: 5px; margin-top: 12px; background: var(--primary-100); border-radius: 4px; overflow: hidden; }
+.paper-progress > span { display: block; height: 100%; background: var(--primary-600); border-radius: inherit; }
+.topbar-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 18px; margin-left: auto; }
+.exit-practice-btn { min-height: 36px; color: var(--text-500); font-size: 13px; text-decoration: underline; text-underline-offset: 5px; }
+.exit-practice-btn:hover { color: var(--practice-danger); }
+.practice-page :deep(.app-btn) { border-radius: 7px; font-size: 13px; }
+.practice-page :deep(.app-btn:hover) { transform: none; box-shadow: none; }
+.operation-error { margin: 20px 36px 0; padding: 12px 16px; color: var(--practice-danger); background: var(--danger-50); border-radius: 7px; font-size: 13px; }
+.exam-body { display: grid; grid-template-columns: minmax(0, 1fr) 284px; align-items: start; }
+.question-area { min-width: 0; padding: 32px 36px 36px; }
+.question-card { min-width: 0; }
+.question-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.question-head-left { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.question-no { color: var(--text-500); font-size: 13px; font-variant-numeric: tabular-nums; }
+.question-head :deep(.type-badge) { border-radius: 4px; height: 26px; padding: 0 10px; }
+.mark-btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 0 7px 10px; color: var(--text-500); font-size: 12px; }
+.mark-btn:hover, .mark-btn.is-marked { color: var(--accent-700); }
+.mark-btn.is-marked svg { fill: var(--accent-100); }
+.question-content { color: var(--text-900); font-size: 24px; line-height: 1.75; font-weight: 700; letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-meta { margin-top: 10px; color: var(--text-500); font-size: 12px; }
+.options-list { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
+.options-list :deep(.option-item) { align-items: center; gap: 12px; padding: 16px; min-height: 60px; border: 1px solid var(--border-200); border-radius: 7px; background: var(--bg-surface); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.options-list :deep(.option-content) { min-width: 0; }
+.options-list :deep(.option-item:hover:not(.is-disabled)) { background: var(--primary-50); border-color: var(--primary-500); }
+.options-list :deep(.option-item.is-selected) { background: var(--primary-50); border-color: var(--primary-600); }
+.options-list :deep(.option-item.is-correct) { background: var(--success-50); border-color: var(--success-600); }
+.options-list :deep(.option-item.is-review-answer) { background: var(--primary-50); border-color: var(--primary-600); }
+.options-list :deep(.option-item.is-wrong) { background: var(--danger-50); border-color: var(--practice-danger); }
+.options-list :deep(.option-state-text) { white-space: nowrap; }
+.options-list :deep(.is-wrong .option-state-text) { color: var(--practice-danger); }
+.judge-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
+.judge-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 14px; border: 1px solid var(--border-200); border-radius: 7px; color: var(--text-700); font-size: 16px; }
+.judge-btn:hover:not(:disabled), .judge-btn.is-selected { border-color: var(--primary-600); background: var(--primary-50); color: var(--primary-700); }
+.judge-btn.is-correct { border-color: var(--success-600); background: var(--success-50); color: var(--success-600); }
+.is-answer-review .judge-btn.is-correct { border-color: var(--primary-600); background: var(--primary-50); color: var(--primary-700); }
+.judge-btn.is-wrong { border-color: var(--practice-danger); background: var(--danger-50); color: var(--practice-danger); }
+.essay-area { margin-top: 28px; }
+.essay-input { width: 100%; min-height: 220px; padding: 18px; border: 1px solid var(--border-200); border-radius: 7px; background: var(--bg-surface); color: var(--text-900); font-size: 15px; line-height: 1.9; resize: vertical; caret-color: var(--primary-600); }
+.essay-input::placeholder { color: var(--text-500); opacity: 1; }
+.essay-input:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 3px; }
+.essay-input:disabled { background: var(--bg-page); }
+.feedback { margin-top: 28px; border-top: 1px solid var(--border-200); padding-top: 24px; }
+.verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 16px; border-radius: 7px; font-size: 15px; font-weight: 600; }
+.verdict.is-correct { background: var(--success-50); color: var(--success-600); }
+.verdict.is-wrong { background: var(--danger-50); color: var(--practice-danger); }
+.verdict-answer { margin-left: auto; color: var(--text-700); font-size: 13px; font-weight: 400; }
+.review-answer-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px; background: var(--primary-50); border-radius: 7px; color: var(--primary-700); }
+.review-answer-summary h3 { color: inherit; font-size: 15px; }
+.review-answer-summary strong { padding: 3px 10px; background: var(--primary-100); border-radius: 4px; font-size: 18px; overflow-wrap: anywhere; }
+.reference-card, .analysis-card, .answer-review-reference { margin-top: 24px; }
+.reference-card h3, .analysis-card h3, .reference-title { margin-bottom: 12px; color: var(--text-900); font-size: 15px; font-weight: 700; }
+.reference-title { display: flex; align-items: center; gap: 8px; }
+.reference-title svg { color: var(--primary-600); }
+.reference-text, .analysis-card p { font-size: 15px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer-review-reference { padding: 20px; border-radius: 7px; background: var(--primary-50); }
+.analysis-empty { color: var(--text-500); font-size: 13px; margin-top: 20px; }
+.self-grade { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-200); }
+.self-grade-label { font-size: 13px; margin-bottom: 12px; }
+.self-grade-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.grade-btn { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--border-200); border-radius: 7px; font-size: 13px; }
 .grade-btn.is-right { color: var(--success-600); }
-.grade-btn.is-right:hover:not(:disabled) { background: var(--success-50); border-color: var(--success-600); }
-
-.grade-btn.is-wrong { color: var(--danger-600); }
-.grade-btn.is-wrong:hover:not(:disabled) { background: var(--danger-50); border-color: var(--danger-600); }
-
-.grade-btn:disabled { opacity: 0.6; cursor: wait; }
-
-.self-graded-tip {
-  margin-top: 12px;
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-.answer-review-reference {
-  padding: 20px 0 20px 20px;
-  border-left: 3px solid var(--primary-600);
-  border-top: 1px solid var(--border-200);
-  border-bottom: 1px solid var(--border-200);
-}
-
-.reference-kicker {
-  margin: 0 0 10px;
-  color: var(--primary-700);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.review-disclaimer {
-  margin: 14px 0 0;
-  color: var(--text-500);
-  font-size: 13px;
-  line-height: 22px;
-}
-
-/* ---------- AI解析（按钮在右栏；解析内容走右侧抽屉） ---------- */
-.ai-side {
-  margin-top: 16px;
-}
-
-/* 右侧滑出抽屉：填补题目导航右侧空白，不遮挡作答区 */
-.ai-drawer {
-  position: fixed;
-  top: 64px; /* 顶栏高度 */
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  width: min(440px, 92vw);
-  background: var(--bg-surface);
-  border-left: 1px solid var(--border-200);
-  box-shadow: -12px 0 32px -16px rgba(15, 23, 42, 0.28);
-}
-
-.ai-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-shrink: 0;
-  height: 56px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.ai-drawer-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-900);
-}
-
-.ai-drawer-title svg {
-  color: var(--primary-600);
-}
-
-.ai-drawer-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  color: var(--text-500);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
-.ai-drawer-close:hover {
-  background: var(--bg-page);
-  color: var(--text-900);
-}
-
-.ai-drawer-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 20px;
-}
-
-/* 抽屉滑入滑出 */
-.ai-drawer-enter-active,
-.ai-drawer-leave-active {
-  transition: transform 0.28s var(--ease-out), opacity 0.28s var(--ease-out);
-}
-
-.ai-drawer-enter-from,
-.ai-drawer-leave-to {
-  transform: translateX(100%);
-  opacity: 0.4;
-}
-
-/* ---------- 底部导航 ---------- */
-.nav-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-200);
-}
-
-.answer-review-nav-tip { margin: 0; color: var(--text-500); font-size: 13px; text-align: center; }
-
-/* ---------- 右栏 ---------- */
-.palette-col {
-  width: 300px;
-  flex-shrink: 0;
-  margin-left: 36px;
-}
-
-.palette-sticky {
-  position: sticky;
-  top: 92px;
-}
-
-.unanswered-count {
-  color: var(--danger-600);
-  font-size: 18px;
-  font-family: var(--font-mono);
-}
-
-.pending-tip {
-  font-size: 15px;
-  color: var(--text-900);
-  line-height: 26px;
-}
-
-.pending-hint {
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--text-500);
-  line-height: 22px;
-}
-
-.exit-choice {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 500;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.exit-choice:disabled { cursor: wait; opacity: .6; }
+.grade-btn.is-right:hover { background: var(--success-50); }
+.grade-btn.is-wrong { color: var(--practice-danger); }
+.grade-btn.is-wrong:hover { background: var(--danger-50); }
+.grade-btn:disabled { opacity: .6; cursor: wait; }
+.self-graded-tip { font-size: 13px; margin-top: 14px; }
+.nav-row { position: static; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 32px; padding-block: 18px; background: var(--bg-surface); border-top: 1px solid var(--border-200); z-index: 2; }
+.nav-row :deep(.app-btn) { padding-inline: 16px; }
+.palette-col { min-width: 0; align-self: stretch; padding: 32px 24px; border-left: 1px solid var(--border-200); background: var(--bg-page); }
+.palette-sticky { position: sticky; top: 101px; }
+.ai-side { margin-top: 20px; }
+.ai-drawer { margin-top: 20px; border-top: 1px solid var(--border-200); }
+.ai-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 18px; }
+.ai-drawer-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-900); }
+.ai-drawer-title svg { color: var(--primary-600); }
+.ai-drawer-close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--text-500); }
+.ai-drawer-close:hover { background: var(--primary-100); }
+.ai-drawer-body :deep(.ai-explanation-stream) { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.ai-drawer-body { font-size: 14px; overflow-wrap: anywhere; }
+.unanswered-count { color: var(--danger-600); font-variant-numeric: tabular-nums; }
+.pending-tip { color: var(--text-900); font-size: 15px; line-height: 1.8; }
+.pending-hint { margin-top: 12px; color: var(--text-700); font-size: 13px; line-height: 1.8; }
+.finish-error { margin-bottom: 16px; color: var(--danger-600); font-size: 13px; }
+.exit-choice { min-height: 40px; padding: 8px 14px; border-radius: 7px; font-size: 13px; }
 .exit-choice.is-keep { background: var(--primary-600); color: #fff; }
-.exit-choice.is-keep:hover:not(:disabled) { background: var(--primary-700); }
 .exit-choice.is-direct { color: var(--danger-600); }
-.exit-choice.is-direct:hover:not(:disabled) { background: var(--danger-50); }
-.exit-choice.is-cancel { border: 1px solid var(--border-200); color: var(--text-700); }
-.exit-choice.is-cancel:hover:not(:disabled) { background: var(--primary-50); }
-
-/* ============ 响应式 ============ */
-@media (max-width: 1024px) {
-  .exam-body { flex-direction: column-reverse; }
-  .palette-col { width: 100%; margin-left: 0; }
-  .palette-sticky { position: static; }
-  .question-area { max-width: none; width: 100%; padding-right: 0; border-right: none; }
-}
-
-@media (max-width: 768px) {
-  .exam-topbar { padding: 0 16px; }
-  .paper-name { display: none; }
-  .question-card { padding: 20px 0; }
-  .judge-row { grid-template-columns: 1fr; }
-  .answer-review-status { display: none; }
-  .topbar-right { gap: 8px; }
-  .exit-practice-btn { padding-inline: 4px; }
-  .nav-row { align-items: stretch; flex-direction: column; gap: 12px; }
-  .answer-review-nav-tip { text-align: left; }
-
-  /* 窄屏抽屉铺满，避免内容被挤压 */
-  .ai-drawer {
-    width: 100vw;
-  }
-}
-
-/* ============ 动画 ============ */
-.reveal-enter-active,
-.reveal-leave-active {
-  transition: all 0.3s ease;
-}
-
-.reveal-enter-from {
-  opacity: 0;
-  transform: translateY(-10px);
-}
-
-.reveal-leave-to {
-  opacity: 0;
-  transform: translateY(10px);
-}
+.exit-choice.is-cancel { border: 1px solid var(--border-200); }
+.exit-choice:disabled { opacity: .6; cursor: wait; }
+html.dark .practice-page :deep(.app-btn.is-primary), html.dark .options-list :deep(.is-selected .option-marker), html.dark .options-list :deep(.is-correct .option-marker) { color: var(--ink-900); }
+@media (min-width: 1680px) { .exam-topbar { padding: 28px 48px; } .question-area { padding: 40px 48px; } .exam-body { grid-template-columns: minmax(0, 1fr) 320px; } .palette-col { padding: 40px 28px; } }
+@media (max-width: 1180px) { .exam-topbar { padding: 24px; } .exam-body { grid-template-columns: minmax(0, 1fr) 244px; } .question-area { padding: 28px 24px; } .palette-col { padding: 28px 18px; } .question-content { font-size: 22px; } .options-list :deep(.option-item) { flex-wrap: wrap; padding: 14px; } .options-list :deep(.option-state-text) { margin-left: 38px; } }
+@media (max-width: 950px) { .exam-body { grid-template-columns: minmax(0, 1fr); } .palette-col { border-left: 0; border-top: 1px solid var(--border-200); padding: 24px; } .palette-sticky { position: static; } .question-area { padding-bottom: 0; } .nav-row { position: static; } .question-content { font-size: 21px; } }
+@media (max-height: 700px) { .palette-sticky { position: static; } }
+.reveal-enter-active, .reveal-leave-active, .ai-drawer-enter-active, .ai-drawer-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
+.reveal-enter-from, .reveal-leave-to, .ai-drawer-enter-from, .ai-drawer-leave-to { opacity: 0; transform: translateY(6px); }
+@media (prefers-reduced-motion: reduce) { .practice-page *, .practice-page :deep(*) { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
