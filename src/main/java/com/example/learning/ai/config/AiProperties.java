@@ -17,17 +17,17 @@ public class AiProperties {
     /**
      * AI API基础URL
      */
-    private String baseUrl;
+    private String baseUrl = "https://api.river.ai/v1";
 
     /**
      * API密钥
      */
-    private String apiKey;
+    private String apiKey = "";
 
     /**
      * 使用的模型名称
      */
-    private String model;
+    private String model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 
     /**
      * 请求 User-Agent：部分中转站「渠道」按客户端 UA 做白名单限制。
@@ -36,18 +36,13 @@ public class AiProperties {
     private String userAgent = "EliteAcademy/1.0";
 
     /**
-     * Anthropic API 版本头（anthropic-version）。
-     */
-    private String anthropicVersion = "2023-06-01";
-
-    /**
      * 超时时间（毫秒），长文档AI抽取耗时较久，默认5分钟
      */
     private Integer timeout = 300000;
 
     /**
      * 分块抽取的并发上限（即 aiChunkExecutor 线程数）。
-     * 需匹配服务商的并发限额：Moonshot Tier0 并发仅 1，此时应设为 1；Tier1+ 可用默认 4。
+     * 按 River 账户的实际并发额度配置。
      */
     private Integer extractConcurrency = 4;
 }

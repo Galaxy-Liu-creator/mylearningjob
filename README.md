@@ -63,9 +63,9 @@ bash start.sh
 **1. 启动后端**
 ```powershell
 # 设置环境变量
-$env:AI_BASE_URL="https://anyrouter.top"
-$env:AI_API_KEY="sk-***（见 .env）"
-$env:AI_MODEL="gpt-5.5"
+$env:AI_BASE_URL="https://api.river.ai/v1"
+$env:AI_API_KEY="your-river-api-key"
+$env:AI_MODEL="deepseek-ai/DeepSeek-V4.1-Flash-1017"
 
 # 启动后端
 .\gradlew.bat bootRun
@@ -96,9 +96,9 @@ npm run dev
 
 **1. 启动后端**
 ```bash
-export AI_BASE_URL=https://anyrouter.top
-export AI_API_KEY=sk-***（见 .env）
-export AI_MODEL=gpt-5.5
+export AI_BASE_URL=https://api.river.ai/v1
+export AI_API_KEY=your-river-api-key
+export AI_MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017
 
 ./gradlew bootRun
 ```
@@ -169,18 +169,23 @@ spring:
 ```yaml
 app:
   ai:
-    base-url: https://anyrouter.top
-    api-key: sk-***（见 .env）
-    model: gpt-5.5
-    timeout: 60000
+    base-url: https://api.river.ai/v1
+    api-key: "" # 由本地 .env 的 AI_API_KEY 提供
+    model: deepseek-ai/DeepSeek-V4.1-Flash-1017
+    timeout: 300000
 ```
 
-> base-url **不含 /v1**，由后端 AiClient 自动拼接 `/v1/chat/completions`。
+> base-url **包含 `/v1`**，后端只追加 `/chat/completions`，使用 `Authorization: Bearer` 鉴权。AI 助手、题目解析与资料 JSON 抽取共用此配置。
 
 可通过环境变量覆盖：
 - `AI_BASE_URL`
 - `AI_API_KEY`
 - `AI_MODEL`
+
+在本地 `.env` 的 `AI_API_KEY=` 后填入 River 新 Key，再重启后端。环境变量优先于 `.env`；切换供应商时请同步移除旧环境变量。
+可运行 `python3 scripts/check-ai-connection.py` 发送最小合成提示词检查接口。未填 Key 时仅检查无认证 HTTP 响应；填 Key 后验证真实流式生成。脚本不输出 Key 或响应正文。
+
+模型与接口说明见 [River 模型文档](https://docs.river.ai/guides/inference-models/) 和 [Chat 接入文档](https://docs.river.ai/guides/inference/)。
 
 ---
 

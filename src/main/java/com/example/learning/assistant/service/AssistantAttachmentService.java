@@ -1,6 +1,6 @@
 package com.example.learning.assistant.service;
 
-import com.example.learning.ai.dto.AnthropicMessageRequest;
+import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.example.learning.assistant.dto.AskRequest;
 import com.example.learning.assistant.dto.AttachmentUploadVO;
 import com.example.learning.common.exception.BusinessException;
@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * AI 助教附件：上传校验/存储 + 提问时构建 AI 上下文。
  * 文本/文档类（代码、md、pdf、word、excel 等）用 Tika 抽取文本拼入提示词；
- * 图片（png/jpg/jpeg/gif/webp，Anthropic 支持的四种媒体类型）转 base64 作为视觉输入。
+ * 图片（png/jpg/jpeg/gif/webp，使用 OpenAI image_url 内容块）转 base64 作为视觉输入。
  */
 @Service
 @RequiredArgsConstructor
@@ -126,7 +126,7 @@ public class AssistantAttachmentService {
         if (bytes.length > MAX_IMAGE_SIZE) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "图片过大");
         }
-        return AnthropicMessageRequest.ImageBlock.base64(mediaType, Base64.getEncoder().encodeToString(bytes));
+        return ChatCompletionRequest.ImageBlock.base64(mediaType, Base64.getEncoder().encodeToString(bytes));
     }
 
     private String extractText(Resource resource) throws Exception {

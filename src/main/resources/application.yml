@@ -88,11 +88,11 @@ app:
       lease-seconds: ${UPLOAD_CLEANUP_LEASE_SECONDS:300}
       instance-id: ${UPLOAD_CLEANUP_INSTANCE_ID:}
   ai:
-    # Anthropic 兼容端点（当前为 Moonshot，经 .env 覆盖）。base-url 不含 /v1，
-    # 由 AiClient 拼接 /v1/messages。
-    base-url: ${AI_BASE_URL:https://anyrouter.top}
+    # River OpenAI Chat 端点。base-url 包含 /v1，
+    # 由 AiClient 仅追加 /chat/completions。
+    base-url: ${AI_BASE_URL:https://api.river.ai/v1}
     api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:claude-haiku-4-5-20251001}
+    model: ${AI_MODEL:deepseek-ai/DeepSeek-V4.1-Flash-1017}
     user-agent: ${AI_USER_AGENT:EliteAcademy/1.0}
     timeout: ${AI_TIMEOUT:300000}
     # 分块抽取并发上限，需匹配服务商并发限额（Moonshot Tier0 并发 1 时设为 1）

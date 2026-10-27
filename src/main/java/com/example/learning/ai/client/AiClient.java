@@ -1,7 +1,7 @@
 package com.example.learning.ai.client;
 
 import com.example.learning.ai.config.AiProperties;
-import com.example.learning.ai.dto.AnthropicMessageRequest;
+import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,13 +15,10 @@ import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeoutException;
 
-/**
- * AI客户端，封装中转站API调用。
- * 中转站（anyrouter.top）为 Anthropic 原生端点，走 /v1/messages（非 OpenAI /v1/chat/completions）。
- * 统一使用流式（SSE）请求：中转站网关对非流式长请求约 60s 即返回 504，
- * 流式连接持续有数据传输，可支撑长文档抽取这类分钟级生成任务。
- */
+/** River OpenAI Chat 客户端，供助手、题目解析和资料 JSON 抽取共用。 */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -31,156 +28,105 @@ public class AiClient {
     private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
 
-    /**
-     * 调用Chat Completion接口（流式聚合为完整文本）
-     *
-     * @param systemPrompt 系统提示词
-     * @param userPrompt   用户提示词
-     * @param jsonMode     是否期望JSON输出（Anthropic 无 response_format，仅靠提示词约束，此参数保留兼容）
-     * @return AI返回的内容
-     */
+    /** 统一使用 SSE，再聚合为完整文本，避免长文档的非流式网关超时。 */
     public String chatCompletion(String systemPrompt, String userPrompt, boolean jsonMode) {
-        AnthropicMessageRequest request = buildRequest(systemPrompt, userPrompt);
-
-        log.debug("调用AI API(stream), model={}, jsonMode={}", aiProperties.getModel(), jsonMode);
-
-        try {
-            StringBuilder content = new StringBuilder();
-
-            streamDeltas(request)
-                    .doOnNext(content::append)
-                    .blockLast();
-
-            if (content.isEmpty()) {
-                throw new RuntimeException("AI API返回空响应");
-            }
-
-            log.debug("AI返回内容长度: {}", content.length());
-            return content.toString();
-        } catch (WebClientResponseException e) {
-            // 中转站错误（如 403 客户端限制、余额不足）会把原因放在响应体里，单独记录便于排查
-            log.error("调用AI API失败: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString(), e);
-            throw new RuntimeException("AI服务调用失败: " + e.getStatusCode() + " " + e.getResponseBodyAsString(), e);
-        } catch (Exception e) {
-            log.error("调用AI API失败", e);
-            throw new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
-        }
+        return streamDeltas(buildRequest(systemPrompt, userPrompt, jsonMode))
+                .collectList()
+                .map(parts -> String.join("", parts))
+                .block();
     }
 
-    /**
-     * 流式调用：逐 delta 发射内容片段（不聚合），供 SSE 透传给前端。
-     * 错误统一转 RuntimeException，由调用方决定如何呈现。
-     */
     public Flux<String> chatCompletionStream(String systemPrompt, String userPrompt) {
         return chatCompletionStream(systemPrompt, (Object) userPrompt);
     }
 
-    /**
-     * 流式调用（多模态）：userContent 为 String（纯文本）或 content block 列表
-     * （{@link AnthropicMessageRequest.TextBlock} / {@link AnthropicMessageRequest.ImageBlock}）。
-     */
+    /** userContent 为纯文本或 ChatCompletionRequest 的 text / image_url 内容块列表。 */
     public Flux<String> chatCompletionStream(String systemPrompt, Object userContent) {
-        AnthropicMessageRequest request = buildRequest(systemPrompt, userContent);
-        log.debug("调用AI API(stream-passthrough), model={}", aiProperties.getModel());
-        return streamDeltas(request)
-                .onErrorMap(e -> {
-                    log.error("AI流式调用失败", e);
-                    return new RuntimeException("AI服务调用失败: " + e.getMessage(), e);
-                });
+        return streamDeltas(buildRequest(systemPrompt, userContent, false));
     }
 
-    /** 发起流式请求并解析为增量文本流；message_stop 帧后主动完结，不依赖网关断开连接 */
-    private Flux<String> streamDeltas(AnthropicMessageRequest request) {
-        return aiWebClient.post()
-                .uri("/v1/messages")
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .bodyValue(request)
-                .retrieve()
-                .bodyToFlux(String.class)
-                .timeout(Duration.ofMillis(aiProperties.getTimeout()))
-                // 部分网关发送 message_stop 后仍挂住连接，导致流迟迟不 complete、
-                // 下游 SSE 不结束（前端表现为回答完还在"等待输入"）：这里主动完结
-                .takeUntil(this::isMessageStop)
-                .filter(data -> data != null && !data.isBlank() && !"[DONE]".equals(data.trim()))
-                .mapNotNull(this::extractDelta)
-                .filter(s -> !s.isEmpty());
+    private ChatCompletionRequest buildRequest(String systemPrompt, Object userContent, boolean jsonMode) {
+        return new ChatCompletionRequest(aiProperties.getModel(), List.of(
+                new ChatCompletionRequest.Message("system", systemPrompt),
+                new ChatCompletionRequest.Message("user", userContent)),
+                16384, 1.0, true, "none", jsonMode ? Map.of("type", "json_object") : null);
     }
 
-    /** 统一构造 Anthropic Messages 请求体（userContent：String 或 content block 列表） */
-    private AnthropicMessageRequest buildRequest(String systemPrompt, Object userContent) {
-        return AnthropicMessageRequest.builder()
-                .model(aiProperties.getModel())
-                // system 是顶层字段，不能塞进 messages（Anthropic 只接受 user/assistant 角色）
-                .system(systemPrompt)
-                .messages(List.of(
-                        AnthropicMessageRequest.Message.builder()
-                                .role("user")
-                                .content(userContent)
-                                .build()
-                ))
-                // Anthropic 必填；JSON 抽取输出可能很长，给足空间避免截断
-                .maxTokens(16384)
-                .temperature(1.0)
-                .stream(true)
-                // 关闭思维链：Kimi/DeepSeek 兼容端点默认开启，思考会拖慢响应并挤占输出预算
-                .thinking(AnthropicMessageRequest.Thinking.disabled())
-                .build();
+    /** 每次订阅独立记录结束帧；提前断流、空回答和截断都显式失败。 */
+    private Flux<String> streamDeltas(ChatCompletionRequest request) {
+        return Flux.defer(() -> {
+            if (aiProperties.getApiKey() == null || aiProperties.getApiKey().isBlank()) {
+                return Flux.error(new IllegalStateException("请在本地 .env 或环境变量中填写 AI_API_KEY 后重启后端"));
+            }
+            boolean[] done = {false};
+            boolean[] hasContent = {false};
+            Flux<String> deltas = aiWebClient.post()
+                    .uri("/chat/completions")
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToFlux(String.class)
+                    .timeout(Duration.ofMillis(aiProperties.getTimeout()))
+                    // [DONE] 后主动取消上游，即使网关保持连接也能及时结束。
+                    .takeUntil(data -> "[DONE]".equals(data.trim()))
+                    .<String>handle((data, sink) -> {
+                        if (data.isBlank()) return;
+                        if ("[DONE]".equals(data.trim())) {
+                            done[0] = true;
+                            return;
+                        }
+                        String text = extractDelta(data);
+                        if (text != null && !text.isEmpty()) {
+                            hasContent[0] |= !text.isBlank();
+                            sink.next(text);
+                        }
+                    });
+            return deltas.concatWith(Flux.defer(() -> {
+                if (!done[0]) return Flux.error(new IllegalStateException("AI响应提前断开，缺少 [DONE] 结束帧"));
+                if (!hasContent[0]) return Flux.error(new IllegalStateException("AI API返回空响应"));
+                return Flux.empty();
+            }));
+        }).onErrorMap(error -> {
+            // 上游错误正文可能含请求数据；日志和前端只传递状态与本地错误说明。
+            if (error instanceof WebClientResponseException http) {
+                log.warn("AI服务返回 HTTP {}", http.getStatusCode().value());
+                return new IllegalStateException("AI服务调用失败: HTTP " + http.getStatusCode().value());
+            }
+            if (error instanceof TimeoutException) return new IllegalStateException("AI服务响应超时");
+            if (error instanceof IllegalStateException) return error;
+            log.warn("AI服务连接失败: {}", error.getClass().getSimpleName());
+            return new IllegalStateException("AI服务连接失败，请检查 AI_BASE_URL 和网络连接");
+        });
     }
 
-    /** 是否为 Anthropic 流结束帧（message_stop） */
-    boolean isMessageStop(String data) {
-        if (data == null || !data.contains("message_stop")) {
-            return false;
-        }
-        try {
-            return "message_stop".equals(objectMapper.readTree(data).path("type").asText(""));
-        } catch (JsonProcessingException e) {
-            return false;
-        }
-    }
-
-    /**
-     * 解析单个SSE chunk，提取增量文本。
-     * 主解析 Anthropic 流式格式（content_block_delta -> delta.text）；
-     * 兼容个别网关下发的 OpenAI 格式（choices[0].delta.content / message.content）。
-     *
-     * @return 增量文本；控制帧（message_start / ping / usage 等）或无法解析时返回 null
-     */
+    /** 仅输出回答 content；reasoning_content、角色帧与 usage 帧不作为答案。 */
     String extractDelta(String data) {
+        final JsonNode node;
         try {
-            JsonNode node = objectMapper.readTree(data);
-
-            // Anthropic：仅 content_block_delta 携带文本增量，其余事件（message_start、
-            // content_block_start/stop、message_delta/stop、ping）忽略
-            String type = node.path("type").asText("");
-            if ("content_block_delta".equals(type)) {
-                JsonNode text = node.path("delta").path("text");
-                return text.isTextual() ? text.asText() : null;
-            }
-            if (type.startsWith("message_") || type.startsWith("content_block_")
-                    || "ping".equals(type)) {
-                return null; // Anthropic 控制帧
-            }
-
-            // 兼容 OpenAI 流式格式
-            JsonNode choices = node.path("choices");
-            if (!choices.isArray() || choices.isEmpty()) {
-                return null; // usage 等控制帧，忽略
-            }
-            JsonNode first = choices.get(0);
-            JsonNode delta = first.path("delta").path("content");
-            if (delta.isTextual()) {
-                return delta.asText();
-            }
-            JsonNode message = first.path("message").path("content");
-            if (message.isTextual()) {
-                return message.asText();
-            }
-            return null;
+            node = objectMapper.readTree(data);
         } catch (JsonProcessingException e) {
-            log.warn("跳过无法解析的SSE数据块: {}", data);
-            return null;
+            throw new IllegalStateException("AI返回了无效的 SSE JSON 数据");
         }
+        if (node == null || !node.isObject()) throw new IllegalStateException("AI返回了无效的响应结构");
+        if (node.has("error")) throw new IllegalStateException("AI服务返回错误事件，请检查账户、模型和配额");
+        JsonNode choices = node.path("choices");
+        if (!choices.isArray()) throw new IllegalStateException("AI响应缺少 choices 数组");
+        if (choices.isEmpty()) {
+            if (node.has("usage")) return null;
+            throw new IllegalStateException("AI响应的 choices 为空");
+        }
+        JsonNode choice = choices.get(0);
+        JsonNode reason = choice.path("finish_reason");
+        if (!reason.isMissingNode() && !reason.isNull() && !"stop".equals(reason.asText())) {
+            if ("length".equals(reason.asText())) throw new IllegalStateException("AI输出达到 token 上限，回答被截断");
+            throw new IllegalStateException("AI回答未正常完成，请检查模型输出限制");
+        }
+        JsonNode delta = choice.path("delta");
+        if (!delta.isObject()) throw new IllegalStateException("AI响应缺少 delta 对象");
+        JsonNode content = delta.path("content");
+        if (content.isMissingNode() || content.isNull()) return null;
+        if (!content.isTextual()) throw new IllegalStateException("AI响应 content 类型错误");
+        return content.asText();
     }
 
     /**
@@ -191,8 +137,8 @@ public class AiClient {
         try {
             return objectMapper.readValue(jsonContent, resultClass);
         } catch (JsonProcessingException e) {
-            log.error("解析AI返回的JSON失败: {}", jsonContent, e);
-            throw new RuntimeException("AI返回的JSON格式错误", e);
+            log.error("解析AI返回的JSON失败");
+            throw new RuntimeException("AI返回的JSON格式错误");
         }
     }
 

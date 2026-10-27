@@ -1,7 +1,7 @@
 package com.example.learning.assistant.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.dto.AnthropicMessageRequest;
+import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.example.learning.assistant.dto.AskRequest;
 import com.example.learning.assistant.dto.QaHistoryItemVO;
 import com.example.learning.assistant.dto.QaSessionVO;
@@ -323,7 +323,7 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(anyString(), anyString(), eq(false))).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段", "内容")));
-        Object imageBlock = AnthropicMessageRequest.ImageBlock.base64("image/png", "aGk=");
+        Object imageBlock = ChatCompletionRequest.ImageBlock.base64("image/png", "aGk=");
         when(attachmentService.buildContext(any(), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：题目.png）为图片，已作为图像输入提供。\n\n", List.of(imageBlock)));
         when(aiClient.chatCompletionStream(anyString(), any(Object.class))).thenReturn(Flux.just("图中"));
@@ -339,8 +339,8 @@ class AssistantServiceTest {
         List<?> blocks = assertInstanceOf(List.class, content.getValue());
         assertEquals(2, blocks.size());
         assertSame(imageBlock, blocks.get(0));
-        AnthropicMessageRequest.TextBlock textBlock =
-                assertInstanceOf(AnthropicMessageRequest.TextBlock.class, blocks.get(1));
+        ChatCompletionRequest.TextBlock textBlock =
+                assertInstanceOf(ChatCompletionRequest.TextBlock.class, blocks.get(1));
         assertTrue(textBlock.text().contains("图里的题怎么解？"));
     }
 

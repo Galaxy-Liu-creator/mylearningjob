@@ -18,20 +18,20 @@ check_env() {
     echo "检查环境配置..."
 
     if [ -z "$AI_API_KEY" ]; then
-        echo -e "${YELLOW}警告: AI_API_KEY 未设置${NC}"
+        echo -e "${YELLOW}提示: 当前进程未设置 AI_API_KEY，请确认已在 .env 填入 River 新 Key${NC}"
         echo "请设置环境变量: export AI_API_KEY=your-api-key"
     else
         echo -e "${GREEN}✓ AI_API_KEY 已配置${NC}"
     fi
 
     if [ -z "$AI_BASE_URL" ]; then
-        echo -e "${YELLOW}提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://anyrouter.top)${NC}"
+        echo -e "${YELLOW}提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://api.river.ai/v1)${NC}"
     else
         echo -e "${GREEN}✓ AI_BASE_URL: $AI_BASE_URL${NC}"
     fi
 
     if [ -z "$AI_MODEL" ]; then
-        echo -e "${YELLOW}提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(gpt-5.5)${NC}"
+        echo -e "${YELLOW}提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(deepseek-ai/DeepSeek-V4.1-Flash-1017)${NC}"
     else
         echo -e "${GREEN}✓ AI_MODEL: $AI_MODEL${NC}"
     fi

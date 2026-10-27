@@ -1,7 +1,7 @@
 package com.example.learning.assistant.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.dto.AnthropicMessageRequest;
+import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.example.learning.assistant.dto.AskRequest;
 import com.example.learning.assistant.dto.QaHistoryItemVO;
 import com.example.learning.assistant.dto.QaSessionVO;
@@ -207,7 +207,7 @@ public class AssistantService {
             return aiClient.chatCompletionStream(system, prompt);
         }
         List<Object> content = new ArrayList<>(attachments.imageBlocks());
-        content.add(AnthropicMessageRequest.TextBlock.of(prompt));
+        content.add(ChatCompletionRequest.TextBlock.of(prompt));
         return aiClient.chatCompletionStream(system, (Object) content);
     }
 

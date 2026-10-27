@@ -9,20 +9,20 @@ Write-Host ""
 Write-Host "检查环境配置..." -ForegroundColor Yellow
 
 if (-not $env:AI_API_KEY) {
-    Write-Host "警告: AI_API_KEY 未设置" -ForegroundColor Yellow
+    Write-Host "提示: 当前进程未设置 AI_API_KEY，请确认已在 .env 填入 River 新 Key" -ForegroundColor Yellow
     Write-Host "使用配置文件中的默认值" -ForegroundColor Gray
 } else {
     Write-Host "✓ AI_API_KEY 已配置" -ForegroundColor Green
 }
 
 if (-not $env:AI_BASE_URL) {
-    Write-Host "提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://anyrouter.top)" -ForegroundColor Gray
+    Write-Host "提示: 未设置 AI_BASE_URL，将使用 .env / application.yml 默认值(https://api.river.ai/v1)" -ForegroundColor Gray
 } else {
     Write-Host "✓ AI_BASE_URL: $env:AI_BASE_URL" -ForegroundColor Green
 }
 
 if (-not $env:AI_MODEL) {
-    Write-Host "提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(gpt-5.5)" -ForegroundColor Gray
+    Write-Host "提示: 未设置 AI_MODEL，将使用 .env / application.yml 默认值(deepseek-ai/DeepSeek-V4.1-Flash-1017)" -ForegroundColor Gray
 } else {
     Write-Host "✓ AI_MODEL: $env:AI_MODEL" -ForegroundColor Green
 }
