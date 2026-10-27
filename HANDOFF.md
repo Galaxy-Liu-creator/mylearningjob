@@ -69,5 +69,13 @@
 - `ui-progress-handoff` 已完成两轮独立技术审查，A1–A4 全部通过；用户明确接受后，Runtime 已完成归档，Run 为 completed、状态为 done。[正式验收记录](docs/comet/archive/2026-10-27-ui-progress-handoff/verification.md)、[交付检查与提交说明](docs/design/ui-delivery-verification.md)和[精确路径清单](docs/design/ui-delivery-scope.json)已保存。
 - 当前分支为 `codex/w0-w05-docker-test-baseline`，远程 `origin` 为 `git@github.com:Galaxy-Liu-creator/mylearningjob.git`；提交推送授权沿用用户原始请求。
 - 已快进同步远程现有的 `fbe4880` Gradle 配置提交，本地该文件原字节保持一致；本次 UI 提交保留这段远程历史。
-- UI 清单中的 385 个文件及 Runtime 生成的 5 个归档/规格文件组成提交包。暂存文本规范为 LF，新编辑文档使用 LF，其他未编辑工作区文件保留原字节；629 个范围外文件与编辑前 SHA-256 基线一致。AI 后端、工程和纯行尾改动留在工作区。Git 提交及远程核对结果在完成后补充。
+- UI 清单中的 385 个文件及 Runtime 生成的 5 个归档/规格文件已提交。提交文本规范为 LF，新编辑文档使用 LF，其他未编辑工作区文件保留原字节；629 个范围外文件与编辑前 SHA-256 基线一致。AI 后端、工程和纯行尾改动留在工作区。
 - 本次重新执行的 61 项前端测试、Vue 类型/构建、文档链接、暂存范围和差异检查通过；增量检查的一处新编辑文档 CRLF 告警修复后复查通过。详细结果见交付检查文档。
+
+### Git 交付回执（2026-10-27）
+
+- 主提交：[e5d5c68318209eff2adecd03781d9bacae46e36a](https://github.com/Galaxy-Liu-creator/mylearningjob/commit/e5d5c68318209eff2adecd03781d9bacae46e36a)，标题为 `feat(ui): 统一学习工作区并完成前十二页升级与评估导出`。
+- 远程与分支：`origin` / `codex/w0-w05-docker-test-baseline`。普通推送已成功，随后 `git ls-remote origin refs/heads/codex/w0-w05-docker-test-baseline` 返回上述完整 SHA，与本地主提交一致。
+- 变更大纲：共 390 个文件，包含 01–12 页 UI、统一侧栏与共享布局、学习评估 HTML 导出、设计稿与插画、验收证据、HANDOFF 和 Comet 正式归档。无后端/数据库迁移，无新增运行依赖；详细目的、模块、验证、兼容性、回滚与门禁已写入提交正文。
+- 传输：图片资产导致 SSH 上传较慢，改用 GitHub 已认证的 443 备用 SSH 入口完成同一仓库、同一分支推送；`origin` 配置保持原样。
+- 本条回执用于随后的文档提交，主代码提交以上述哈希定位。当前 UI 进度仍为 12/32；10–12 页与评估导出的页面效果等待用户查看，下一批 13–15 尚未推进。

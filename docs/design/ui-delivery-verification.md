@@ -27,7 +27,7 @@
 - 公共菜单、页头、分页及样式采用现有共享组件；导出沿用现有 API。前端依赖清单和锁文件语义与基线一致，无数据库或 API 迁移。
 - 远程 `origin/codex/w0-w05-docker-test-baseline` 原先为 `fbe488019c77df365b41a96dbff47d06601d5380`，仅比本地多一项已存在且字节相同的 Gradle 配置提交。已普通快进同步，保留远程历史。
 - `.gitignore` 仅提交 Comet 管理区段，保留本机其他规则；其余文本暂存内容统一 LF，未编辑工作区文件的行尾保持原样。
-- Comet 产物由 Runtime 归档，随后按用户授权普通提交并推送当前开发分支。Git 交付后的 SHA、远程核对和摘要将在 HANDOFF 的交付记录中保存。
+- Comet 产物已由 Runtime 归档，主提交 `e5d5c68318209eff2adecd03781d9bacae46e36a` 已普通推送当前开发分支；`git ls-remote origin` 实时核对 SHA 一致。完整回执见 [HANDOFF](../../HANDOFF.md)。
 
 ## ③ AI Agent 使用体验
 
@@ -35,7 +35,9 @@
 - 页面的语义名称、稳定 `data-testid` / 状态标识及导出报告指标保持现状；后续 UI 仍按 `AGENTS.md` 的三项体验与三页验收规则推进。
 - 独立 Verifier 逐项判断本次 A1–A4；技术文档交付与用户页面效果验收分别记录。
 
-## 提交说明草稿
+## 主提交说明
+
+[GitHub 主提交 e5d5c68](https://github.com/Galaxy-Liu-creator/mylearningjob/commit/e5d5c68318209eff2adecd03781d9bacae46e36a)，完整提交正文还记录了 Comet A1–A4 验收、用户接受与归档结果。
 
 ```text
 feat(ui): 统一学习工作区并完成前十二页升级与评估导出
@@ -57,4 +59,4 @@ feat(ui): 统一学习工作区并完成前十二页升级与评估导出
 - 本轮增量 Hook 首次发现新编辑 `docs/README.md` 的 CRLF 告警，统一该文档为 LF 后第二轮工作区/暂存差异与 Python/JSON 语法检查均通过；其余既有工作区文件保持原样。
 - 第一轮独立审查发现交接文件的旧“尚未暂存”描述与最新进度冲突，以及设计稿索引未明确导出待用户验收；已统一这两处状态，产品代码保持原样，随后复核当前候选。
 - 第二轮独立技术验收 A1–A4 全部通过，用户已明确接受，Comet Run completed / 状态 done。[正式归档报告](../comet/archive/2026-10-27-ui-progress-handoff/verification.md)记录全部条目和两轮过程；归档另生成 5 个正式文件，与 385 项基础交付一同提交。
-- 实际 Git 提交及远程核对结果在 HANDOFF 交付状态中补充。完整命令日志只保存在本机临时目录，检查摘要和 Runtime 验收记录用于项目交接。
+- Git 主提交及实时远程 SHA 已一致核对，回执已补入 HANDOFF；本轮后继文档提交只补充交付事实。完整命令日志只保存在本机临时目录，检查摘要和 Runtime 验收记录用于项目交接。

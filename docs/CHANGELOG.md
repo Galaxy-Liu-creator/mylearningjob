@@ -7,6 +7,7 @@
 - ③ AI Agent 使用体验：提供确定的接手入口、路径清单和验证证据；通过用户明确调用的 Comet 管理本次文档整理及独立验收。
 - 本轮提交前检查与 Git 交付详情见 [交付检查](design/ui-delivery-verification.md)。
 - Comet 独立验收 A1–A4 全部通过，用户接受结果后已归档；61 项前端测试、类型/构建、路径/链接及暂存复核通过，629 个范围外文件保留。
+- 主提交 `e5d5c68` 已推送 `origin/codex/w0-w05-docker-test-baseline`，实时远程 SHA 核对一致；[HANDOFF 交付回执](../HANDOFF.md)保存提交详情与后续接手事项。
 
 ## 2026-10-27：学习记录精简与评估导出
 
