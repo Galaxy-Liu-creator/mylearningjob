@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew learning platform IP certificate
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ubuntu/learning-deploy/current/deploy/tencent/renew-certificate.sh

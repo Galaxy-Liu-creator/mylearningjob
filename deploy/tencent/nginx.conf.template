@@ -1,0 +1,59 @@
+server {
+    listen 8080;
+    server_name __PUBLIC_IP__;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        try_files $uri =404;
+    }
+    location / {
+        return 308 https://__PUBLIC_IP__$request_uri;
+    }
+}
+
+server {
+    listen 8443 ssl;
+    server_name __PUBLIC_IP__;
+    ssl_certificate /etc/letsencrypt/live/learning-ip/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/learning-ip/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:TLS:10m;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size 30m;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+    location /api/ {
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 310s;
+        proxy_send_timeout 310s;
+    }
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control no-cache;
+    }
+}
