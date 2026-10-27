@@ -1,0 +1,21 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-10-26",
+  "assets": [
+    {
+      "path": "frontend/public/entry-art/learning-journey.png",
+      "reference": "Stitch设计稿/最新设计稿-完善版本/01-首页-设计稿.png",
+      "prompt": "Use case: stylized-concept. Asset type: production website hero illustration ONLY, no website mockup. Reference image shows the approved EliteAcademy homepage. Recreate ONLY the artwork from the right side: an elegant open book in the lower foreground with ivory pages and dark teal cloth cover, a soft winding pale jade and ivory ribbon/path rising from its center into misty layered mountain scenery, and a small neoclassical university building among cypress trees in the lower right background. Match the reference's refined realistic editorial watercolor / paper illustration, very pale desaturated sage and teal with subtle warm ivory. Landscape 3:2 composition, open book large along the bottom, mountains and path above, campus on the right. Preserve complete book silhouette with generous margins. Fade distant scenery softly into genuinely transparent alpha, suitable for placement on pale #f6f9f7 website paper. Remove ALL UI/text/cards/icons/nav/logo/captions/labels/numbers/frames. Only the standalone book, landscape, path and campus artwork. No new objects, no people, no typography."
+    },
+    {
+      "path": "frontend/public/entry-art/library-light.png",
+      "reference": "Stitch设计稿/最新设计稿-完善版本/02-登录-设计稿.png",
+      "prompt": "Use case: stylized-concept. Asset type: production login-page background artwork ONLY, not a website. Reference image is approved EliteAcademy login design. Recreate ONLY the quiet university library interior visible behind the left panel: tall elegant arched windows admitting soft daylight, classical pale plaster vaulting, handsome dark book shelves on the right, wooden reading tables and chairs below, polished stone floor with long window shadows. Refined desaturated sage / pale mint / ivory editorial watercolor with subtle photographic realism exactly like the reference. Portrait 3:4. Composition has calm bright negative space toward upper left, deeper architectural details on right and lower half. Absolutely NO text, no characters on walls or panels, no UI, no logo, no cards, no buttons, no people. Opaque clean background. Match the reference library's serene scale and lighting."
+    },
+    {
+      "path": "frontend/public/entry-art/campus-watercolor.png",
+      "reference": "Stitch设计稿/最新设计稿-完善版本/03-注册-设计稿.png",
+      "prompt": "Use case: stylized-concept. Asset type: production registration-page campus illustration ONLY. Reference is approved EliteAcademy registration design. Recreate ONLY the academic campus drawing visible across the bottom of the left panel: an elegant neoclassical university building with a modest clock tower, leafy trees on either side, quiet paved forecourt, fine delicate architectural linework with pale desaturated sage watercolor washes. Wide landscape 3:2 composition, building and trees occupy bottom half, top half airy and softly fades into genuine transparent alpha for a pale mint website panel. Preserve whole building and foliage with margins. Refined, detailed, quiet scholarly illustration matching the supplied image. Absolutely NO text or inscriptions, no UI, no logo, no user avatar, no cards, no forms, no people. Only the standalone campus artwork."
+    }
+  ]
+}

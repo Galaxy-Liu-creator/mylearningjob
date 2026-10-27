@@ -1,305 +1,219 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Play } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, CalendarDays, CircleX, Clock3, FileText, History, ListChecks, Target } from 'lucide-vue-next'
 import type { EChartsCoreOption } from 'echarts/core'
 import * as questionApi from '@/api/question'
 import * as reviewApi from '@/api/review'
 import * as studyApi from '@/api/study'
-import ActivityTimeline, { type TimelineItem } from '@/components/ActivityTimeline.vue'
-import AppButton from '@/components/AppButton.vue'
 import EChart from '@/components/EChart.vue'
-import PathStepper, { type StepItem } from '@/components/PathStepper.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import SkeletonList from '@/components/SkeletonList.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { usePreferenceStore } from '@/stores/preference'
-import { useUserStore } from '@/stores/user'
-import { greeting } from '@/utils/format'
 import { cssVar } from '@/utils/theme'
-import type { CategoryVO, StudyStatsVO } from '@/types/api'
+import type { CategoryVO, StudyRecordVO, StudyStatsVO } from '@/types/api'
 
 const router = useRouter()
-const userStore = useUserStore()
 const practiceStore = usePracticeStore()
-const preferenceStore = usePreferenceStore()
-
+const preferences = usePreferenceStore()
 const stats = ref<StudyStatsVO | null>(null)
-const timelineItems = ref<TimelineItem[]>([])
+const recentRecords = ref<StudyRecordVO[]>([])
 const recommendations = ref<CategoryVO[]>([])
-const todayReviewCount = ref(0)
+const todayReviewCount = ref<number | null>(null)
 const upcomingDue = ref<reviewApi.DueCountVO[]>([])
 const loading = ref(true)
+const errors = ref<string[]>([])
 const startingId = ref<number | null>(null)
-
-/* ---------- 认证路径 Stepper（按学习数据推进） ---------- */
-const steps = computed<StepItem[]>(() => {
-  const s = stats.value
-  const milestones = [
-    { label: '基础起步', done: (s?.totalAnswered ?? 0) > 0 },
-    { label: '章节练习', done: (s?.totalAnswered ?? 0) >= 20 },
-    { label: '错题攻坚', done: (s?.totalAnswered ?? 0) >= 20 && (s?.wrongCount ?? 1) === 0 },
-    { label: '模拟考试', done: (s?.totalAnswered ?? 0) >= 100 },
-    { label: '认证完成', done: false },
-  ]
-  const firstUndone = milestones.findIndex((m) => !m.done)
-  return milestones.map((m, i) => ({
-    label: m.label,
-    status: m.done ? 'done' : i === firstUndone ? 'current' : 'future',
-  }))
+const period = ref<7 | 30>(7)
+const reducedMotion = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+const updateMotion = (event: MediaQueryListEvent) => { reducedMotion.value = event.matches }
+const now = ref(new Date())
+let dateTimer: ReturnType<typeof setInterval> | undefined
+const currentDate = computed(() => now.value.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }))
+const goalPercent = computed(() => stats.value ? Math.min(100, Math.round(stats.value.todayAnswered / preferences.dailyGoal * 100)) : 0)
+const remaining = computed(() => Math.max(0, preferences.dailyGoal - (stats.value?.todayAnswered ?? 0)))
+const daily = computed(() => {
+  const byDate = new Map((stats.value?.daily ?? []).map(day => [day.date, day]))
+  return Array.from({ length: period.value }, (_, index) => {
+    const day = new Date(now.value)
+    day.setDate(day.getDate() - (period.value - index - 1))
+    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    return byDate.get(key) ?? { date: key, count: 0, correct: 0 }
+  })
 })
-
-/* ---------- 近30天迷你柱状 ---------- */
 const dailyOption = computed<EChartsCoreOption>(() => {
-  void preferenceStore.effectiveDark // 依赖主题：切换日/夜后按新 token 重建
-  const daily = stats.value?.daily ?? []
+  void preferences.effectiveDark
   return {
-    grid: { left: 8, right: 8, top: 18, bottom: 22 },
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: unknown) => {
-        const list = params as { axisValue: string; value: number; seriesName: string }[]
-        const first = list[0]
-        if (!first) return ''
-        return `${first.axisValue}<br/>答题 ${first.value} 题`
-      },
-    },
-    xAxis: {
-      type: 'category',
-      data: daily.map((d) => d.date.slice(5)),
-      axisTick: { show: false },
-      axisLine: { lineStyle: { color: cssVar('--border-200') } },
-      axisLabel: { color: cssVar('--text-500'), fontSize: 10, interval: 6 },
-    },
-    yAxis: { type: 'value', show: false },
-    series: [
-      {
-        name: '答题数',
-        type: 'bar',
-        data: daily.map((d) => d.count),
-        itemStyle: { color: cssVar('--primary-600'), borderRadius: [3, 3, 0, 0] },
-        barWidth: '55%',
-      },
+    animation: !reducedMotion.value,
+    animationDuration: 350,
+    color: [cssVar('--primary-600'), cssVar('--text-500')],
+    grid: { left: 38, right: 36, top: 42, bottom: 30 },
+    tooltip: { trigger: 'axis', confine: true },
+    legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: cssVar('--text-500'), fontSize: 11 } },
+    xAxis: { type: 'category', data: daily.value.map(d => d.date.slice(5).replace('-', '/')), axisTick: { show: false }, axisLine: { lineStyle: { color: cssVar('--border-200') } }, axisLabel: { color: cssVar('--text-500'), fontSize: 11, interval: period.value === 7 ? 0 : 5 } },
+    yAxis: [
+      { type: 'value', name: '答题量（题）', minInterval: 1, nameTextStyle: { color: cssVar('--text-500'), fontSize: 10 }, axisLabel: { color: cssVar('--text-500'), fontSize: 10 }, splitLine: { lineStyle: { color: cssVar('--border-200'), type: 'dashed' } } },
+      { type: 'value', min: 0, max: 100, interval: 50, axisLabel: { color: cssVar('--text-500'), fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } },
     ],
-  }
-})
-
-/* ---------- 未来7日复习到期条形 ---------- */
-const upcomingOption = computed<EChartsCoreOption>(() => {
-  void preferenceStore.effectiveDark // 依赖主题：切换日/夜后按新 token 重建
-  const due = upcomingDue.value
-  return {
-    grid: { left: 8, right: 8, top: 18, bottom: 22 },
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: unknown) => {
-        const list = params as { axisValue: string; value: number }[]
-        const first = list[0]
-        if (!first) return ''
-        return `${first.axisValue}<br/>到期 ${first.value} 题`
-      },
-    },
-    xAxis: {
-      type: 'category',
-      data: due.map((d, i) => (i === 0 ? '今天' : d.date.slice(5))),
-      axisTick: { show: false },
-      axisLine: { lineStyle: { color: cssVar('--border-200') } },
-      axisLabel: { color: cssVar('--text-500'), fontSize: 10 },
-    },
-    yAxis: { type: 'value', show: false, minInterval: 1 },
     series: [
-      {
-        name: '到期卡片',
-        type: 'bar',
-        data: due.map((d) => d.count),
-        itemStyle: { color: cssVar('--accent-500'), borderRadius: [3, 3, 0, 0] },
-        barWidth: '45%',
-      },
+      { name: '答题量', type: 'bar', barMaxWidth: 34, data: daily.value.map(d => d.count), itemStyle: { borderRadius: [3, 3, 0, 0] }, label: { show: period.value === 7, position: 'top', color: cssVar('--primary-700'), fontSize: 11 } },
+      { name: '正确率', type: 'line', yAxisIndex: 1, connectNulls: false, data: daily.value.map(d => d.count ? Number((d.correct / d.count * 100).toFixed(1)) : null), symbolSize: 5, lineStyle: { width: 1.5, type: 'dashed' } },
     ],
   }
 })
 
 async function load() {
   loading.value = true
-  try {
-    const [statsData, recordsPage, categories, todayReview, upcoming] = await Promise.all([
-      studyApi.getStudyStats(),
-      studyApi.getRecords(1, 5),
-      questionApi.getCategories(),
-      reviewApi.getTodayReview(),
-      reviewApi.getUpcomingReview(7),
-    ])
-    stats.value = statsData
-    todayReviewCount.value = todayReview.length
-    upcomingDue.value = upcoming
-    timelineItems.value = recordsPage.records.map((r) => ({
-      time: r.createdAt,
-      text:
-        r.correct === null
-          ? `提交了大题「${r.content.slice(0, 24)}…」`
-          : `${r.correct ? '答对' : '答错'}了「${r.content.slice(0, 24)}…」`,
-      tone: r.correct === null ? 'gold' : r.correct ? 'success' : 'danger',
-    }))
-    recommendations.value = categories.slice(0, 2)
-  } catch {
-    // 拦截器已 Toast
-  } finally {
-    loading.value = false
-  }
+  errors.value = []
+  const results = await Promise.allSettled([
+    studyApi.getStudyStats(), studyApi.getRecords(1, 3), questionApi.getCategories(), reviewApi.getTodayReview(), reviewApi.getUpcomingReview(7),
+  ])
+  const [s, records, categories, review, upcoming] = results
+  stats.value = s.status === 'fulfilled' ? s.value : null
+  recentRecords.value = records.status === 'fulfilled' ? records.value.records : []
+  recommendations.value = categories.status === 'fulfilled' ? categories.value.filter(c => c.questionCount > 0).slice(0, 2) : []
+  todayReviewCount.value = review.status === 'fulfilled' ? review.value.length : null
+  upcomingDue.value = upcoming.status === 'fulfilled' ? upcoming.value : []
+  const labels = ['学习统计', '最近学习', '推荐章节', '今日复习', '复习安排']
+  results.forEach((result, index) => { if (result.status === 'rejected') errors.value.push(labels[index]) })
+  loading.value = false
 }
 
 async function startCategory(category: CategoryVO) {
+  if (startingId.value !== null) return
   startingId.value = category.id
   try {
-    await practiceStore.start({
-      categoryId: category.id,
-      count: 10,
-      title: `${category.name} · 章节随机练习`,
-    })
-    router.push('/practice')
+    await practiceStore.start({ categoryId: category.id, count: 10, title: `${category.name} · 章节随机练习` })
+    await router.push('/practice')
   } catch (error) {
-    if (error instanceof Error && error.message.includes('暂无')) {
-      ElMessage.warning(error.message)
-    }
-  } finally {
-    startingId.value = null
-  }
+    ElMessage.error(error instanceof Error ? error.message : '开始练习失败，请重试')
+  } finally { startingId.value = null }
 }
+const displayCount = (value: number | undefined | null) => value == null ? '—' : value.toLocaleString()
+const recordState = (record: StudyRecordVO) => record.correct === null ? '待自评' : record.correct ? '回答正确' : '待巩固'
 
-onMounted(load)
+onMounted(() => {
+  load()
+  motionQuery.addEventListener('change', updateMotion)
+  dateTimer = setInterval(() => { now.value = new Date() }, 60_000)
+})
+onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); clearInterval(dateTimer) })
 </script>
 
 <template>
-  <div class="dashboard">
-    <header class="dash-greeting">
-      <h1 class="greeting-title font-display">{{ greeting() }}，{{ userStore.displayName }}。</h1>
-      <p class="greeting-sub">准备好完成今天的目标了吗？</p>
-    </header>
-
-    <SkeletonList v-if="loading" variant="row" :rows="3" />
-
+  <div class="learning-page dashboard-page" data-testid="dashboard-page" :data-state="loading ? 'loading' : errors.length === 5 ? 'error' : errors.length ? 'partial' : 'ready'">
+    <LearningPageHeader title="学习总览" />
+    <Teleport defer to="#header-page-context"><time class="dashboard-date" data-testid="dashboard-date">{{ currentDate }}</time></Teleport>
+    <SkeletonList v-if="loading" role="status" variant="row" :rows="4" />
     <template v-else>
-      <div class="dash-grid">
-        <div class="dash-main">
-          <!-- 统计条 -->
-          <div class="ea-stat-strip dash-stats">
-            <div class="ea-stat-strip__item">
-              <p class="ea-stat-strip__label">今日已答</p>
-              <p class="ea-stat-strip__value">
-                {{ stats?.todayAnswered ?? 0 }}<span class="goal-total"> / {{ preferenceStore.dailyGoal }} 题</span>
-              </p>
-              <p class="ea-stat-strip__sub">
-                {{ (stats?.todayAnswered ?? 0) >= preferenceStore.dailyGoal ? '今日目标已达成 ✓' : '保持节奏，稳步推进' }}
-              </p>
-            </div>
-            <div class="ea-stat-strip__item">
-              <p class="ea-stat-strip__label">总正确率</p>
-              <p class="ea-stat-strip__value">{{ stats?.accuracy ?? 0 }}%</p>
-              <p class="ea-stat-strip__sub">累计作答 {{ stats?.totalAnswered ?? 0 }} 题</p>
-            </div>
-            <div class="ea-stat-strip__item">
-              <p class="ea-stat-strip__label">连续打卡</p>
-              <p class="ea-stat-strip__value">{{ stats?.streakDays ?? 0 }} 天</p>
-              <p class="ea-stat-strip__sub">坚持是最朴素的天赋</p>
-            </div>
-          </div>
+      <div v-if="errors.length" class="learning-error" role="alert">
+        <span>{{ errors.join('、') }}加载失败。</span>
+        <button type="button" class="learning-button is-outline" data-testid="dashboard-retry" @click="load">重新加载</button>
+      </div>
+      <section class="dashboard-stats" aria-label="学习统计">
+        <article class="learning-panel stat-card">
+          <p class="stat-label"><FileText :size="20" aria-hidden="true" />累计答题</p>
+          <p class="stat-value">{{ displayCount(stats?.totalAnswered) }} <small>题</small></p>
+        </article>
+        <article class="learning-panel stat-card">
+          <p class="stat-label"><Target :size="20" aria-hidden="true" />正确率</p>
+          <p class="stat-value">{{ displayCount(stats?.accuracy) }} <small>%</small></p>
+          <p class="stat-note">答对 {{ displayCount(stats?.totalCorrect) }} 题</p>
+        </article>
+        <article class="learning-panel stat-card">
+          <p class="stat-label"><CalendarDays :size="20" aria-hidden="true" />连续学习</p>
+          <p class="stat-value">{{ displayCount(stats?.streakDays) }} <small>天</small></p>
+        </article>
+        <article class="learning-panel stat-card">
+          <p class="stat-label"><BookOpen :size="20" aria-hidden="true" />今日答题</p>
+          <p class="stat-value">{{ displayCount(stats?.todayAnswered) }} <small>题</small></p>
+        </article>
+        <RouterLink to="/study/review" class="learning-panel stat-card stat-review" :aria-label="`今日待复习 ${displayCount(todayReviewCount)} 题，开始复习`">
+          <p class="stat-label"><Clock3 :size="20" aria-hidden="true" />待复习<ArrowRight :size="14" class="stat-arrow" aria-hidden="true" /></p>
+          <p class="stat-value">{{ displayCount(todayReviewCount) }} <small>题</small></p>
+        </RouterLink>
+      </section>
 
-          <!-- 认证路径 -->
-          <section class="dash-block" aria-label="高级认证路径">
-            <header class="ea-section-head">
-              <div class="ea-section-head__titles">
-                <span class="ea-section-head__label">PATH</span>
-                <h2 class="ea-section-head__title">高级认证路径</h2>
+      <div class="dashboard-grid">
+        <div class="dashboard-main">
+          <section class="learning-panel activity-panel" aria-labelledby="activity-heading">
+            <div class="panel-heading">
+              <h2 id="activity-heading" class="learning-section-title"><ListChecks :size="20" aria-hidden="true" />学习活动</h2>
+              <div class="chart-period" role="group" aria-label="学习活动时间范围">
+                <button type="button" :aria-pressed="period === 7" data-testid="activity-7-days" @click="period = 7">7 天</button>
+                <button type="button" :aria-pressed="period === 30" data-testid="activity-30-days" @click="period = 30">30 天</button>
               </div>
-            </header>
-            <PathStepper :steps="steps" />
+            </div>
+            <template v-if="stats">
+              <EChart :option="dailyOption" height="240px" aria-label="学习活动：每日答题量与正确率" />
+              <details class="activity-data" data-testid="activity-data">
+                <summary>每日数据</summary>
+                <table>
+                  <caption class="sr-only">{{ period }} 天学习数据</caption>
+                  <thead><tr><th scope="col">日期</th><th scope="col">答题量</th><th scope="col">正确率</th></tr></thead>
+                  <tbody>
+                    <tr v-for="day in daily" :key="day.date"><th scope="row">{{ day.date }}</th><td>{{ day.count }} 题</td><td>{{ day.count ? `${Math.round(day.correct / day.count * 100)}%` : '—' }}</td></tr>
+                  </tbody>
+                </table>
+              </details>
+            </template>
+            <p v-else class="dashboard-empty">学习活动加载失败</p>
           </section>
 
-          <!-- 近30天趋势 -->
-          <section class="dash-block" aria-label="近30天答题趋势">
-            <header class="ea-section-head">
-              <div class="ea-section-head__titles">
-                <span class="ea-section-head__label">TREND</span>
-                <h2 class="ea-section-head__title">近 30 天答题趋势</h2>
-              </div>
-            </header>
-            <EChart :option="dailyOption" height="180px" />
+          <section class="daily-goal learning-panel" aria-labelledby="goal-heading">
+            <div class="goal-ring" :style="{ '--goal-progress': `${goalPercent}%` }" role="img" :aria-label="stats ? `今日目标完成 ${goalPercent}%` : '今日目标暂不可用'">
+              <div><strong>{{ stats ? `${goalPercent}%` : '—' }}</strong></div>
+            </div>
+            <div class="goal-copy">
+              <h2 id="goal-heading" class="learning-section-title">今日目标</h2>
+              <p>{{ displayCount(stats?.todayAnswered) }} / {{ preferences.dailyGoal }} 题</p>
+              <span v-if="stats">{{ remaining ? `还差 ${remaining} 题` : '已完成' }}</span>
+            </div>
+            <RouterLink to="/subjects" class="learning-button" data-testid="start-learning">开始学习<ArrowRight :size="16" aria-hidden="true" /></RouterLink>
           </section>
 
-          <!-- 未来7日复习到期 -->
-          <section class="dash-block" aria-label="未来7日复习到期分布">
-            <header class="ea-section-head">
-              <div class="ea-section-head__titles">
-                <span class="ea-section-head__label">REVIEW</span>
-                <h2 class="ea-section-head__title">未来 7 日复习到期</h2>
-              </div>
-            </header>
-            <EChart :option="upcomingOption" height="180px" />
-          </section>
-
-          <!-- 推荐练习 -->
-          <section class="dash-block" aria-label="推荐练习">
-            <header class="ea-section-head">
-              <div class="ea-section-head__titles">
-                <span class="ea-section-head__label">PRACTICE</span>
-                <h2 class="ea-section-head__title">推荐练习</h2>
-              </div>
-            </header>
-            <div class="recommend-grid">
-              <article
-                v-for="(rec, i) in recommendations"
-                :key="rec.id"
-                class="recommend-card"
-                :class="i % 2 === 0 ? 'theme-a' : 'theme-b'"
-              >
-                <div class="recommend-content">
-                  <span class="recommend-tag">{{ rec.questionCount }} 题</span>
-                  <h3 class="recommend-title font-display">{{ rec.name }}</h3>
-                  <p class="recommend-desc">章节随机抽题，巩固核心知识脉络。</p>
-                  <button
-                    type="button"
-                    class="recommend-start"
-                    :disabled="startingId === rec.id"
-                    @click="startCategory(rec)"
-                  >
-                    <Play :size="14" :stroke-width="2" aria-hidden="true" />
-                    {{ startingId === rec.id ? '抽题中…' : '开始练习' }}
-                  </button>
+          <section aria-labelledby="recent-heading">
+            <div class="panel-heading">
+              <h2 id="recent-heading" class="learning-section-title"><History :size="20" aria-hidden="true" />最近学习</h2>
+              <RouterLink to="/study/records" class="learning-text-link">全部记录<ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+            </div>
+            <div class="learning-panel recent-list">
+              <RouterLink v-for="record in recentRecords" :key="record.id" to="/study/records" class="recent-row" :aria-label="`查看学习记录：${record.content}`" :data-question-id="record.questionId">
+                <span class="recent-icon"><FileText :size="20" aria-hidden="true" /></span>
+                <div class="recent-copy">
+                  <h3>{{ record.content }}</h3>
+                  <p><span :class="['record-result', record.correct === null ? 'pending' : record.correct ? 'correct' : 'wrong']">{{ recordState(record) }}</span><span>{{ record.timeSpent }} 秒</span></p>
                 </div>
-              </article>
+                <time>{{ record.createdAt.replace('T', ' ').slice(5, 16) }}</time>
+                <ArrowRight :size="15" aria-hidden="true" />
+              </RouterLink>
+              <p v-if="!recentRecords.length" class="dashboard-empty">{{ errors.includes('最近学习') ? '最近学习加载失败' : '暂无学习记录' }}</p>
             </div>
           </section>
         </div>
 
-        <!-- 右侧栏 -->
-        <aside class="dash-side" aria-label="最近动态">
-          <section class="dash-block">
-            <header class="ea-section-head">
-              <div class="ea-section-head__titles">
-                <span class="ea-section-head__label">ACTIVITY</span>
-                <h2 class="ea-section-head__title">最近动态</h2>
-              </div>
-            </header>
-            <ActivityTimeline v-if="timelineItems.length" :items="timelineItems" />
-            <p v-else class="side-empty">还没有学习动态，去题库开始第一题吧。</p>
+        <aside class="dashboard-side learning-panel" aria-label="练习与复习安排">
+          <section>
+            <h2 class="learning-section-title"><Target :size="20" aria-hidden="true" />章节练习</h2>
+            <article v-for="category in recommendations" :key="category.id" class="recommendation">
+              <h3>{{ category.name }}</h3>
+              <button type="button" class="learning-button is-outline" :disabled="startingId !== null" :data-category-id="category.id" data-testid="start-category" @click="startCategory(category)">
+                {{ startingId === category.id ? '准备中…' : '练习 10 题' }}<ArrowRight :size="15" aria-hidden="true" />
+              </button>
+            </article>
+            <p v-if="!recommendations.length" class="side-empty">{{ errors.includes('推荐章节') ? '章节加载失败' : '暂无可练习章节' }}</p>
           </section>
-
-          <section class="cta-card review-card" aria-label="今日复习">
-            <h2 class="cta-title font-display">今日复习</h2>
-            <p class="cta-desc">
-              今日待复习 <strong class="review-count font-mono">{{ todayReviewCount }}</strong> 题，
-              SM-2 算法已按遗忘曲线为你排好队。
-            </p>
-            <AppButton variant="gold" @click="router.push('/study/review')">开始复习</AppButton>
-          </section>
-
-          <section class="cta-card" aria-label="错题攻坚">
-            <h2 class="cta-title font-display">错题一对一攻坚</h2>
-            <p class="cta-desc">
-              {{ stats?.wrongCount ?? 0 }} 道未解决错题正在等待复盘，逐题攻克才算真正掌握。
-            </p>
-            <AppButton variant="gold" @click="router.push('/study/wrong-book')">查看方案</AppButton>
-          </section>
+          <RouterLink to="/study/wrong-book" class="wrong-count-link">
+            <CircleX :size="20" aria-hidden="true" /><span>待攻克错题</span><strong>{{ displayCount(stats?.wrongCount) }}</strong><ArrowRight :size="15" aria-hidden="true" />
+          </RouterLink>
+          <details class="upcoming-review" data-testid="upcoming-review">
+            <summary>复习安排</summary>
+            <ul><li v-for="day in upcomingDue" :key="day.date"><time>{{ day.date.slice(5) }}</time><span>{{ day.count }} 题</span></li></ul>
+            <p v-if="!upcomingDue.length" class="side-empty">{{ errors.includes('复习安排') ? '复习安排加载失败' : '暂无复习安排' }}</p>
+          </details>
         </aside>
       </div>
     </template>
@@ -307,184 +221,59 @@ onMounted(load)
 </template>
 
 <style scoped>
-.dashboard { max-width: 1080px; }
-
-.dash-greeting { margin-bottom: 28px; }
-
-.greeting-title {
-  font-size: 32px;
-  font-weight: 900;
-}
-
-.greeting-sub {
-  margin-top: 6px;
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-.dash-grid {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 24px;
-  align-items: start;
-}
-
-.dash-main {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-  min-width: 0;
-}
-
-.dash-stats { margin-bottom: 8px; }
-
-.dash-block { min-width: 0; }
-
-/* ---------- 推荐练习深色卡 ---------- */
-.recommend-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-}
-
-.recommend-card {
-  position: relative;
-  min-height: 210px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
-}
-
-.recommend-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-lift);
-}
-
-.theme-a {
-  background:
-    repeating-linear-gradient(135deg, rgba(242, 247, 245, 0.05) 0 2px, transparent 2px 36px),
-    radial-gradient(360px 240px at 80% 0%, rgba(42, 128, 116, 0.65), transparent 70%),
-    linear-gradient(160deg, var(--ink-800), var(--ink-900));
-}
-
-.theme-b {
-  background:
-    repeating-linear-gradient(0deg, rgba(242, 247, 245, 0.04) 0 2px, transparent 2px 28px),
-    radial-gradient(320px 220px at 16% 10%, rgba(201, 152, 69, 0.32), transparent 70%),
-    linear-gradient(200deg, #123F39, var(--ink-900));
-}
-
-.recommend-content {
-  padding: 20px;
-  color: var(--on-dark);
-  width: 100%;
-}
-
-.recommend-tag {
-  display: inline-flex;
-  height: 22px;
-  align-items: center;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(242, 247, 245, 0.14);
-  font-size: 12px;
-  margin-bottom: 10px;
-}
-
-.recommend-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--on-dark);
-}
-
-.recommend-desc {
-  margin: 8px 0 14px;
-  font-size: 13px;
-  color: var(--on-dark-muted);
-}
-
-.recommend-start {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(242, 247, 245, 0.4);
-  color: var(--on-dark);
-  font-size: 13px;
-  font-weight: 500;
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
-.recommend-start:hover:not(:disabled) {
-  background: rgba(242, 247, 245, 0.1);
-  border-color: rgba(242, 247, 245, 0.85);
-}
-
-.recommend-start:disabled { opacity: 0.6; cursor: wait; }
-
-/* ---------- 右侧栏 ---------- */
-.dash-side {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-}
-
-.side-empty {
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-.cta-card {
-  background:
-    radial-gradient(280px 200px at 85% 0%, rgba(201, 152, 69, 0.25), transparent 70%),
-    var(--ink-800);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  color: var(--on-dark);
-}
-
-.cta-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--on-dark);
-  margin-bottom: 10px;
-}
-
-.cta-desc {
-  font-size: 14px;
-  line-height: 24px;
-  color: var(--on-dark-muted);
-  margin-bottom: 18px;
-}
-
-/* 今日复习 CTA：主色底与错题攻坚卡区分 */
-.review-card {
-  background:
-    radial-gradient(280px 200px at 85% 0%, rgba(42, 128, 116, 0.4), transparent 70%),
-    var(--ink-900);
-}
-
-.review-count {
-  font-size: 20px;
-  color: var(--accent-500);
-}
-
-/* ---------- 响应式 ---------- */
-@media (max-width: 1280px) {
-  .dash-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 768px) {
-  .recommend-grid { grid-template-columns: 1fr; }
-  .greeting-title { font-size: 26px; }
-}
-.goal-total {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-500);
-}
+.dashboard-date { color: var(--text-500); font-size: 13px; white-space: nowrap; }
+.dashboard-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { min-width: 0; min-height: 128px; padding: 18px 20px; text-decoration: none; }
+.stat-label { display: flex; align-items: center; gap: 10px; color: var(--text-500); font-size: 13px; line-height: 1.5; }
+.stat-label svg { color: var(--primary-700); flex-shrink: 0; }
+.stat-label .stat-arrow { margin-left: auto; }
+.stat-value { margin-top: 12px; color: var(--text-900); font: 500 clamp(26px, 2.6vw, 36px)/1.4 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-value small { font: 12px var(--font-body); color: var(--text-500); }
+.stat-note { font-size: 11px; color: var(--text-500); margin-top: 4px; }
+.stat-review:hover { border-color: var(--primary-500); }
+.stat-review .stat-value { color: var(--danger-600); }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+.dashboard-main { display: grid; gap: 24px; min-width: 0; }
+.activity-panel { padding: 20px; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.chart-period { display: flex; gap: 4px; }
+.chart-period button { min-height: 32px; padding: 4px 12px; border-radius: 5px; color: var(--text-500); font-size: 12px; }
+.chart-period button[aria-pressed='true'] { color: var(--primary-700); background: var(--primary-50); }
+.activity-data { margin-top: 12px; color: var(--text-500); font-size: 12px; }
+.activity-data summary, .upcoming-review summary { cursor: pointer; padding-block: 4px; }
+.activity-data table { width: 100%; margin-top: 10px; border-collapse: collapse; text-align: left; }
+.activity-data :is(td, th) { padding: 6px 10px; border-bottom: 1px solid var(--border-200); font-size: 12px; font-weight: 400; }
+.daily-goal { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; padding: 20px 24px; }
+.goal-ring { flex-shrink: 0; width: 92px; height: 92px; padding: 8px; border-radius: 50%; background: conic-gradient(var(--primary-600) var(--goal-progress), var(--primary-100) 0); }
+.goal-ring > div { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--bg-surface); }
+.goal-ring strong { color: var(--text-900); font: 600 25px var(--font-display); }
+.goal-copy { flex: 1; }
+.goal-copy p { margin-top: 7px; color: var(--text-900); font-size: 15px; font-variant-numeric: tabular-nums; }
+.goal-copy > span { color: var(--text-500); font-size: 12px; }
+.recent-list { margin-top: 12px; padding-inline: 16px; }
+.recent-row { display: flex; align-items: center; gap: 14px; padding-block: 16px; border-bottom: 1px solid var(--border-200); color: var(--text-500); text-decoration: none; }
+.recent-row:last-child { border: 0; }
+.recent-row:hover h3 { color: var(--primary-700); }
+.recent-icon { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; color: var(--primary-700); background: var(--primary-50); }
+.recent-copy { flex: 1; min-width: 0; }
+.recent-copy h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-900); font-size: 13px; font-weight: 600; }
+.recent-copy p { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 3px; font-size: 11px; }
+.record-result.correct { color: var(--primary-700); }
+.record-result.wrong { color: var(--danger-600); }
+.record-result.pending { color: var(--workspace-gold); }
+.recent-row time { font-size: 11px; white-space: nowrap; }
+.dashboard-side { padding: 22px 20px; background: var(--bg-page); }
+.recommendation { margin-top: 20px; }
+.recommendation h3 { margin-bottom: 10px; font-size: 14px; }
+.recommendation .learning-button { min-height: 36px; padding: 6px 12px; font-size: 12px; }
+.wrong-count-link { display: flex; align-items: center; gap: 10px; padding-block: 22px; margin-top: 22px; border-block: 1px solid var(--border-200); color: var(--primary-700); font-size: 13px; text-decoration: none; }
+.wrong-count-link strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.upcoming-review { padding-top: 18px; color: var(--text-700); font-size: 13px; }
+.upcoming-review ul { list-style: none; margin-top: 12px; }
+.upcoming-review li { display: flex; justify-content: space-between; padding-block: 6px; border-bottom: 1px solid var(--border-200); color: var(--text-500); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dashboard-empty { padding: 28px 16px; color: var(--text-500); font-size: 13px; }
+.side-empty { margin-top: 16px; color: var(--text-500); font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1100px) { .dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dashboard-grid { grid-template-columns: minmax(0, 1fr); } .dashboard-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .wrong-count-link { margin: 0; padding: 12px 0; border-top: 0; align-self: start; } .upcoming-review { padding-top: 0; } }
+@media (max-width: 760px) { .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat-card { padding-inline: 14px; } .dashboard-side { grid-template-columns: minmax(0, 1fr); } .daily-goal { gap: 16px; padding: 18px; } .recent-row { gap: 10px; } .recent-row time { display: none; } }
 </style>

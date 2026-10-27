@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import StudyLayout from '@/layouts/StudyLayout.vue'
+import AcademicWorkspaceShell from '@/components/AcademicWorkspaceShell.vue'
 import { useUserStore } from '@/stores/user'
 
 /**
@@ -10,10 +12,14 @@ import { useUserStore } from '@/stores/user'
  * 题库共建面向全体用户，上传入口不再局限于管理后台。
  */
 const userStore = useUserStore()
+const route = useRoute()
 
 const layout = computed(() => (userStore.isAdmin ? AdminLayout : StudyLayout))
 </script>
 
 <template>
-  <component :is="layout" />
+  <AcademicWorkspaceShell v-if="route.name === 'import-upload'" mode="import">
+    <RouterView />
+  </AcademicWorkspaceShell>
+  <component :is="layout" v-else />
 </template>

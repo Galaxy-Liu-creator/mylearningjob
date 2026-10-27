@@ -1,4 +1,5 @@
 <template>
+  <LearningWorkspace :header="false" flush>
   <div class="subject-detail-view">
     <!-- 学科横幅 -->
     <div v-if="subject" class="subject-banner" :style="bannerStyle">
@@ -38,55 +39,31 @@
       </div>
     </div>
 
-    <!-- 主体内容 -->
-    <el-container class="detail-container">
-      <!-- 侧边栏 -->
-      <el-aside width="200px" class="sidebar">
-        <el-menu
-          :default-active="activeMenu"
-          :router="true"
-          class="sidebar-menu"
+    <div class="detail-container">
+      <nav class="subject-section-nav" aria-label="当前学科功能">
+        <RouterLink
+          v-for="item in subjectNavigation"
+          :key="item.to"
+          :to="item.to"
+          :class="{ 'is-active': activeMenu === item.to || activeMenu.startsWith(`${item.to}/`) }"
+          :aria-current="activeMenu === item.to || activeMenu.startsWith(`${item.to}/`) ? 'page' : undefined"
         >
-          <el-menu-item :index="`/subjects/${subjectId}/resources`">
-            <el-icon><Reading /></el-icon>
-            <span>学习资源</span>
-          </el-menu-item>
-          <el-menu-item :index="`/subjects/${subjectId}/questions`">
-            <el-icon><Document /></el-icon>
-            <span>题库</span>
-          </el-menu-item>
-          <el-menu-item :index="`/subjects/${subjectId}/assistant`">
-            <el-icon><ChatDotRound /></el-icon>
-            <span>AI 助教</span>
-          </el-menu-item>
-          <el-menu-item :index="`/subjects/${subjectId}/practice`">
-            <el-icon><Edit /></el-icon>
-            <span>随机练习</span>
-          </el-menu-item>
-          <el-menu-item :index="`/subjects/${subjectId}/wrong-book`">
-            <el-icon><Warning /></el-icon>
-            <span>错题本</span>
-          </el-menu-item>
-          <el-menu-item :index="`/subjects/${subjectId}/records`">
-            <el-icon><Clock /></el-icon>
-            <span>学习记录</span>
-          </el-menu-item>
-        </el-menu>
-      </el-aside>
-
-      <!-- 内容区 -->
-      <el-main class="content-area">
-        <router-view />
-      </el-main>
-    </el-container>
+          <component :is="item.icon" :size="18" :stroke-width="1.7" aria-hidden="true" />
+          {{ item.label }}
+        </RouterLink>
+      </nav>
+      <div class="content-area"><router-view /></div>
+    </div>
   </div>
+  </LearningWorkspace>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, provide } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Reading, Document, Edit, Warning, Clock, ChatDotRound } from '@element-plus/icons-vue'
+import { BookOpen, CircleX, History, ListChecks, MessageCircle, Shuffle } from 'lucide-vue-next'
+import LearningWorkspace from '@/components/LearningWorkspace.vue'
 import { getSubjectDetail } from '@/api/subject'
 import type { SubjectVO } from '@/api/subject'
 import { GENERAL_SUBJECT_COVER, resolveSubjectVisual } from '@/utils/subjectVisual'
@@ -101,6 +78,14 @@ const coverLoadFailed = ref(false)
 provide('subjectInfo', subject)
 
 const subjectId = computed(() => Number(route.params.subjectId))
+const subjectNavigation = computed(() => [
+  { to: `/subjects/${subjectId.value}/resources`, label: '学习资源', icon: BookOpen },
+  { to: `/subjects/${subjectId.value}/questions`, label: '题库', icon: ListChecks },
+  { to: `/subjects/${subjectId.value}/assistant`, label: 'AI 助教', icon: MessageCircle },
+  { to: `/subjects/${subjectId.value}/practice`, label: '随机练习', icon: Shuffle },
+  { to: `/subjects/${subjectId.value}/wrong-book`, label: '学科错题', icon: CircleX },
+  { to: `/subjects/${subjectId.value}/records`, label: '学科记录', icon: History },
+])
 // 资源详情页归「学习资源」菜单项；套题浏览页归「题库」菜单项，保持其高亮
 const activeMenu = computed(() => {
   if (route.name === 'subject-resource-detail') {
@@ -168,7 +153,7 @@ onMounted(() => {
 
 <style scoped>
 .subject-detail-view {
-  min-height: 100vh;
+  min-height: calc(100svh - 77px);
   background: var(--bg-page);
 }
 
@@ -291,40 +276,10 @@ onMounted(() => {
   background: transparent;
 }
 
-/* ---------- 侧边栏 ---------- */
-.sidebar {
-  background: transparent;
-  border-right: 1px solid var(--border-200);
-  padding: 24px 0;
-  min-height: calc(100vh - 200px);
-}
-
-.sidebar-menu {
-  border-right: none;
-}
-
-.sidebar-menu .el-menu-item {
-  height: 48px;
-  line-height: 48px;
-  margin: 4px 12px;
-  border-radius: 8px;
-  transition: all 0.2s;
-}
-
-.sidebar-menu .el-menu-item:hover {
-  background: var(--primary-50);
-}
-
-.sidebar-menu .el-menu-item.is-active {
-  background: var(--primary-100);
-  color: var(--primary-700);
-  font-weight: 600;
-}
-
-.sidebar-menu .el-icon {
-  font-size: 18px;
-  margin-right: 8px;
-}
+.subject-section-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 12px 24px; border-bottom: 1px solid var(--border-200); background: var(--bg-surface); }
+.subject-section-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 7px; font-size: 14px; line-height: 24px; color: var(--text-500); text-decoration: none; transition: color 160ms ease, background-color 160ms ease; }
+.subject-section-nav a:hover { color: var(--primary-700); background: var(--primary-50); }
+.subject-section-nav a.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 600; }
 
 /* ---------- 内容区 ---------- */
 .content-area {
@@ -375,25 +330,6 @@ onMounted(() => {
 
   .detail-container {
     flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100% !important;
-    border-right: none;
-    border-bottom: 1px solid var(--border-200);
-    padding: 16px 0;
-    min-height: auto;
-  }
-
-  .sidebar-menu {
-    display: flex;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  .sidebar-menu .el-menu-item {
-    display: inline-flex;
-    margin: 0 8px;
   }
 
   .content-area {

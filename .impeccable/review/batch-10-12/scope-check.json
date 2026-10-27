@@ -1,0 +1,15 @@
+{
+  "owned_files": [
+    "frontend/src/views/study/RecordsView.vue",
+    "frontend/src/views/study/RecordSetDetailView.vue",
+    "frontend/src/views/settings/SecuritySettings.vue",
+    "frontend/src/components/LearningPagination.vue",
+    "frontend/src/styles/study-history.css",
+    "frontend/src/styles/learning-feedback.css",
+    "docs/CHANGELOG.md",
+    "docs/design/ui-batch-10-12-acceptance.md",
+    "Stitch设计稿/最新设计稿-完善版本/设计稿索引.md"
+  ],
+  "whitespace_and_conflict_markers": [],
+  "agents_preserved": true
+}

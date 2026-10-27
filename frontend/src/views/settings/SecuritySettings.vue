@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { BadgeCheck, CircleAlert, Mail, Smartphone } from 'lucide-vue-next'
+import { BadgeCheck, CircleAlert, Eye, EyeOff, KeyRound, Mail, ShieldCheck, Smartphone } from 'lucide-vue-next'
 import * as userApi from '@/api/user'
 import type { BindingChannel } from '@/api/user'
 import type { LoginLogVO } from '@/types/api'
 import AppButton from '@/components/AppButton.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/utils/request'
+import '@/styles/learning-feedback.css'
 
 /** 手机绑定 UI 暂隐藏（无短信供应商），后端接口保留 */
 const SHOW_PHONE_BINDING = false
@@ -20,23 +22,37 @@ const userStore = useUserStore()
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const pwdError = ref('')
 const pwdSaving = ref(false)
+const pwdField = ref<'old' | 'new' | 'confirm' | null>(null)
+const passwordVisible = reactive({ old: false, new: false, confirm: false })
+const passwordFields = [
+  { key: 'old' as const, name: 'oldPassword' as const, label: '当前密码', autocomplete: 'current-password' },
+  { key: 'new' as const, name: 'newPassword' as const, label: '新密码', autocomplete: 'new-password' },
+  { key: 'confirm' as const, name: 'confirm' as const, label: '确认新密码', autocomplete: 'new-password' },
+]
+function passwordError(message: string, field: typeof pwdField.value = null) {
+  pwdError.value = message
+  pwdField.value = field
+  void nextTick(() => document.getElementById(field ? `pwd-${field}` : 'password-error')?.focus())
+}
 
 async function changePassword() {
+  if (pwdSaving.value) return
   pwdError.value = ''
+  pwdField.value = null
   if (!pwdForm.oldPassword) {
-    pwdError.value = '请输入当前密码'
+    passwordError('请输入当前密码', 'old')
     return
   }
   if (pwdForm.newPassword.length < 12 || pwdForm.newPassword.length > 128) {
-    pwdError.value = '新密码长度需为 12-128 位'
+    passwordError('新密码长度需为 12-128 位', 'new')
     return
   }
   if (!/^[A-Za-z0-9#&_]+$/.test(pwdForm.newPassword)) {
-    pwdError.value = '仅允许字母、数字及特定字符#&_'
+    passwordError('仅允许字母、数字及特定字符#&_', 'new')
     return
   }
   if (pwdForm.newPassword !== pwdForm.confirm) {
-    pwdError.value = '两次输入的新密码不一致'
+    passwordError('两次输入的新密码不一致', 'confirm')
     return
   }
   pwdSaving.value = true
@@ -53,7 +69,9 @@ async function changePassword() {
     await router.replace('/login')
   } catch (err) {
     if (err instanceof ApiError && err.code === 40000) {
-      pwdError.value = '当前密码不正确'
+      passwordError('当前密码不正确', 'old')
+    } else {
+      passwordError(err instanceof Error ? err.message : '密码修改失败，请重试。')
     }
   } finally {
     pwdSaving.value = false
@@ -146,6 +164,7 @@ function startCountdown(s: ChannelState) {
 
 async function sendCode(channel: BindingChannel) {
   const s = states[channel]
+  if (s.sending || s.binding || s.countdown > 0) return
   s.error = ''
   const target = s.target.trim()
   if (!target) {
@@ -167,7 +186,7 @@ async function sendCode(channel: BindingChannel) {
       } else {
         s.error = err.message
       }
-    }
+    } else { s.error = '验证码发送失败，请重试。' }
   } finally {
     s.sending = false
   }
@@ -175,6 +194,7 @@ async function sendCode(channel: BindingChannel) {
 
 async function confirmBind(channel: BindingChannel) {
   const s = states[channel]
+  if (s.binding || s.sending) return
   s.error = ''
   if (!s.code.trim()) {
     s.error = '请输入验证码'
@@ -194,29 +214,29 @@ async function confirmBind(channel: BindingChannel) {
   } catch (err) {
     if (err instanceof ApiError) {
       s.error = err.code === 40003 ? '验证码错误或已失效' : err.message
-    }
+    } else { s.error = '绑定失败，请重试。' }
   } finally {
     s.binding = false
   }
 }
 
+const unbinding = ref<BindingChannel | null>(null)
 async function unbind(channel: BindingChannel, label: string) {
+  if (unbinding.value) return
+  unbinding.value = channel
+  states[channel].error = ''
   try {
-    await ElMessageBox.confirm(`解绑后将无法通过${label}找回账号，确定解绑？`, `解绑${label}`, {
-      confirmButtonText: '确定解绑',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-  } catch {
-    return
-  }
-  try {
-    const updated = await userApi.unbindAccount(channel)
-    userStore.setUser(updated)
-    ElMessage.success(`${label}已解绑`)
-  } catch {
-    // 拦截器已 Toast
-  }
+    try {
+      await ElMessageBox.confirm(`解绑后将无法通过${label}找回账号，确定解绑？`, `解绑${label}`, {
+        confirmButtonText: '确定解绑', cancelButtonText: '取消', type: 'warning', customClass: 'security-confirmation',
+      })
+    } catch { return }
+    try {
+      const updated = await userApi.unbindAccount(channel)
+      userStore.setUser(updated)
+      ElMessage.success(`${label}已解绑`)
+    } catch (err) { states[channel].error = err instanceof Error ? err.message : '解绑失败，请重试。' }
+  } finally { unbinding.value = null }
 }
 
 onUnmounted(() => {
@@ -227,6 +247,7 @@ onUnmounted(() => {
 /* ==================== 最近登录 ==================== */
 const loginLogs = ref<LoginLogVO[]>([])
 const logsLoading = ref(true)
+const logsError = ref(false)
 
 /** User-Agent 简易归纳：浏览器 · 操作系统 */
 function summarizeUa(ua: string | null): string {
@@ -240,34 +261,31 @@ function summarizeUa(ua: string | null): string {
         : /Safari\//.test(ua)
           ? 'Safari'
           : '其他浏览器'
-  const os = /Windows/.test(ua)
-    ? 'Windows'
-    : /Mac OS/.test(ua)
-      ? 'macOS'
-      : /Android/.test(ua)
-        ? 'Android'
-        : /iPhone|iPad/.test(ua)
-          ? 'iOS'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : '未知系统'
+  const os = /Windows/.test(ua) ? 'Windows'
+    : /iPhone|iPad/.test(ua) ? 'iOS'
+      : /Mac OS/.test(ua) ? 'macOS'
+        : /Android/.test(ua) ? 'Android'
+          : /Linux/.test(ua) ? 'Linux' : '未知系统'
+
   return `${browser} · ${os}`
 }
 
-onMounted(async () => {
-  try {
-    loginLogs.value = await userApi.getLoginLogs()
-  } catch {
-    // 拦截器已 Toast
-  } finally {
-    logsLoading.value = false
-  }
-})
+async function loadLogs() {
+  logsLoading.value = true
+  logsError.value = false
+  try { loginLogs.value = await userApi.getLoginLogs() }
+  catch { logsError.value = true }
+  finally { logsLoading.value = false }
+}
+onMounted(loadLogs)
 
 /* ==================== 危险区：注销账号 ==================== */
 const deleting = ref(false)
+const deleteError = ref('')
 
 async function deleteAccount() {
+  if (deleting.value) return
+  deleteError.value = ''
   let password: string
   try {
     const { value } = await ElMessageBox.prompt(
@@ -277,6 +295,7 @@ async function deleteAccount() {
         confirmButtonText: '确认注销',
         cancelButtonText: '取消',
         confirmButtonClass: 'el-button--danger',
+        customClass: 'security-confirmation',
         inputType: 'password',
         inputPlaceholder: '登录密码',
         inputValidator: (v: string) => (v ? true : '请输入密码'),
@@ -293,8 +312,8 @@ async function deleteAccount() {
     ElMessage.success('账号已注销')
     userStore.clear()
     router.replace('/login')
-  } catch {
-    // 拦截器已 Toast（密码错误等）
+  } catch (err) {
+    deleteError.value = err instanceof Error ? err.message : '注销失败，请重试。'
   } finally {
     deleting.value = false
   }
@@ -302,332 +321,102 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <div class="security-settings">
-    <header class="page-head">
-      <h1 class="page-title font-display">账号与安全</h1>
-      <p class="page-sub">密码、绑定与登录安全管理。</p>
-    </header>
-
-    <!-- 修改密码 -->
-    <section class="settings-section" aria-label="修改密码">
-      <h2 class="sec-title">修改密码</h2>
-      <p v-if="pwdError" class="ea-error-text" role="alert">{{ pwdError }}</p>
-      <form class="section-form" novalidate @submit.prevent="changePassword">
-        <div class="ea-field">
-          <label class="ea-label" for="pwd-old">当前密码</label>
-          <input id="pwd-old" v-model="pwdForm.oldPassword" class="ea-input" type="password" autocomplete="current-password" />
+  <div class="learning-page security-settings" data-testid="security-page" :data-state="logsLoading ? 'loading' : logsError ? 'partial' : 'ready'">
+    <LearningPageHeader title="账号与安全" />
+    <section class="security-section" aria-labelledby="password-heading">
+      <h2 id="password-heading" class="learning-section-title"><KeyRound :size="20" aria-hidden="true" />修改密码</h2>
+      <form class="security-password-form" novalidate :aria-busy="pwdSaving" @submit.prevent="changePassword">
+        <div v-for="field in passwordFields" :key="field.key" class="security-password-field">
+          <label :for="`pwd-${field.key}`">{{ field.label }}</label>
+          <div class="security-password-input">
+            <input :id="`pwd-${field.key}`" v-model="pwdForm[field.name]" class="ea-input" :type="passwordVisible[field.key] ? 'text' : 'password'" :autocomplete="field.autocomplete" :maxlength="field.key === 'old' ? undefined : 128" :aria-invalid="pwdField === field.key" :aria-describedby="[field.key === 'new' ? 'password-rules' : '', pwdError && (pwdField === field.key || !pwdField) ? 'password-error' : ''].filter(Boolean).join(' ') || undefined" :disabled="pwdSaving" required />
+            <button type="button" class="password-visibility" :aria-label="`${passwordVisible[field.key] ? '隐藏' : '显示'}${field.label}`" :aria-pressed="passwordVisible[field.key]" @click="passwordVisible[field.key] = !passwordVisible[field.key]"><EyeOff v-if="passwordVisible[field.key]" :size="18" aria-hidden="true" /><Eye v-else :size="18" aria-hidden="true" /></button>
+          </div>
+          <p v-if="field.key === 'new'" id="password-rules" class="security-field-help">12–128 位，仅允许字母、数字及 #&amp;_</p>
         </div>
-        <div class="ea-field">
-          <label class="ea-label" for="pwd-new">新密码</label>
-          <input id="pwd-new" v-model="pwdForm.newPassword" class="ea-input" type="password" autocomplete="new-password" placeholder="12-128 位，仅允许字母、数字及 #&_" maxlength="128" pattern="[A-Za-z0-9#&amp;_]+" />
-        </div>
-        <div class="ea-field">
-          <label class="ea-label" for="pwd-confirm">确认新密码</label>
-          <input id="pwd-confirm" v-model="pwdForm.confirm" class="ea-input" type="password" autocomplete="new-password" />
-        </div>
-        <AppButton type="submit" variant="secondary" :loading="pwdSaving">更新密码</AppButton>
+        <p v-if="pwdError" id="password-error" class="security-form-error" role="alert" tabindex="-1">{{ pwdError }}</p>
+        <AppButton type="submit" :loading="pwdSaving" data-testid="password-save">保存新密码</AppButton>
       </form>
     </section>
-
-    <!-- 账号绑定 -->
-    <section class="settings-section" aria-label="账号绑定">
-      <h2 class="sec-title">账号绑定</h2>
-      <p class="sec-sub">绑定邮箱用于账号找回，验证码将发送到您的邮箱。</p>
-      <div>
-        <article v-for="ch in channels" :key="ch.key" class="binding-row">
+    <section class="security-section" aria-labelledby="binding-heading">
+      <h2 id="binding-heading" class="learning-section-title"><Mail :size="20" aria-hidden="true" />账号绑定</h2>
+      <div class="security-binding-list learning-panel">
+        <article v-for="ch in channels" :key="ch.key" class="binding-row" :data-channel="ch.key">
           <div class="binding-main">
-            <span class="binding-icon" aria-hidden="true">
-              <component :is="ch.icon" :size="18" :stroke-width="1.75" />
-            </span>
-            <div class="binding-info">
-              <p class="binding-label">{{ ch.label }}</p>
-              <template v-if="!states[ch.key].editing">
-                <p v-if="ch.bound" class="binding-value font-mono">
-                  {{ ch.bound }}
-                  <span v-if="ch.verified" class="badge badge-ok">
-                    <BadgeCheck :size="13" :stroke-width="2" aria-hidden="true" /> 已验证
-                  </span>
-                  <span v-else class="badge badge-warn">
-                    <CircleAlert :size="13" :stroke-width="2" aria-hidden="true" /> 未验证
-                  </span>
-                </p>
-                <p v-else class="binding-value is-empty">未绑定</p>
-              </template>
-            </div>
-            <div v-if="!states[ch.key].editing" class="binding-actions">
-              <template v-if="ch.bound">
-                <button v-if="!ch.verified" type="button" class="link-btn" @click="startEdit(ch.key)">去验证</button>
-                <button type="button" class="link-btn" @click="startEdit(ch.key)">更换</button>
-                <button type="button" class="link-btn is-danger" @click="unbind(ch.key, ch.label)">解绑</button>
-              </template>
-              <AppButton v-else size="sm" variant="secondary" @click="startEdit(ch.key)">绑定</AppButton>
-            </div>
+            <component :is="ch.icon" :size="22" class="binding-icon" aria-hidden="true" />
+            <div class="binding-info"><h3>{{ ch.label }}</h3><p v-if="ch.bound" class="binding-value">{{ ch.bound }}<span class="binding-status" :class="ch.verified ? 'is-verified' : 'is-unverified'"><BadgeCheck v-if="ch.verified" :size="14" aria-hidden="true" /><CircleAlert v-else :size="14" aria-hidden="true" />{{ ch.verified ? '已验证' : '未验证' }}</span></p><p v-else class="binding-value">未绑定</p></div>
+            <div v-if="!states[ch.key].editing" class="binding-actions"><template v-if="ch.bound"><button v-if="!ch.verified" type="button" class="learning-text-link" data-testid="binding-verify" @click="startEdit(ch.key)">去验证</button><button type="button" class="learning-text-link" data-testid="binding-change" :disabled="unbinding !== null" @click="startEdit(ch.key)">更换{{ ch.label }}</button><button type="button" class="learning-text-link binding-unbind" data-testid="binding-unbind" :disabled="unbinding !== null" @click="unbind(ch.key, ch.label)">{{ unbinding === ch.key ? '处理中…' : '解绑' }}</button></template><AppButton v-else size="sm" variant="secondary" data-testid="binding-start" @click="startEdit(ch.key)">绑定{{ ch.label }}</AppButton></div>
           </div>
-
-          <form v-if="states[ch.key].editing" class="binding-form" novalidate @submit.prevent="confirmBind(ch.key)">
-            <p v-if="ch.bound && !ch.verified" class="binding-hint">
-              出于隐私保护仅显示脱敏{{ ch.label }}，请重新输入完整{{ ch.label }}完成验证。
-            </p>
-            <div class="binding-form-row">
-              <input
-                v-model="states[ch.key].target"
-                class="ea-input"
-                :type="ch.inputType"
-                :placeholder="ch.placeholder"
-                :aria-label="ch.label"
-                :disabled="states[ch.key].sent && states[ch.key].countdown > 0"
-              />
-              <AppButton
-                size="sm"
-                variant="secondary"
-                :loading="states[ch.key].sending"
-                :disabled="states[ch.key].countdown > 0"
-                @click="sendCode(ch.key)"
-              >
-                {{ states[ch.key].countdown > 0 ? `${states[ch.key].countdown}s 后重发` : states[ch.key].sent ? '重新发送' : '发送验证码' }}
-              </AppButton>
-            </div>
-            <div v-if="states[ch.key].sent" class="binding-form-row">
-              <input
-                v-model="states[ch.key].code"
-                class="ea-input code-input"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                placeholder="6 位验证码"
-                aria-label="验证码"
-              />
-              <AppButton size="sm" type="submit" :loading="states[ch.key].binding">确认绑定</AppButton>
-            </div>
-            <p v-if="states[ch.key].error" class="ea-error-text" role="alert">{{ states[ch.key].error }}</p>
-            <button type="button" class="link-btn cancel-btn" @click="cancelEdit(ch.key)">取消</button>
+          <form v-if="states[ch.key].editing" class="binding-form" novalidate :aria-busy="states[ch.key].binding || states[ch.key].sending" @submit.prevent="confirmBind(ch.key)">
+            <label :for="`binding-target-${ch.key}`">完整{{ ch.label }}地址</label>
+            <div class="binding-form-row"><input :id="`binding-target-${ch.key}`" v-model="states[ch.key].target" class="ea-input" :type="ch.inputType" :autocomplete="ch.key === 'EMAIL' ? 'email' : 'tel'" :placeholder="ch.placeholder" :aria-describedby="states[ch.key].error ? `binding-error-${ch.key}` : undefined" :disabled="states[ch.key].sent && states[ch.key].countdown > 0 || states[ch.key].binding" required /><AppButton size="sm" variant="secondary" :loading="states[ch.key].sending" :disabled="states[ch.key].countdown > 0 || states[ch.key].binding" data-testid="binding-send-code" @click="sendCode(ch.key)">{{ states[ch.key].countdown > 0 ? `${states[ch.key].countdown}s 后重发` : states[ch.key].sent ? '重新发送' : '发送验证码' }}</AppButton></div>
+            <template v-if="states[ch.key].sent"><label :for="`binding-code-${ch.key}`">验证码</label><div class="binding-form-row"><input :id="`binding-code-${ch.key}`" v-model="states[ch.key].code" class="ea-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码" :aria-describedby="states[ch.key].error ? `binding-error-${ch.key}` : undefined" :disabled="states[ch.key].binding" required /><AppButton size="sm" type="submit" :loading="states[ch.key].binding" data-testid="binding-confirm">确认绑定</AppButton></div></template>
+            <p v-if="states[ch.key].error" :id="`binding-error-${ch.key}`" class="security-form-error" role="alert">{{ states[ch.key].error }}</p>
+            <button type="button" class="learning-text-link" data-testid="binding-cancel" :disabled="states[ch.key].binding || states[ch.key].sending" @click="cancelEdit(ch.key)">取消</button>
           </form>
+          <p v-else-if="states[ch.key].error" class="security-form-error" role="alert">{{ states[ch.key].error }}</p>
         </article>
       </div>
     </section>
-
-    <!-- 最近登录 -->
-    <section class="settings-section" aria-label="最近登录">
-      <h2 class="sec-title">最近登录</h2>
-      <p class="sec-sub">最近 5 次登录记录。若发现非本人登录，请立即修改密码。</p>
-      <p v-if="logsLoading" class="logs-empty">加载中…</p>
-      <p v-else-if="loginLogs.length === 0" class="logs-empty">暂无登录记录。</p>
-      <table v-else class="logs-table">
-        <thead>
-          <tr>
-            <th>时间</th>
-            <th>IP 地址</th>
-            <th>设备</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="log in loginLogs" :key="log.id">
-            <td>{{ log.createdAt }}</td>
-            <td class="font-mono">{{ log.ip ?? '—' }}</td>
-            <td :title="log.userAgent ?? undefined">{{ summarizeUa(log.userAgent) }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <section class="security-section" aria-labelledby="login-log-heading">
+      <h2 id="login-log-heading" class="learning-section-title"><ShieldCheck :size="20" aria-hidden="true" />最近登录</h2>
+      <p v-if="logsLoading" class="security-empty" role="status">加载中…</p>
+      <div v-else-if="logsError" class="learning-error" role="alert"><span>登录记录加载失败。</span><button type="button" class="learning-button is-outline" data-testid="login-logs-retry" @click="loadLogs">重新加载</button></div>
+      <p v-else-if="!loginLogs.length" class="security-empty">暂无登录记录</p>
+      <div v-else class="security-logs-wrap learning-panel"><table class="security-logs"><caption class="security-sr-only">最近五次登录记录</caption><thead><tr><th scope="col">登录时间</th><th scope="col">IP 地址</th><th scope="col">设备</th></tr></thead><tbody><tr v-for="log in loginLogs" :key="log.id"><td><time :datetime="log.createdAt">{{ log.createdAt.replace('T', ' ') }}</time></td><td>{{ log.ip ?? '—' }}</td><td :title="log.userAgent ?? undefined">{{ summarizeUa(log.userAgent) }}</td></tr></tbody></table></div>
     </section>
-
-    <!-- 危险区 -->
-    <section class="settings-section is-last danger-zone" aria-label="危险操作">
-      <h2 class="sec-title is-danger">危险区</h2>
-      <div class="danger-row">
-        <div>
-          <p class="danger-label">注销账号</p>
-          <p class="danger-desc">注销后账号不可恢复，用户名与邮箱将被释放，学习数据不再可访问。</p>
-        </div>
-        <AppButton variant="danger" :loading="deleting" @click="deleteAccount">注销账号</AppButton>
-      </div>
-    </section>
+    <section class="security-section security-danger" aria-labelledby="delete-account-heading"><div><h2 id="delete-account-heading">注销账号</h2><p>注销后账号不可恢复，学习数据不再可访问。</p><p v-if="deleteError" class="security-form-error" role="alert">{{ deleteError }}</p></div><AppButton variant="danger" :loading="deleting" data-testid="account-delete" @click="deleteAccount">注销账号</AppButton></section>
   </div>
 </template>
 
 <style scoped>
-.page-head { margin-bottom: 28px; }
-.page-title { font-size: 26px; font-weight: 900; color: var(--text-900); }
-.page-sub { margin-top: 6px; font-size: 14px; color: var(--text-500); }
-
-.settings-section {
-  padding: 28px 0;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.settings-section:first-of-type { padding-top: 0; }
-.settings-section.is-last { border-bottom: none; }
-
-.sec-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-900);
-  margin-bottom: 16px;
-}
-
-.sec-title.is-danger { color: var(--danger-600); }
-
-.sec-sub {
-  margin: -8px 0 16px;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.section-form { max-width: 420px; }
-
-/* ---------- 绑定 ---------- */
-.binding-row { padding: 14px 0; }
-.binding-row + .binding-row { border-top: 1px dashed var(--border-200); }
-
-.binding-main {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.binding-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-50);
-  color: var(--primary-600);
-}
-
+.security-settings { --security-danger: #aa3731; --security-gold: #7a5516; max-width: 1120px; }
+html.dark .security-settings { --security-danger: var(--danger-600); --security-gold: var(--accent-700); }
+.security-section { padding-block: 28px; border-bottom: 1px solid var(--border-200); }
+.security-section:first-of-type { padding-top: 0; }
+.security-section > .learning-section-title { margin-bottom: 22px; }
+.security-password-form { display: grid; gap: 18px; max-width: 780px; }
+.security-password-field { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 24px; }
+.security-password-field > label, .binding-form > label { color: var(--text-700); font-size: 14px; }
+.security-password-input { position: relative; min-width: 0; }
+.security-password-input .ea-input { padding-right: 46px; }
+.password-visibility { display: grid; place-items: center; position: absolute; top: 3px; right: 4px; width: 38px; height: 38px; color: var(--text-500); border-radius: 5px; }
+.password-visibility:hover { color: var(--primary-700); background: var(--primary-50); }
+.security-field-help { grid-column: 2; color: var(--text-500); font-size: 12px; line-height: 1.8; }
+.security-form-error { color: var(--security-danger); font-size: 13px; line-height: 1.8; }
+.security-password-form > .security-form-error, .security-password-form > .app-btn { margin-left: 154px; justify-self: start; }
+.security-password-input input[aria-invalid='true'] { border-color: var(--security-danger); }
+.security-settings :deep(.app-btn) { border-radius: 7px; font-size: 14px; }
+html.dark .security-settings :deep(.app-btn:is(.is-primary, .is-danger)) { color: var(--ink-900); }
+.security-binding-list { padding-inline: 20px; }
+.binding-row { padding-block: 20px; }
+.binding-row + .binding-row { border-top: 1px solid var(--border-200); }
+.binding-main { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.binding-icon { color: var(--primary-700); flex-shrink: 0; }
 .binding-info { flex: 1; min-width: 0; }
-
-.binding-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-900);
-}
-
-.binding-value {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--text-700);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.binding-value.is-empty { color: var(--text-500); }
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-family: var(--font-body);
-}
-
-.badge-ok {
-  background: var(--primary-100);
-  color: var(--primary-600);
-}
-
-.badge-warn {
-  background: var(--accent-100);
-  color: var(--warning-600);
-}
-
-.binding-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
-.link-btn {
-  font-size: 13px;
-  color: var(--primary-600);
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.link-btn:hover { color: var(--primary-700); }
-.link-btn.is-danger { color: var(--danger-600); }
-
-.binding-form {
-  margin-top: 14px;
-  padding: 16px;
-  border: 1px dashed var(--border-200);
-  border-radius: var(--radius-md);
-  max-width: 480px;
-}
-
-.binding-hint {
-  margin-bottom: 10px;
-  font-size: 12px;
-  color: var(--text-500);
-}
-
-.binding-form-row {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.binding-form-row .ea-input { flex: 1; height: 38px; }
-
-.code-input {
-  font-family: var(--font-mono);
-  letter-spacing: 0.2em;
-}
-
-.cancel-btn { color: var(--text-500); }
-
-/* ---------- 最近登录 ---------- */
-.logs-empty { font-size: 13px; color: var(--text-500); }
-
-.logs-table {
-  width: 100%;
-  max-width: 640px;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.logs-table th {
-  text-align: left;
-  padding: 8px 12px 8px 0;
-  color: var(--text-500);
-  font-weight: 500;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.logs-table td {
-  padding: 10px 12px 10px 0;
-  color: var(--text-700);
-  border-bottom: 1px dashed var(--border-200);
-}
-
-.logs-table tr:last-child td { border-bottom: none; }
-
-/* ---------- 危险区 ---------- */
-.danger-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 16px;
-  border: 1px solid var(--danger-200, var(--border-200));
-  border-radius: var(--radius-md);
-}
-
-.danger-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-900);
-}
-
-.danger-desc {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-500);
-  max-width: 460px;
-}
+.binding-info h3 { font-size: 14px; color: var(--text-900); margin-bottom: 6px; }
+.binding-value { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--text-500); overflow-wrap: anywhere; }
+.binding-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.binding-status.is-verified { color: var(--success-600); }
+.binding-status.is-unverified { color: var(--security-gold); }
+.binding-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+.binding-actions button { font-size: 13px; }
+.binding-unbind { color: var(--security-danger); }
+.binding-form { display: grid; gap: 12px; max-width: 700px; margin: 22px 0 0 38px; }
+.binding-form-row { display: flex; align-items: center; gap: 12px; }
+.binding-form-row input { flex: 1; min-width: 0; }
+.binding-form .learning-text-link { justify-self: start; padding-block: 4px; }
+.security-empty { color: var(--text-500); font-size: 14px; padding-block: 16px; }
+.security-logs-wrap { overflow-x: auto; }
+.security-logs { border-collapse: collapse; text-align: left; width: 100%; font-size: 13px; }
+.security-logs :is(td, th) { padding: 14px 18px; border-bottom: 1px solid var(--border-200); white-space: nowrap; }
+.security-logs th { background: var(--bg-page); color: var(--text-500); font-size: 12px; font-weight: 500; }
+.security-logs td { color: var(--text-700); }
+.security-logs tr:last-child td { border-bottom: 0; }
+.security-danger { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; border: 0; }
+.security-danger h2 { color: var(--security-danger); font-size: 16px; margin-bottom: 10px; }
+.security-danger p { color: var(--text-500); font-size: 13px; line-height: 1.8; }
+.security-danger .security-form-error { color: var(--security-danger); margin-top: 10px; }
+.security-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) { .security-password-field { grid-template-columns: 110px minmax(0, 1fr); gap: 8px 14px; } .security-password-form > .app-btn, .security-password-form > .security-form-error { margin-left: 124px; } .binding-form { margin-left: 0; } .binding-actions { margin-left: 38px; } .security-logs { min-width: 500px; } }
 </style>

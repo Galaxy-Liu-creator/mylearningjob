@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type UploadFile } from 'element-plus'
-import { Document, Reading, Plus } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
+import { ArrowRight, BookOpen, Boxes, Code2, Cpu, Database, FileText, LayoutList, Network, Search, Settings2, Sigma } from 'lucide-vue-next'
+import LearningWorkspace from '@/components/LearningWorkspace.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import {
   createSubject,
   getSubjects,
@@ -14,9 +16,33 @@ import { uploadFile } from '@/api/file'
 import { useUserStore } from '@/stores/user'
 import { GENERAL_SUBJECT_COVER, resolveSubjectVisual } from '@/utils/subjectVisual'
 
-const router = useRouter()
 const userStore = useUserStore()
-const loading = ref(false)
+const loading = ref(true)
+const loadError = ref(false)
+const searchInput = ref('')
+const keyword = ref('')
+const activeFilter = ref('all')
+const filters = computed(() => [
+  { id: 'all', label: '全部学科', count: subjects.value.length },
+  { id: 'resources', label: '有学习资源', count: subjects.value.filter(s => s.resourceCount > 0).length },
+  { id: 'questions', label: '有练习题库', count: subjects.value.filter(s => s.questionCount > 0).length },
+])
+const visibleSubjects = computed(() => subjects.value.filter(subject => {
+  const matchesText = `${subject.name} ${subject.description ?? ''}`.toLocaleLowerCase().includes(keyword.value.toLocaleLowerCase())
+  return matchesText && (activeFilter.value === 'all' || (activeFilter.value === 'resources' ? subject.resourceCount > 0 : subject.questionCount > 0))
+}))
+const subjectIcon = (name: string) => {
+  if (/网络|通信/.test(name)) return Network
+  if (/数据库/.test(name)) return Database
+  if (/结构|工程/.test(name)) return Boxes
+  if (/系统/.test(name)) return Settings2
+  if (/组成|硬件/.test(name)) return Cpu
+  if (/数学|代数|概率|统计/.test(name)) return Sigma
+  if (/程序|编译|编程/.test(name)) return Code2
+  return BookOpen
+}
+const search = () => { keyword.value = searchInput.value.trim() }
+const resetFilters = () => { searchInput.value = ''; keyword.value = ''; activeFilter.value = 'all' }
 const subjects = ref<SubjectVO[]>([])
 const allSubjects = ref<SubjectVO[]>([])
 const failedCoverIds = ref<Set<number>>(new Set())
@@ -55,22 +81,19 @@ const handleCoverError = (subjectId: number) => {
 // 获取学科列表
 const fetchSubjects = async () => {
   loading.value = true
+  loadError.value = false
   try {
     const data = await getSubjects()
     allSubjects.value = [...data].sort((a, b) => a.sort - b.sort)
     // 普通用户只浏览启用的学科。
     subjects.value = allSubjects.value.filter(s => s.status === 1)
   } catch (error: any) {
+    loadError.value = true
     ElMessage.error(error.message || '加载学科列表失败')
     console.error('Failed to fetch subjects:', error)
   } finally {
     loading.value = false
   }
-}
-
-// 进入学科详情
-const handleCardClick = (subjectId: number) => {
-  router.push(`/subjects/${subjectId}`)
 }
 
 const openSubjectManagement = () => {
@@ -230,89 +253,58 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="subject-home-view">
-    <header class="view-header">
-      <div>
-        <h1 class="view-title">学科中心</h1>
-        <p class="view-desc">选择您要学习的学科，开始探索知识之旅</p>
-      </div>
-      <el-button v-if="userStore.isAdmin" plain :icon="Plus" @click="openSubjectManagement">
-        管理学科
-      </el-button>
-    </header>
+  <LearningWorkspace :header="false">
+  <div class="learning-page catalog-page" data-testid="subjects-page" :data-state="loading ? 'loading' : loadError ? 'error' : visibleSubjects.length ? 'ready' : 'empty'">
+    <LearningPageHeader title="学科中心">
+      <template v-if="userStore.isAdmin" #actions>
+        <el-button plain :icon="Plus" @click="openSubjectManagement">管理学科</el-button>
+      </template>
+    </LearningPageHeader>
 
-    <!-- 加载状态 -->
-    <el-row v-if="loading" class="subject-grid" :gutter="24">
-      <el-col
-        v-for="i in 6"
-        :key="i"
-        :xs="24"
-        :sm="12"
-        :md="8"
-        :lg="6"
-      >
-        <el-skeleton animated class="subject-skeleton">
-          <template #template>
-            <div class="skeleton-content">
-              <el-skeleton-item variant="image" class="skeleton-cover" />
-              <el-skeleton-item variant="h3" class="skeleton-title" />
-              <el-skeleton-item variant="text" class="skeleton-desc" />
-              <div class="skeleton-stats">
-                <el-skeleton-item variant="text" style="width: 40%" />
-                <el-skeleton-item variant="text" style="width: 40%" />
-              </div>
-            </div>
-          </template>
-        </el-skeleton>
-      </el-col>
-    </el-row>
+    <form class="catalog-search" role="search" aria-label="搜索学科" @submit.prevent="search">
+      <label class="learning-field">
+        <Search :size="20" aria-hidden="true" />
+        <input v-model="searchInput" type="search" aria-label="学科名称或简介" placeholder="搜索学科" />
+      </label>
+      <button type="submit" class="learning-button">搜索</button>
+    </form>
+    <div class="catalog-filters" role="group" aria-label="学科筛选">
+      <button v-for="filter in filters" :key="filter.id" type="button" :aria-pressed="activeFilter === filter.id" :class="{ active: activeFilter === filter.id }" @click="activeFilter = filter.id">
+        {{ filter.label }} <span>{{ loading || loadError ? '—' : filter.count }}</span>
+      </button>
+      <span v-if="keyword" class="catalog-search-result" role="status">“{{ keyword }}” · {{ visibleSubjects.length }} 个结果</span>
+    </div>
 
-    <!-- 学科列表 -->
-    <el-row v-else-if="subjects.length > 0" class="subject-grid" :gutter="24">
-      <el-col
-        v-for="subject in subjects"
-        :key="subject.id"
-        :xs="24"
-        :sm="12"
-        :md="8"
-        :lg="6"
-      >
-        <div class="subject-card" @click="handleCardClick(subject.id)">
-          <div class="subject-cover">
-            <img
-              :src="cardCover(subject)"
-              alt=""
-              aria-hidden="true"
-              class="cover-img"
-              @error="handleCoverError(subject.id)"
-            />
-            <span class="cover-name font-display">{{ subject.name }}</span>
-          </div>
-          <div class="subject-content">
-            <h3 class="subject-name">{{ subject.name }}</h3>
-            <p class="subject-description">
-              {{ subject.description || '暂无描述' }}
-            </p>
-            <div class="subject-stats">
-              <div class="stat-item">
-                <el-icon><Document /></el-icon>
-                <span>{{ subject.questionCount }} 题</span>
-              </div>
-              <div class="stat-item">
-                <el-icon><Reading /></el-icon>
-                <span>{{ subject.resourceCount }} 资源</span>
-              </div>
-            </div>
+    <div v-if="loadError" class="learning-error" role="alert">
+      <span>学科列表加载失败，请重试。</span><button type="button" class="learning-button is-outline" @click="fetchSubjects">重新加载</button>
+    </div>
+    <div v-else-if="loading" class="catalog-grid" role="status" aria-label="正在加载学科" aria-busy="true">
+      <div v-for="i in 9" :key="i" class="catalog-skeleton learning-panel"><el-skeleton :rows="3" /></div>
+    </div>
+    <div v-else-if="visibleSubjects.length" class="catalog-grid">
+      <article v-for="subject in visibleSubjects" :key="subject.id" class="catalog-card learning-panel">
+        <div class="catalog-card-main">
+          <span class="catalog-icon">
+            <img v-if="subject.coverUrl && !failedCoverIds.has(subject.id)" :src="cardCover(subject)" alt="" @error="handleCoverError(subject.id)" />
+            <component :is="subjectIcon(subject.name)" v-else :size="32" :stroke-width="1.6" aria-hidden="true" />
+          </span>
+          <div class="catalog-card-copy">
+            <h2 class="font-display"><RouterLink :to="`/subjects/${subject.id}`">{{ subject.name }}</RouterLink></h2>
+            <p v-if="subject.description">{{ subject.description }}</p>
           </div>
         </div>
-      </el-col>
-    </el-row>
-
-    <!-- 空状态 -->
-    <el-empty v-else description="暂无可用学科">
-      <template #description>
-        <p>学科正在准备中，敬请期待</p>
-      </template>
+        <div class="catalog-card-links">
+          <RouterLink :to="`/subjects/${subject.id}/resources`" :aria-label="`${subject.name}学习资源，${subject.resourceCount}篇`">
+            <FileText :size="19" aria-hidden="true" /><strong>学习资源</strong><span>{{ subject.resourceCount.toLocaleString() }} 篇</span><ArrowRight :size="14" aria-hidden="true" />
+          </RouterLink>
+          <RouterLink :to="`/subjects/${subject.id}/questions`" :aria-label="`${subject.name}题库，${subject.questionCount}题`">
+            <LayoutList :size="20" aria-hidden="true" /><strong>题库</strong><span>{{ subject.questionCount.toLocaleString() }} 题</span><ArrowRight :size="14" aria-hidden="true" />
+          </RouterLink>
+        </div>
+      </article>
+    </div>
+    <el-empty v-else :description="subjects.length ? '没有找到符合条件的学科' : '学科正在准备中，敬请期待'">
+      <button v-if="subjects.length" type="button" class="learning-button is-outline" @click="resetFilters">查看全部学科</button>
     </el-empty>
 
     <el-dialog
@@ -343,7 +335,6 @@ onMounted(() => {
         <section class="manager-editor">
           <div class="manager-editor-heading">
             <h2>{{ isCreatingSubject ? '新建学科' : '编辑学科' }}</h2>
-            <p>学科封面仅可由管理员上传、审核通过并发布后公开展示。</p>
           </div>
           <el-form label-position="top" class="manager-form">
             <el-form-item label="学科名称" required>
@@ -363,15 +354,14 @@ onMounted(() => {
           <div class="cover-management" :class="{ disabled: isCreatingSubject }">
             <div class="cover-management-heading">
               <div>
-                <h3>受控封面</h3>
-                <p>只会使用系统生成的公开图片地址；旧外链与本机路径不会被加载。</p>
+                <h3>学科封面</h3>
               </div>
               <span class="cover-state">{{ managementForm.coverUrl ? '已发布' : '使用内置封面' }}</span>
             </div>
             <img :src="managerCover" alt="当前学科封面预览" class="manager-cover-preview" @error="managerCoverFailed = true" />
             <el-form label-position="top" class="cover-operation-form">
               <el-form-item label="操作原因" required>
-                <el-input v-model="coverReason" placeholder="例如：根据课程负责人确认更新封面" maxlength="120" show-word-limit />
+                <el-input v-model="coverReason" placeholder="填写封面变更原因" maxlength="120" show-word-limit />
               </el-form-item>
               <div class="cover-actions">
                 <el-upload
@@ -410,206 +400,41 @@ onMounted(() => {
       </div>
     </el-dialog>
   </div>
+  </LearningWorkspace>
 </template>
 
 <style scoped>
-.subject-home-view {
-  max-width: 1400px;
-  min-height: calc(100svh - 68px);
-  margin: 0 auto;
-  padding: 48px 24px 64px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ---------- 页头 ---------- */
-.view-header {
-  text-align: center;
-  margin-bottom: 48px;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 20px;
-}
-
-.view-header > div {
-  grid-column: 2;
-}
-
-.view-header > .el-button {
-  grid-column: 3;
-  justify-self: end;
-}
-
-.view-title {
-  font-size: 36px;
-  font-weight: 700;
-  color: var(--text-900);
-  margin: 0 0 12px 0;
-}
-
-.view-desc {
-  font-size: 16px;
-  color: var(--text-500);
-  margin: 0;
-}
-
-.subject-grid {
-  flex: 1;
-  align-content: start;
-}
-
-/* ---------- 骨架屏 ---------- */
-.subject-skeleton {
-  min-height: 392px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: white;
-  border: 1px solid var(--border-200);
-  margin-bottom: 24px;
-}
-
-.skeleton-content {
-  padding: 0;
-}
-
-.skeleton-cover {
-  width: 100%;
-  height: clamp(184px, 15vw, 224px);
-}
-
-.skeleton-title {
-  margin: 20px 20px 12px;
-  height: 24px;
-}
-
-.skeleton-desc {
-  margin: 0 20px 16px;
-  height: 16px;
-}
-
-.skeleton-stats {
-  display: flex;
-  gap: 16px;
-  padding: 0 20px 20px;
-}
-
-/* ---------- 学科卡片 ---------- */
-.subject-card {
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 0;
-  overflow: hidden;
-  background: transparent;
-  border-bottom: 1px solid var(--border-200);
-  min-height: 392px;
-  padding-bottom: 28px;
-  margin-bottom: 24px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.subject-card:hover {
-  transform: translateY(-4px);
-}
-
-.subject-cover {
-  height: clamp(184px, 15vw, 224px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-  background: #0b2422;
-}
-
-.subject-cover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, transparent 32%, rgba(5, 21, 20, 0.88) 100%);
-}
-
-.cover-img {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  top: 0;
-  left: 0;
-  transition: transform 360ms cubic-bezier(0.215, 0.61, 0.355, 1);
-}
-
-.subject-card:hover .cover-img {
-  transform: scale(1.035);
-}
-
-.cover-name {
-  position: absolute;
-  z-index: 2;
-  left: 18px;
-  right: 18px;
-  bottom: 14px;
-  color: #f2f7f5;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
-}
-
-.subject-content {
-  min-height: 140px;
-  padding: 22px 20px 20px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.subject-name {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-900);
-  margin: 0 0 8px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.subject-description {
-  font-size: 14px;
-  color: var(--text-500);
-  margin: 0 0 16px 0;
-  flex: 1;
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.subject-stats {
-  display: flex;
-  gap: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-200);
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-.stat-item .el-icon {
-  font-size: 16px;
-  color: var(--text-500);
-}
+.catalog-search { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; margin-bottom: 20px; }
+.catalog-search .learning-field { min-height: 46px; }
+.catalog-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
+.catalog-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-width: 156px; min-height: 46px; padding: 10px 22px; background: var(--bg-page); color: var(--text-700); border: 1px solid transparent; border-radius: 6px; font-size: 14px; transition: background-color 160ms ease, color 160ms ease; }
+.catalog-filters button:hover { border-color: var(--primary-500); }
+.catalog-filters button.active { background: var(--primary-600); color: white; font-weight: 600; }
+.catalog-filters button span { font: 12px var(--font-mono); }
+html.dark .catalog-filters button.active { color: var(--ink-900); }
+.catalog-search-result { color: var(--text-500); font-size: 13px; overflow-wrap: anywhere; }
+.catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.catalog-card { display: flex; flex-direction: column; min-width: 0; padding: 20px 18px 0; transition: border-color 160ms ease; }
+.catalog-card:hover { border-color: var(--primary-500); }
+.catalog-card-main { display: flex; gap: 16px; flex: 1; padding-bottom: 20px; }
+.catalog-icon { width: 60px; height: 60px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--primary-50); color: var(--primary-700); overflow: hidden; }
+.catalog-icon img { width: 100%; height: 100%; object-fit: cover; }
+.catalog-card-copy { min-width: 0; }
+.catalog-card-copy h2 { font-size: 20px; line-height: 1.5; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
+.catalog-card-copy h2 a { color: var(--text-900); text-decoration: none; }
+.catalog-card-copy h2 a:hover { color: var(--primary-700); }
+.catalog-card-copy p { color: var(--text-500); font-size: 13px; line-height: 1.8; }
+.catalog-card-links { display: grid; grid-template-columns: 1.1fr 1fr; border-top: 1px solid var(--border-200); margin-top: auto; padding-block: 12px; }
+.catalog-card-links a { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--primary-700); font-size: 12px; text-decoration: none; min-width: 0; padding-block: 2px; }
+.catalog-card-links a + a { border-left: 1px solid var(--border-200); margin-left: 12px; padding-left: 12px; }
+.catalog-card-links a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.catalog-card-links strong { font-weight: 500; white-space: nowrap; }
+.catalog-card-links span { color: var(--text-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.catalog-card-links svg { flex-shrink: 0; }
+.catalog-skeleton { padding: 24px; min-height: 180px; }
+@media (max-width: 1380px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1700px) { .catalog-card { padding: 24px 22px 0; } .catalog-card-links a { font-size: 14px; } .catalog-card-copy p { font-size: 14px; } }
+@media (max-width: 760px) { .catalog-grid { grid-template-columns: minmax(0, 1fr); } .catalog-filters button { min-width: auto; padding-inline: 16px; gap: 10px; } }
 
 /* ---------- 管理学科 ---------- */
 .subject-manager {
@@ -740,69 +565,10 @@ onMounted(() => {
   overflow-wrap: anywhere;
 }
 
-/* ---------- 响应式 ---------- */
-@media (max-width: 1024px) {
-  .subject-home-view {
-    padding: 36px 16px 48px;
-  }
-
-  .subject-cover,
-  .skeleton-cover { height: 184px; }
-}
-
-@media (max-width: 768px) {
-  .subject-home-view {
-    min-height: auto;
-    padding: 24px 16px 40px;
-  }
-
-  .view-header {
-    margin-bottom: 32px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .view-title {
-    font-size: 28px;
-  }
-
-  .view-desc {
-    font-size: 14px;
-  }
-
-  .subject-cover,
-  .skeleton-cover {
-    height: 160px;
-  }
-
-  .subject-card,
-  .subject-skeleton { min-height: 0; }
-
-  .subject-manager {
-    grid-template-columns: 1fr;
-  }
-
-  .manager-subject-list {
-    max-height: 190px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-200);
-  }
-
-  .manager-editor {
-    padding: 20px 16px 24px;
-  }
-
-  .cover-management-heading {
-    flex-direction: column;
-  }
-
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .subject-card,
-  .cover-img { transition: none; }
-  .subject-card:hover { transform: none; }
-  .subject-card:hover .cover-img { transform: none; }
+@media (max-width: 760px) {
+  .subject-manager { grid-template-columns: 1fr; }
+  .manager-subject-list { max-height: 190px; border-right: 0; border-bottom: 1px solid var(--border-200); }
+  .manager-editor { padding: 20px 16px 24px; }
+  .cover-management-heading { flex-direction: column; }
 }
 </style>

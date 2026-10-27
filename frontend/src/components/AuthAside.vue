@@ -1,287 +1,77 @@
 <script setup lang="ts">
-import { BookOpenCheck, ChartLine, GraduationCap, RotateCcw } from 'lucide-vue-next'
+import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { BookOpen, ChartNoAxesCombined, GraduationCap, Sparkles } from 'lucide-vue-next'
+import { useAmbientMotion } from '@/composables/useAmbientMotion'
 
-withDefaults(
-  defineProps<{
-    /** 衬线大引言，每个元素为一行（两行内） */
-    quoteLines: string[]
-    /** 引言出处 / 署名 */
-    source: string
-    /** 背景光晕：teal=青绿（登录），gold=金铜（注册） */
-    tone?: 'teal' | 'gold'
-  }>(),
-  { tone: 'teal' },
-)
-
+const root = ref<HTMLElement | null>(null)
+const { motionActive } = useAmbientMotion(root)
 const features = [
-  { icon: BookOpenCheck, text: '千题题库 · 智能判分' },
-  { icon: RotateCcw, text: '错题自动归档 · 循环巩固' },
-  { icon: ChartLine, text: '学习数据全程可视化' },
+  { icon: BookOpen, title: '系统化学习资源', detail: '从学科到章节，让知识逐步成体系。' },
+  { icon: Sparkles, title: '智能学习工具', detail: '借助 AI 梳理思路，深入理解每一题。' },
+  { icon: ChartNoAxesCombined, title: '看得见的成长', detail: '记录练习与错题，让每一次积累都有迹可循。' },
 ]
 </script>
 
 <template>
-  <aside class="auth-aside" :class="`tone-${tone}`">
-    <div class="aside-texture" aria-hidden="true" />
-
-    <!-- 装饰层：虚线圆环轨道（呼应落地页虚线流动意象） -->
-    <svg class="orbit orbit-tr" viewBox="0 0 440 440" aria-hidden="true">
-      <circle class="orbit-ring ring-a" cx="220" cy="220" r="206" pathLength="360" />
-      <circle class="orbit-ring ring-b" cx="220" cy="220" r="152" pathLength="360" />
-    </svg>
-    <svg class="orbit orbit-bl" viewBox="0 0 360 360" aria-hidden="true">
-      <circle class="orbit-ring ring-a" cx="180" cy="180" r="168" pathLength="360" />
-      <circle class="orbit-ring ring-c" cx="180" cy="180" r="120" pathLength="360" />
-    </svg>
-
-    <div class="aside-vignette" aria-hidden="true" />
-
+  <aside ref="root" class="auth-aside" :class="{ 'is-active': motionActive }" aria-label="精英学院学习介绍">
+    <img class="aside-library" src="/entry-art/library-light.png" alt="" width="1086" height="1448" />
+    <img class="aside-campus" src="/entry-art/campus-watercolor.png" alt="" width="1536" height="1024" />
+    <div class="aside-wash" aria-hidden="true" />
+    <RouterLink to="/" class="aside-brand" aria-label="精英学院首页">
+      <span><GraduationCap :size="25" :stroke-width="1.6" aria-hidden="true" /></span>
+      <strong class="font-display">精英学院</strong><small>EliteAcademy</small>
+    </RouterLink>
     <div class="aside-content">
-      <!-- ① 品牌区 -->
-      <div class="aside-brand">
-        <span class="aside-brand-mark" aria-hidden="true">
-          <GraduationCap :size="22" :stroke-width="1.75" />
-        </span>
-        <span class="aside-brand-text">
-          <span class="aside-brand-name font-display">精英学院</span>
-          <span class="aside-brand-claim">以学术的克制，成就专业的深度</span>
-        </span>
-      </div>
-
-      <!-- ② 衬线大引言 + 署名 -->
-      <blockquote class="aside-quote-block">
-        <p class="aside-quote font-display">
-          <template v-for="(line, index) in quoteLines" :key="index">
-            {{ line }}<br v-if="index < quoteLines.length - 1" />
-          </template>
-        </p>
-        <p class="aside-source">—— {{ source }}</p>
-      </blockquote>
-
-      <!-- ③ 特性条目 -->
+      <p class="aside-eyebrow">LEARN // GROW // ACHIEVE</p>
+      <h2 class="aside-title font-display">让知识，<br />成为更好的自己。</h2>
+      <div class="aside-rule" aria-hidden="true" />
+      <p class="aside-intro">在知识的世界里持续前行，<br />让每一步探索，都成为成长的力量。</p>
       <ul class="aside-features">
-        <li v-for="feature in features" :key="feature.text" class="aside-feature">
-          <span class="feature-icon" aria-hidden="true">
-            <component :is="feature.icon" :size="18" :stroke-width="1.75" />
-          </span>
-          <span class="feature-text">{{ feature.text }}</span>
+        <li v-for="(feature, index) in features" :key="feature.title">
+          <span class="aside-feature-icon" :style="{ '--icon-delay': `${index * -3}s` }"><component :is="feature.icon" :size="25" :stroke-width="1.6" aria-hidden="true" /></span>
+          <div><h3>{{ feature.title }}</h3><p>{{ feature.detail }}</p></div>
         </li>
       </ul>
-
-      <!-- ⑤ 版权 -->
-      <p class="aside-copyright">© 2026 精英学院 EliteAcademy</p>
+      <p class="aside-signoff">KNOWLEDGE · DISCIPLINE · A BRIGHTER TOMORROW</p>
     </div>
   </aside>
 </template>
 
 <style scoped>
-.auth-aside {
-  position: relative;
-  flex: 0 0 50%;
-  width: 50%;
-  color: var(--on-dark);
-  overflow: hidden;
-}
-
-.tone-teal {
-  background:
-    linear-gradient(180deg, rgba(11, 36, 34, 0.5), rgba(11, 36, 34, 0.94)),
-    radial-gradient(900px 480px at 70% 10%, rgba(42, 128, 116, 0.55), transparent 70%),
-    var(--ink-900);
-}
-
-.tone-gold {
-  background:
-    linear-gradient(180deg, rgba(11, 36, 34, 0.5), rgba(11, 36, 34, 0.94)),
-    radial-gradient(900px 480px at 30% 14%, rgba(201, 152, 69, 0.28), transparent 70%),
-    var(--ink-900);
-}
-
-.aside-texture {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(90deg, rgba(242, 247, 245, 0.05) 0 2px, transparent 2px 92px),
-    radial-gradient(560px 300px at 50% -80px, rgba(242, 247, 245, 0.06), transparent 70%);
-  pointer-events: none;
-}
-
-/* ---- 虚线圆环轨道：pathLength 归一化为 360，dashoffset 流动一周无缝循环 ---- */
-.orbit {
-  position: absolute;
-  pointer-events: none;
-}
-
-.orbit-tr {
-  top: -150px;
-  right: -130px;
-  width: 440px;
-  height: 440px;
-}
-
-.orbit-bl {
-  bottom: -130px;
-  left: -110px;
-  width: 360px;
-  height: 360px;
-}
-
-.orbit-ring {
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.ring-a {
-  stroke: rgba(255, 255, 255, 0.16);
-  stroke-dasharray: 3 9;
-  animation: ea-orbit 10s linear infinite;
-}
-
-.ring-b {
-  stroke: var(--primary-500);
-  stroke-opacity: 0.5;
-  stroke-dasharray: 5 10;
-  animation: ea-orbit 7s linear infinite reverse;
-}
-
-.ring-c {
-  stroke: var(--accent-500);
-  stroke-opacity: 0.38;
-  stroke-dasharray: 5 10;
-  animation: ea-orbit 8s linear infinite reverse;
-}
-
-@keyframes ea-orbit {
-  to {
-    stroke-dashoffset: -360;
-  }
-}
-
-/* ---- 渐变 vignette：保证上下文字可读 ---- */
-.aside-vignette {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(11, 36, 34, 0.4),
-    transparent 28%,
-    transparent 58%,
-    rgba(11, 36, 34, 0.62)
-  );
-  pointer-events: none;
-}
-
-/* ---- 内容层 ---- */
-.aside-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 56px 64px 36px;
-}
-
-.aside-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.aside-brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--accent-500);
-}
-
-.aside-brand-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.aside-brand-name {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 900;
-  color: var(--on-dark);
-}
-
-.aside-brand-claim {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--on-dark-muted);
-}
-
-.aside-quote-block {
-  margin-top: auto;
-}
-
-.aside-quote {
-  font-size: 32px;
-  line-height: 1.55;
-  font-weight: 700;
-  color: var(--on-dark);
-}
-
-.aside-source {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--on-dark-muted);
-}
-
-.aside-features {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin-top: 44px;
-}
-
-.aside-feature {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.feature-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--on-dark);
-}
-
-.feature-text {
-  font-size: 15px;
-  letter-spacing: 0.01em;
-  color: var(--on-dark);
-}
-
-.aside-copyright {
-  margin-top: auto;
-  padding-top: 40px;
-  font-size: 12px;
-  color: var(--on-dark-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .orbit-ring {
-    animation: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .auth-aside {
-    display: none;
-  }
-}
+.auth-aside { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 0; height: 100%; background: #edf4f2; }
+.aside-library { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; object-fit: cover; object-position: 65% center; opacity: .35; }
+.aside-campus { position: absolute; z-index: -2; bottom: -2px; left: 0; width: 100%; height: auto; opacity: .62; }
+.aside-wash { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #edf4f2 0%, #edf4f2ed 22%, #edf4f2ba 62%, #edf4f240 100%); }
+.aside-brand { position: absolute; top: 30px; left: clamp(32px, 5vw, 80px); display: flex; align-items: center; gap: 12px; color: #173b32; text-decoration: none; }
+.aside-brand > span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #bdcec6; border-radius: 12px; }
+.aside-brand strong { font-size: 23px; }
+.aside-brand small { color: #536f68; font: 500 11px/1.5 var(--font-mono); }
+.aside-brand:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 6px; }
+.aside-content { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 114px clamp(32px, 6.5vw, 104px) 68px; }
+.aside-eyebrow { margin-bottom: 22px; color: #456b63; font: 600 10px/1.9 var(--font-mono); letter-spacing: .19em; }
+.aside-title { color: #142c27; font-size: clamp(31px, 3.55vw, 56px); line-height: 1.45; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.aside-rule { flex-shrink: 0; width: 34px; height: 2px; margin-top: 22px; background: #b78a35; }
+.aside-intro { margin-top: 22px; font-size: clamp(14px, 1.25vw, 18px); line-height: 1.9; color: #47655b; }
+.aside-features { display: grid; gap: 23px; margin-top: 30px; list-style: none; }
+.aside-features li { display: flex; align-items: center; gap: 17px; }
+.aside-feature-icon { position: relative; isolation: isolate; display: grid; flex: 0 0 53px; width: 53px; height: 53px; place-items: center; border-radius: 50%; color: #175c53; background: #e0ebe5; }
+.aside-feature-icon::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(from 0deg, #77b6a1, #e7d6a7 24%, #87c5ad 50%, #d4af63 75%, #77b6a1); mask: radial-gradient(transparent 64%, #000 66%); animation: icon-colour 10s linear infinite; animation-delay: var(--icon-delay); animation-play-state: paused; }
+.aside-feature-icon svg { position: relative; }
+.aside-features h3 { margin-bottom: 4px; color: #213c35; font-size: 15px; font-weight: 650; line-height: 1.6; }
+.aside-features p { color: #49685d; font-size: 13px; line-height: 1.8; }
+.aside-signoff { margin-top: 37px; font: 500 8px/2 var(--font-mono); letter-spacing: .13em; color: #476d5d; }
+.is-active .aside-feature-icon::before { animation-play-state: running; }
+html.dark .auth-aside { background: var(--primary-50); }
+html.dark .aside-library { opacity: .15; }
+html.dark .aside-campus { opacity: .25; }
+html.dark .aside-wash { background: linear-gradient(90deg, var(--primary-50), #12312c8c); }
+html.dark .aside-brand, html.dark .aside-title, html.dark .aside-features h3 { color: var(--text-900); }
+html.dark .aside-brand small, html.dark .aside-eyebrow, html.dark .aside-intro, html.dark .aside-features p, html.dark .aside-signoff { color: var(--text-700); }
+html.dark .aside-feature-icon { color: var(--primary-600); background: var(--primary-100); }
+@keyframes icon-colour { to { transform: rotate(360deg); } }
+@media (max-width: 1050px) { .aside-brand small { display: none; } .aside-content { padding-inline: 36px; } .aside-title { font-size: clamp(29px, 3.55vw, 38px); } .aside-features li { gap: 13px; } .aside-features p { font-size: 12px; } .aside-signoff { letter-spacing: .04em; } }
+@media (max-height: 740px) { .aside-content { padding-top: 94px; padding-bottom: 28px; } .aside-eyebrow { margin-bottom: 12px; } .aside-title { font-size: clamp(29px, 3vw, 43px); line-height: 1.35; } .aside-rule { margin-top: 15px; } .aside-intro { margin-top: 15px; font-size: 14px; } .aside-features { margin-top: 22px; gap: 15px; } .aside-signoff { margin-top: 20px; } }
+@media (max-height: 560px) { .aside-content { height: calc(100% - 88px); margin-top: 88px; padding: 18px 32px 28px; justify-content: flex-start; overflow-y: auto; } .aside-content > * { flex-shrink: 0; } .aside-brand { top: 22px; } }
+@media (prefers-reduced-motion: reduce) { .aside-feature-icon::before { animation: none; } }
 </style>

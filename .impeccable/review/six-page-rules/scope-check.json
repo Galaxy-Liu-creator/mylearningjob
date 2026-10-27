@@ -1,0 +1,18 @@
+{
+  "changed_files": [
+    "frontend/src/components/LearningPageHeader.vue",
+    "frontend/src/views/subject/SubjectHomeView.vue",
+    "frontend/src/views/study/DashboardView.vue",
+    "frontend/src/views/study/FavoritesView.vue",
+    "frontend/src/views/study/WrongBookView.vue",
+    "frontend/src/views/study/WrongSetDetailView.vue",
+    "frontend/src/views/study/ReviewView.vue",
+    "frontend/src/styles/learning-workspace.css",
+    "frontend/src/styles/revision-workspace.css",
+    "docs/CHANGELOG.md",
+    "docs/design/ui-six-page-rules-acceptance.md",
+    "Stitch设计稿/最新设计稿-完善版本/设计稿索引.md"
+  ],
+  "whitespace_and_conflict_markers": [],
+  "agents_preserved": true
+}

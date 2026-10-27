@@ -1,0 +1,59 @@
+{
+  "checks": [
+    {
+      "name": "Favorites: removing final item on last page returns to previous page",
+      "passed": true
+    },
+    {
+      "name": "Changed table and flat question labels fit all five desktop viewports",
+      "passed": true
+    },
+    {
+      "name": "Wrong book: zoomed table supports keyboard access to clipped action",
+      "passed": true
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "favorites",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "wrong-book",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "wrong-set",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "review",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "favorites",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "wrong-book",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "wrong-set",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "review",
+      "theme": "dark",
+      "violations": []
+    }
+  ],
+  "pageErrors": []
+}

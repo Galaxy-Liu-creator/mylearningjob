@@ -1,0 +1,1286 @@
+{
+  "fixture": "isolated local mock API",
+  "checks": [
+    {
+      "name": "Uniform user sidebar /subjects",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/dashboard",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/favorites",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/wrong-book",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/wrong-book/set/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/review",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/records",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /study/records/set/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /settings/profile",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /settings/security",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /settings/preference",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /import/upload",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /import/1/preview",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/resources",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/resources/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/questions",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/sets/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/assistant",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/practice",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/wrong-book",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/wrong-book/set/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/records",
+      "passed": true
+    },
+    {
+      "name": "Uniform user sidebar /subjects/1/records/set/1",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /admin/dashboard",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /admin/questions",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /admin/categories",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /admin/question-sets",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /admin/users",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /study/dashboard",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /subjects",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /import/upload",
+      "passed": true
+    },
+    {
+      "name": "Uniform admin sidebar /settings/profile",
+      "passed": true
+    },
+    {
+      "name": "Regular user admin route protection retained",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subjects 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar dashboard 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar favorites 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar upload 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar profile 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subject-resources 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar admin 1024",
+      "passed": true
+    },
+    {
+      "name": "Admin selected menu accessible 1024",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subjects 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar dashboard 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar favorites 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar upload 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar profile 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subject-resources 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar admin 1440",
+      "passed": true
+    },
+    {
+      "name": "Admin selected menu accessible 1440",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subjects 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar dashboard 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar favorites 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar upload 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar profile 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subject-resources 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar admin 1920",
+      "passed": true
+    },
+    {
+      "name": "Admin selected menu accessible 1920",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subjects short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar dashboard short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar favorites short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar upload short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar profile short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subject-resources short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar admin short",
+      "passed": true
+    },
+    {
+      "name": "Admin selected menu accessible short",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subjects zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar dashboard zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar favorites zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar upload zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar profile zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar subject-resources zoom200",
+      "passed": true
+    },
+    {
+      "name": "Desktop sidebar admin zoom200",
+      "passed": true
+    },
+    {
+      "name": "Admin selected menu accessible zoom200",
+      "passed": true
+    },
+    {
+      "name": "Subject function tabs preserve destinations and highlight",
+      "passed": true
+    },
+    {
+      "name": "Cross-section links use one shared menu",
+      "passed": true
+    },
+    {
+      "name": "Sidebar keyboard focus remains visible after scrolling",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion disables sidebar transitions",
+      "passed": true
+    }
+  ],
+  "metrics": [
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/wrong-book",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/wrong-book/set/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/review",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/records",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/records/set/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/security",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/preference",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/1/preview",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/questions",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/sets/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/assistant",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/practice",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/wrong-book",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/wrong-book/set/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/records",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/records/set/1",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/dashboard",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/questions",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/categories",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/question-sets",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 220,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 16px",
+      "linkHeight": 44,
+      "gap": "14px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 184,
+      "top": 77,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 12px",
+      "linkHeight": 44,
+      "gap": "10px",
+      "font": "14px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/dashboard",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/study/favorites",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/import/upload",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/settings/profile",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/subjects/1/resources",
+      "isAdmin": false,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    },
+    {
+      "route": "/admin/users",
+      "isAdmin": true,
+      "width": 156,
+      "top": 69,
+      "bg": "color(srgb 0.977059 0.982157 0.979608)",
+      "border": "1px solid rgb(226, 233, 231)",
+      "padding": "28px 8px",
+      "linkHeight": 44,
+      "gap": "8px",
+      "font": "13px",
+      "radius": "8px",
+      "iconSize": 19
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "subjects",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "upload",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "profile",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "subjects",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "upload",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "profile",
+      "theme": "dark",
+      "violations": []
+    }
+  ],
+  "pageErrors": []
+}

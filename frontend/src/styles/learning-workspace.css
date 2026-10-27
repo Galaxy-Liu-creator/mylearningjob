@@ -1,0 +1,51 @@
+.learning-workspace {
+  --text-500: #58716b;
+  --workspace-sidebar-width: 220px;
+  --workspace-gold: #90641e;
+  min-height: calc(100svh - 77px);
+  color: var(--text-700);
+  background: var(--bg-surface);
+  scrollbar-color: var(--border-200) var(--bg-surface);
+}
+html.dark .learning-workspace { --text-500: #9ab1aa; --workspace-gold: #e0bd77; }
+.learning-workspace > .entry-header { position: sticky; top: 0; z-index: 20; }
+.learning-workspace .entry-nav a.router-link-active { color: var(--primary-700); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 27px; }
+.learning-workspace-body { display: flex; align-items: stretch; min-height: calc(100svh - 77px); }
+.learning-workspace-content { min-width: 0; flex: 1; padding: 32px clamp(24px, 2.7vw, 48px) 48px; }
+.learning-workspace.is-flush .learning-workspace-content { padding: 0; }
+.learning-page { width: 100%; max-width: 1480px; margin-inline: auto; }
+.learning-page-head { margin-bottom: 26px; }
+.learning-title { font: 800 clamp(30px, 2.7vw, 40px)/1.35 var(--font-display); color: var(--text-900); letter-spacing: -.025em; text-wrap: balance; }
+.learning-panel { border: 1px solid var(--border-200); border-radius: 8px; background: var(--bg-surface); }
+.learning-section-title { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.6; font-weight: 700; color: var(--text-900); }
+.learning-section-title > svg { flex-shrink: 0; color: var(--primary-600); }
+.learning-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; padding: 9px 22px; border: 1px solid var(--primary-600); border-radius: 7px; background: var(--primary-600); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease; }
+.learning-button:hover:not(:disabled) { background: var(--primary-700); border-color: var(--primary-700); }
+.learning-button.is-outline { border-color: var(--border-200); background: var(--bg-surface); color: var(--primary-700); }
+.learning-button.is-outline:hover:not(:disabled) { background: var(--primary-50); border-color: var(--primary-500); }
+.learning-button:disabled { opacity: .55; cursor: wait; }
+html.dark .learning-button:not(.is-outline) { color: var(--ink-900); }
+.learning-text-link { display: inline-flex; align-items: center; gap: 10px; color: var(--text-500); font-size: 13px; text-decoration: none; }
+.learning-text-link:hover { color: var(--primary-700); }
+.learning-error { margin-bottom: 24px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; border: 1px solid var(--danger-200); border-radius: 8px; background: var(--danger-50); color: var(--danger-600); font-size: 14px; }
+.learning-field { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--border-200); border-radius: 7px; background: var(--bg-surface); color: var(--text-500); }
+.learning-field:focus-within { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+.learning-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-900); font: inherit; font-size: 14px; caret-color: var(--primary-600); }
+.learning-field input::placeholder { color: var(--text-500); opacity: 1; }
+.learning-workspace :is(a, button, select, summary, input[type='checkbox']):focus-visible { outline: 2px solid var(--primary-600); outline-offset: 4px; }
+.learning-workspace ::selection { background: var(--primary-100); color: var(--text-900); }
+@media (max-width: 1180px) {
+  .learning-workspace { --workspace-sidebar-width: 184px; }
+  .learning-workspace-content { padding: 28px 24px 40px; }
+}
+/* Smaller desktop windows and browser zoom retain every navigation and action. */
+@media (max-width: 880px) {
+  .learning-workspace { --workspace-sidebar-width: 156px; }
+  .learning-workspace-content { padding: 24px 18px 36px; }
+}
+@media (max-width: 620px) {
+  .learning-workspace-body { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .learning-workspace *, .learning-workspace *::before, .learning-workspace *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

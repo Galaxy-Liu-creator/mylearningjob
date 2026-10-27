@@ -1,0 +1,306 @@
+{
+  "environment": "Isolated localhost API fixtures; no backend changes",
+  "viewports": [
+    {
+      "label": "subjects-1024",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "dashboard-1024",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "favorites-1024",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "subjects-1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "bodyScroll": 1440,
+      "outside": []
+    },
+    {
+      "label": "dashboard-1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "bodyScroll": 1440,
+      "outside": []
+    },
+    {
+      "label": "favorites-1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "bodyScroll": 1440,
+      "outside": []
+    },
+    {
+      "label": "subjects-1920",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "bodyScroll": 1920,
+      "outside": []
+    },
+    {
+      "label": "dashboard-1920",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "bodyScroll": 1920,
+      "outside": []
+    },
+    {
+      "label": "favorites-1920",
+      "width": 1920,
+      "scrollWidth": 1920,
+      "bodyScroll": 1920,
+      "outside": []
+    },
+    {
+      "label": "subjects-short",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "dashboard-short",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "favorites-short",
+      "width": 1024,
+      "scrollWidth": 1024,
+      "bodyScroll": 1024,
+      "outside": []
+    },
+    {
+      "label": "subjects-zoom200",
+      "width": 720,
+      "scrollWidth": 720,
+      "bodyScroll": 720,
+      "outside": []
+    },
+    {
+      "label": "dashboard-zoom200",
+      "width": 720,
+      "scrollWidth": 720,
+      "bodyScroll": 720,
+      "outside": []
+    },
+    {
+      "label": "favorites-zoom200",
+      "width": 720,
+      "scrollWidth": 720,
+      "bodyScroll": 720,
+      "outside": []
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "subjects",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "dashboard",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "favorites",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "subjects",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "dashboard",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "favorites",
+      "theme": "dark",
+      "violations": []
+    }
+  ],
+  "checks": [
+    {
+      "name": "subjects 1024x768 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "dashboard 1024x768 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "favorites 1024x768 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "subjects 1440x900 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "dashboard 1440x900 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "favorites 1440x900 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "subjects 1920x1080 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "dashboard 1920x1080 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "favorites 1920x1080 desktop fit",
+      "passed": true
+    },
+    {
+      "name": "subjects short fit",
+      "passed": true
+    },
+    {
+      "name": "dashboard short fit",
+      "passed": true
+    },
+    {
+      "name": "favorites short fit",
+      "passed": true
+    },
+    {
+      "name": "subjects zoom200 fit",
+      "passed": true
+    },
+    {
+      "name": "dashboard zoom200 fit",
+      "passed": true
+    },
+    {
+      "name": "favorites zoom200 fit",
+      "passed": true
+    },
+    {
+      "name": "Catalog enabled subjects and direct destinations",
+      "passed": true
+    },
+    {
+      "name": "Catalog Enter search and empty reset",
+      "passed": true
+    },
+    {
+      "name": "Catalog resource filter counts",
+      "passed": true
+    },
+    {
+      "name": "Catalog API failure and retry",
+      "passed": true
+    },
+    {
+      "name": "Catalog API empty state",
+      "passed": true
+    },
+    {
+      "name": "Dashboard real stats and daily goal",
+      "passed": true
+    },
+    {
+      "name": "Dashboard 30 day data and accessible table",
+      "passed": true
+    },
+    {
+      "name": "Dashboard isolated API failure remains actionable",
+      "passed": true
+    },
+    {
+      "name": "Dashboard zero state",
+      "passed": true
+    },
+    {
+      "name": "Favorites type filter and clear",
+      "passed": true
+    },
+    {
+      "name": "Favorites category filter",
+      "passed": true
+    },
+    {
+      "name": "Favorites search no match and clear",
+      "passed": true
+    },
+    {
+      "name": "Favorites time sorting",
+      "passed": true
+    },
+    {
+      "name": "Favorites pagination and view mode detail",
+      "passed": true
+    },
+    {
+      "name": "Favorites detail failure and retry",
+      "passed": true
+    },
+    {
+      "name": "Favorites remove failure retains item",
+      "passed": true
+    },
+    {
+      "name": "Favorites successful removal refreshes total",
+      "passed": true
+    },
+    {
+      "name": "Favorites API failure and retry",
+      "passed": true
+    },
+    {
+      "name": "Favorites empty state",
+      "passed": true
+    },
+    {
+      "name": "Favorites redo begins practice without answer in request",
+      "passed": true
+    },
+    {
+      "name": "Dashboard practice begins real store session",
+      "passed": true
+    },
+    {
+      "name": "Admin subject management remains available and scrollable",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion disables transitions and chart animation",
+      "passed": true
+    },
+    {
+      "name": "Keyboard focus is visible",
+      "passed": true
+    },
+    {
+      "name": "Favorites removing last page item returns to previous page",
+      "passed": true
+    }
+  ],
+  "consoleErrors": [],
+  "recheckNote": "Three fixture-dependent cases rerun with a reset API fixture; previous failures are preserved in browser-checks-round2.json. No UI code changes after the second visual pass."
+}

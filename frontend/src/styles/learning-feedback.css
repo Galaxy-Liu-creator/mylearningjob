@@ -1,0 +1,13 @@
+body:has(.history-surface, .security-settings) { --learning-feedback-danger: #aa3731; --learning-feedback-gold: #7a5516; }
+html.dark body:has(.history-surface, .security-settings) { --learning-feedback-danger: var(--danger-600); --learning-feedback-gold: var(--accent-700); }
+body:has(.history-surface, .security-settings) .el-message--error { --el-message-text-color: var(--learning-feedback-danger); --el-message-bg-color: var(--danger-50); --el-message-border-color: var(--danger-200); }
+body:has(.history-surface, .security-settings) .el-message--success { --el-message-text-color: var(--success-600); --el-message-bg-color: var(--success-50); --el-message-border-color: var(--border-200); }
+body:has(.history-surface, .security-settings) .el-message--warning { --el-message-text-color: var(--learning-feedback-gold); --el-message-bg-color: var(--accent-100); --el-message-border-color: var(--border-200); }
+body:has(.history-surface, .security-settings) .el-message--info { --el-message-text-color: var(--primary-700); --el-message-bg-color: var(--primary-50); --el-message-border-color: var(--border-200); }
+.security-confirmation { --security-dialog-danger: #aa3731; --security-dialog-danger-text: #fff; --security-dialog-primary-text: #fff; --el-fill-color-blank: var(--bg-surface); --el-text-color-regular: var(--text-700); --el-text-color-placeholder: var(--text-700); background: var(--bg-surface); border-color: var(--border-200); }
+html.dark .security-confirmation { --security-dialog-danger: var(--danger-600); --security-dialog-danger-text: var(--ink-900); --security-dialog-primary-text: var(--ink-900); }
+.security-confirmation .el-message-box__title, .security-confirmation .el-message-box__content { color: var(--text-700); }
+.security-confirmation .el-message-box__errormsg { color: var(--security-dialog-danger); }
+.security-confirmation .el-button--danger, .security-confirmation .el-button--danger:is(:hover, :focus, :active) { color: var(--security-dialog-danger-text); background: var(--security-dialog-danger); border-color: var(--security-dialog-danger); }
+.security-confirmation .el-button--primary:not(.el-button--danger), .security-confirmation .el-button--primary:not(.el-button--danger):is(:hover, :focus, :active) { color: var(--security-dialog-primary-text); background: var(--primary-600); border-color: var(--primary-600); }
+.security-confirmation .el-button:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 3px; }

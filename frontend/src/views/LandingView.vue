@@ -1,604 +1,161 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import {
-  ArrowRight,
-  Award,
-  BookOpenCheck,
-  BrainCircuit,
-  LineChart,
-  RotateCcw,
-  TrendingUp,
-} from 'lucide-vue-next'
-import AppButton from '@/components/AppButton.vue'
+import { ArrowRight, BookOpen, Bot, ChartNoAxesCombined, CircleCheck, Layers3, NotebookPen, RefreshCw, Sparkles } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
 import { getSubjects } from '@/api/subject'
+import HeroJourneyArt from '@/components/HeroJourneyArt.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
+const subjects = ref<Awaited<ReturnType<typeof getSubjects>>>([])
+const contentState = ref<'loading' | 'ready' | 'error'>('loading')
+const enabledSubjects = computed(() => subjects.value.filter(subject => subject.status === 1))
+const featured = computed(() => enabledSubjects.value
+  .filter(subject => (subject.questionCount ?? 0) > 0 || (subject.resourceCount ?? 0) > 0)
+  .sort((a, b) => (b.questionCount ?? 0) - (a.questionCount ?? 0))
+  .slice(0, 3))
+const questionCount = computed(() => enabledSubjects.value.reduce((sum, subject) => sum + (subject.questionCount ?? 0), 0))
+const resourceCount = computed(() => enabledSubjects.value.reduce((sum, subject) => sum + (subject.resourceCount ?? 0), 0))
+const tutorPath = computed(() => featured.value[0] ? `/subjects/${featured.value[0].id}/assistant` : '/subjects')
+const learningFeatures = computed(() => [
+  { icon: NotebookPen, index: '01', label: 'QUESTION BANK', title: '结构化题库', text: '按学科与章节组织知识，结合答案解析与针对性练习，把重点学得更扎实。', action: '探索题库资源', to: '/subjects' },
+  { icon: Bot, index: '02', label: 'AI TUTOR', title: 'AI 助教', text: '在学习中随时提问，梳理知识要点、拆解解题思路，让每一次探索都有回应。', action: '体验 AI 助教', to: tutorPath.value },
+  { icon: ChartNoAxesCombined, index: '03', label: 'PROGRESS', title: '复习与进步', text: '记录你的学习轨迹，整理错题、回顾练习，在持续积累中看见自己的成长。', action: '查看学习总览', to: '/study/dashboard' },
+])
 
-const chain = [
-  {
-    icon: BookOpenCheck,
-    title: '智能题库',
-    desc: '科目章节体系组织，四大题型全面覆盖。',
-  },
-  {
-    icon: RotateCcw,
-    title: '错题闭环',
-    desc: '错题自动归档，循环重练直至真正掌握。',
-  },
-  {
-    icon: TrendingUp,
-    title: '学习洞察',
-    desc: '正确率与学习趋势可视化，进步有据可依。',
-  },
-  {
-    icon: Award,
-    title: '认证路径',
-    desc: '阶段目标层层进阶，稳步走向专业认证。',
-  },
-]
-
-interface FeaturedCard {
-  tag: string
-  title: string
-  desc: string
-  theme: string
-  to: string
-}
-
-/** 接口不可用/暂无学科时的静态兜底 */
-const fallbackFeatured: FeaturedCard[] = [
-  {
-    tag: '题库',
-    title: '计算机网络原理精练',
-    desc: '从概述到物理层层层递进，配套答案与解析逐题吃透。',
-    theme: 'theme-a',
-    to: '/subjects',
-  },
-  {
-    tag: '专题',
-    title: '网络分层模型专题',
-    desc: 'OSI 七层与 TCP/IP 体系结构对照拆解，构建全局视野。',
-    theme: 'theme-b',
-    to: '/subjects',
-  },
-  {
-    tag: '冲刺',
-    title: '章节习题混合特训',
-    desc: '四种题型混合编排，仿真考场节奏。',
-    theme: 'theme-c',
-    to: '/subjects',
-  },
-]
-
-const themes = ['theme-a', 'theme-b', 'theme-c']
-const liveFeatured = ref<FeaturedCard[]>([])
-
-const featured = computed<FeaturedCard[]>(() =>
-  liveFeatured.value.length > 0 ? liveFeatured.value : fallbackFeatured,
-)
-
-// 精选内容取真实学科：启用中且有内容的学科按题量排序取前三
-onMounted(async () => {
+async function loadSubjects() {
+  contentState.value = 'loading'
   try {
-    const subjects = await getSubjects()
-    liveFeatured.value = subjects
-      .filter((s) => s.status === 1 && ((s.questionCount ?? 0) > 0 || (s.resourceCount ?? 0) > 0))
-      .sort((a, b) => (b.questionCount ?? 0) - (a.questionCount ?? 0))
-      .slice(0, 3)
-      .map((s, i) => ({
-        tag: (s.questionCount ?? 0) > 0 ? '题库' : '资料',
-        title: s.name,
-        desc:
-          s.description?.trim() ||
-          `已收录 ${s.questionCount ?? 0} 道题目、${s.resourceCount ?? 0} 份学习资料，随时开练。`,
-        theme: themes[i % themes.length],
-        to: `/subjects/${s.id}`,
-      }))
+    subjects.value = await getSubjects()
+    contentState.value = 'ready'
   } catch {
-    // 匿名拉取失败时静默回退静态内容
+    contentState.value = 'error'
   }
-})
-
-const advantages = [
-  {
-    icon: BookOpenCheck,
-    title: '体系化题库',
-    desc: '按科目与章节两级组织，覆盖单选、多选、判断与大题四种题型。',
-  },
-  {
-    icon: BrainCircuit,
-    title: '即时判分与解析',
-    desc: '提交即判分，逐题展开权威解析；大题支持参考答案对照自评。',
-  },
-  {
-    icon: LineChart,
-    title: '学习数据洞察',
-    desc: '正确率、连续打卡与近 30 天趋势，错题自动归档反复攻坚。',
-  },
-]
-
-function startJourney() {
-  router.push(userStore.isLoggedIn ? '/subjects' : '/register')
 }
+onMounted(loadSubjects)
+function formatCount(value: number) { return contentState.value === 'ready' ? value.toLocaleString('zh-CN') : contentState.value === 'loading' ? '…' : '—' }
+function startJourney() { router.push(userStore.isLoggedIn ? '/subjects' : '/register') }
 </script>
 
 <template>
   <div class="landing">
-    <!-- ============ 英雄区 ============ -->
-    <section class="hero">
-      <div class="hero-texture" aria-hidden="true" />
-      <div class="ea-container hero-inner">
-        <h1 class="hero-title font-display fade-up" style="animation-delay: 0ms">
-          提升您的智慧，<br class="hero-br" />掌握您的未来
-        </h1>
-        <p class="hero-sub fade-up" style="animation-delay: 80ms">
-          精英学院汇聚体系化题库与深度解析，以学术的克制与专注，
-          陪伴每一位认真的求知者走向卓越。
-        </p>
-        <div class="hero-actions fade-up" style="animation-delay: 160ms">
-          <AppButton variant="gold" size="lg" @click="startJourney">
-            立即开始学习
-            <ArrowRight :size="18" :stroke-width="2" aria-hidden="true" />
-          </AppButton>
-          <RouterLink to="/subjects">
-            <AppButton variant="ghost" size="lg">浏览题库</AppButton>
-          </RouterLink>
+    <section class="landing-hero" aria-labelledby="landing-title">
+      <HeroJourneyArt class="hero-art" />
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">LEARN <span>//</span> GROW <span>//</span> ACHIEVE</p>
+          <h1 id="landing-title" class="font-display">提升您的智慧，<br /><em>掌握您的未来</em></h1>
+          <p class="hero-description">精英学院致力于为学习者提供高质量的学科资源、智能化的学习工具与系统化的题库训练，帮助您在专业学习与考试中建立扎实的知识体系，稳步迈向更广阔的未来。</p>
+          <div class="hero-actions">
+            <button type="button" class="landing-button landing-button--primary" @click="startJourney"><Sparkles :size="22" :stroke-width="1.6" aria-hidden="true" />立即开始学习<ArrowRight :size="19" aria-hidden="true" /></button>
+            <RouterLink to="/subjects" class="landing-button landing-button--secondary"><BookOpen :size="22" :stroke-width="1.6" aria-hidden="true" />浏览题库</RouterLink>
+          </div>
+          <ul class="hero-benefits" aria-label="学习特色">
+            <li><CircleCheck :size="19" aria-hidden="true" />学科体系题库</li>
+            <li><BookOpen :size="19" aria-hidden="true" />智能学习工具</li>
+            <li><ChartNoAxesCombined :size="19" aria-hidden="true" />清晰的学习进度</li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <!-- ============ 亮点优势链 ============ -->
-    <section class="chain" aria-label="平台亮点">
-      <div class="ea-container">
-        <header class="section-head">
-          <h2 class="section-title font-display">为什么选择精英学院</h2>
-          <p class="section-sub">从练习到认证，一条环环相扣的进步路径</p>
-        </header>
-        <div class="chain-flow">
-          <template v-for="(node, index) in chain" :key="node.title">
-            <article class="chain-node">
-              <span class="chain-circle" aria-hidden="true">
-                <component :is="node.icon" :size="40" :stroke-width="1.75" />
-              </span>
-              <h3 class="chain-title">{{ node.title }}</h3>
-              <p class="chain-desc">{{ node.desc }}</p>
-            </article>
-            <div v-if="index < chain.length - 1" class="chain-link" aria-hidden="true">
-              <svg class="link-h">
-                <line class="chain-line" x1="0" y1="50%" x2="100%" y2="50%" />
-              </svg>
-              <svg class="link-v">
-                <line class="chain-line" x1="50%" y1="0" x2="50%" y2="100%" />
-              </svg>
-            </div>
-          </template>
+    <section class="learning-features" aria-label="从学习到成长">
+      <article v-for="feature in learningFeatures" :key="feature.index" class="learning-feature">
+        <div class="feature-index"><span>{{ feature.index }}</span><i aria-hidden="true" /><small>{{ feature.label }}</small></div>
+        <div class="feature-content">
+          <span class="feature-icon"><component :is="feature.icon" :size="34" :stroke-width="1.65" aria-hidden="true" /></span>
+          <div class="feature-copy"><h2 class="font-display">{{ feature.title }}</h2><p>{{ feature.text }}</p><RouterLink :to="feature.to">{{ feature.action }}<ArrowRight :size="16" aria-hidden="true" /></RouterLink></div>
         </div>
-      </div>
+      </article>
     </section>
 
-    <!-- ============ 精选板块 ============ -->
-    <section class="featured">
-      <div class="ea-container">
-        <header class="section-head">
-          <h2 class="section-title font-display">精选课程</h2>
-          <p class="section-sub">为高阶学习者准备的进阶路径</p>
-        </header>
-        <div class="featured-grid">
-          <RouterLink
-            v-for="card in featured"
-            :key="card.title"
-            :to="card.to"
-            class="featured-card"
-            :class="card.theme"
-          >
-            <div class="featured-bg" aria-hidden="true" />
-            <div class="featured-overlay" aria-hidden="true" />
-            <div class="featured-content">
-              <span class="featured-tag">{{ card.tag }}</span>
-              <h3 class="featured-title font-display">{{ card.title }}</h3>
-              <p class="featured-desc">{{ card.desc }}</p>
-            </div>
-          </RouterLink>
-        </div>
-      </div>
+    <section class="learning-stats" aria-label="已开放的学习内容" :aria-busy="contentState === 'loading'">
+      <div class="learning-stat"><Layers3 :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(enabledSubjects.length) }}</strong><span>学科方向</span></div></div>
+      <div class="learning-stat"><NotebookPen :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(questionCount) }}</strong><span>题目储备</span></div></div>
+      <div class="learning-stat"><BookOpen :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(resourceCount) }}</strong><span>学习资源</span></div></div>
+      <div class="learning-stat"><RefreshCw :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="stat-word font-display">练习 · 复习</strong><span>让知识成为积累</span></div></div>
     </section>
 
-    <!-- ============ 优势区 ============ -->
-    <section class="advantages">
-      <div class="ea-container">
-        <header class="section-head">
-          <h2 class="section-title font-display">为深度学习而设计</h2>
-          <p class="section-sub">少即是多，专注成就深度</p>
-        </header>
-        <div class="advantage-grid">
-          <article v-for="item in advantages" :key="item.title" class="advantage-item">
-            <span class="advantage-icon" aria-hidden="true">
-              <component :is="item.icon" :size="24" :stroke-width="1.75" />
-            </span>
-            <h3 class="advantage-title">{{ item.title }}</h3>
-            <p class="advantage-desc">{{ item.desc }}</p>
-          </article>
-        </div>
+    <section class="subject-preview" aria-labelledby="subject-preview-title">
+      <header class="subject-preview-heading"><div><h2 id="subject-preview-title" class="font-display">从一门学科，开启探索。</h2><p>循序渐进，让每一次学习都更进一步。</p></div><RouterLink to="/subjects">全部学科<ArrowRight :size="16" aria-hidden="true" /></RouterLink></header>
+      <p v-if="contentState === 'loading'" class="content-notice" role="status">正在整理学习内容…</p>
+      <div v-else-if="contentState === 'error'" class="content-notice content-notice--error" role="status"><p>暂时无法获取学科内容，请稍后重试。</p><button type="button" @click="loadSubjects"><RefreshCw :size="15" aria-hidden="true" />重新加载</button></div>
+      <div v-else-if="featured.length" class="subject-preview-grid">
+        <RouterLink v-for="(subject, index) in featured" :key="subject.id" :to="`/subjects/${subject.id}`" class="subject-preview-link">
+          <span class="subject-position">{{ String(index + 1).padStart(2, '0') }}</span><div><h3>{{ subject.name }}</h3><p>{{ subject.description?.trim() || '从知识理解到练习巩固，沿着自己的节奏深入学习。' }}</p><span class="subject-content-count">{{ subject.questionCount ?? 0 }} 道题目<span aria-hidden="true"> · </span>{{ subject.resourceCount ?? 0 }} 份资料</span></div><ArrowRight :size="20" aria-hidden="true" />
+        </RouterLink>
       </div>
-    </section>
-
-    <!-- ============ 底部 CTA ============ -->
-    <section class="bottom-cta">
-      <div class="ea-container bottom-cta-inner">
-        <h2 class="cta-title font-display">是时候，开始一场认真的练习了。</h2>
-        <p class="cta-sub">注册即可使用全部题库与学习数据功能。</p>
-        <AppButton variant="gold" size="lg" @click="startJourney">免费开始</AppButton>
-      </div>
+      <p v-else class="content-notice">学习内容正在准备中，稍后再来看看。</p>
     </section>
   </div>
 </template>
 
 <style scoped>
-/* ============ 英雄区 ============ */
-.hero {
-  position: relative;
-  background:
-    linear-gradient(180deg, rgba(11, 36, 34, 0.55), rgba(11, 36, 34, 0.92)),
-    radial-gradient(1100px 480px at 75% -10%, rgba(42, 128, 116, 0.55), transparent 70%),
-    radial-gradient(800px 420px at 12% 110%, rgba(201, 152, 69, 0.18), transparent 65%),
-    var(--ink-900);
-  color: var(--on-dark);
-  overflow: hidden;
-}
-
-/* 图书馆图片位：CSS 几何纹理（书架律动的竖向线条 + 拱顶弧） */
-.hero-texture {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(90deg, rgba(242, 247, 245, 0.05) 0 2px, transparent 2px 86px),
-    repeating-linear-gradient(0deg, rgba(242, 247, 245, 0.03) 0 1px, transparent 1px 64px),
-    radial-gradient(640px 340px at 50% -120px, rgba(242, 247, 245, 0.07), transparent 70%);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
-  pointer-events: none;
-}
-
-.hero-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding-top: 112px;
-  padding-bottom: 128px;
-}
-
-.hero-title {
-  font-size: 52px;
-  line-height: 1.22;
-  font-weight: 900;
-  color: var(--on-dark);
-  letter-spacing: 0.02em;
-}
-
-.hero-sub {
-  max-width: 560px;
-  margin-top: 24px;
-  font-size: 17px;
-  line-height: 30px;
-  color: var(--on-dark-muted);
-}
-
-.hero-actions {
-  display: flex;
-  gap: 16px;
-  margin-top: 40px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-/* ============ 亮点优势链 ============ */
-.chain {
-  padding: 72px 0 0;
-}
-
-.chain-flow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.chain-node {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 auto;
-  width: 216px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.chain-circle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  box-shadow: none;
-  color: var(--primary-500);
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out);
-}
-
-/* 圆圈本体不位移，仅 hover 描边变主色 */
-.chain-node:hover .chain-circle {
-  border-color: var(--primary-600);
-}
-
-.chain-title {
-  margin-top: 18px;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.chain-desc {
-  margin-top: 6px;
-  max-width: 192px;
-  font-size: 13px;
-  line-height: 21px;
-  color: var(--text-500);
-}
-
-/* 节点间虚线连接：stroke-dashoffset 无限线性动画，呈"虚线行进"流动 */
-.chain-link {
-  flex: 1 1 0;
-  min-width: 32px;
-  height: 120px;
-  margin: 0 -34px;
-}
-
-.chain-link svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.link-v {
-  display: none;
-}
-
-.chain-line {
-  stroke: var(--primary-500);
-  stroke-opacity: 0.6;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 6 8;
-  animation: ea-chain-flow 1.2s linear infinite;
-}
-
-/* 一个周期恰好等于 dasharray 之和（6+8），保证各段相位一致、循环无缝 */
-@keyframes ea-chain-flow {
-  to {
-    stroke-dashoffset: -14;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chain-line {
-    animation: none;
-  }
-}
-
-/* ============ 通用 section ============ */
-.section-head {
-  margin-bottom: 32px;
-}
-
-.section-title {
-  font-size: 30px;
-  font-weight: 900;
-}
-
-.section-sub {
-  margin-top: 8px;
-  font-size: 15px;
-  color: var(--text-500);
-}
-
-/* ============ 精选板块 ============ */
-.featured {
-  padding: 72px 0 24px;
-}
-
-.featured-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-.featured-card {
-  position: relative;
-  display: block;
-  min-height: 300px;
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  isolation: isolate;
-}
-
-/* 摄影图位：深青系渐变 + 几何纹理占位 */
-.featured-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  transition: transform var(--dur-slow) var(--ease-out);
-}
-
-.theme-a .featured-bg {
-  background:
-    repeating-linear-gradient(135deg, rgba(242, 247, 245, 0.05) 0 3px, transparent 3px 38px),
-    radial-gradient(420px 300px at 80% 20%, rgba(42, 128, 116, 0.7), transparent 70%),
-    linear-gradient(160deg, var(--ink-800), var(--ink-900));
-}
-
-.theme-b .featured-bg {
-  background:
-    repeating-linear-gradient(0deg, rgba(242, 247, 245, 0.04) 0 2px, transparent 2px 30px),
-    radial-gradient(380px 280px at 18% 16%, rgba(201, 152, 69, 0.35), transparent 70%),
-    linear-gradient(200deg, #123F39, var(--ink-900));
-}
-
-.theme-c .featured-bg {
-  background:
-    repeating-linear-gradient(45deg, rgba(242, 247, 245, 0.05) 0 2px, transparent 2px 46px),
-    radial-gradient(420px 320px at 60% 110%, rgba(25, 104, 95, 0.85), transparent 72%),
-    linear-gradient(180deg, var(--ink-900), #0E2F2B);
-}
-
-.featured-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, transparent 30%, rgba(11, 36, 34, 0.85));
-}
-
-.featured-card:hover .featured-bg {
-  transform: scale(1.04);
-}
-
-.featured-content {
-  position: absolute;
-  left: 24px;
-  right: 24px;
-  bottom: 24px;
-  color: var(--on-dark);
-}
-
-.featured-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 12px;
-  margin-bottom: 12px;
-  border-radius: 999px;
-  background: rgba(201, 152, 69, 0.92);
-  color: #2A1D05;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.featured-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--on-dark);
-}
-
-.featured-desc {
-  margin-top: 8px;
-  font-size: 13px;
-  line-height: 21px;
-  color: var(--on-dark-muted);
-}
-
-/* ============ 优势区 ============ */
-.advantages {
-  padding: 72px 0;
-}
-
-.advantage-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-}
-
-.advantage-item {
-  padding: 28px 28px 28px 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  border-top: 2px solid var(--primary-600);
-}
-
-.advantage-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--primary-100);
-  color: var(--primary-600);
-  margin-bottom: 18px;
-}
-
-.advantage-title {
-  font-size: 18px;
-  margin-bottom: 8px;
-}
-
-.advantage-desc {
-  font-size: 14px;
-  line-height: 24px;
-  color: var(--text-500);
-}
-
-/* ============ 底部 CTA ============ */
-.bottom-cta {
-  background:
-    radial-gradient(700px 320px at 50% 0%, rgba(42, 128, 116, 0.4), transparent 70%),
-    var(--ink-900);
-  color: var(--on-dark);
-}
-
-.bottom-cta-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 80px 24px;
-}
-
-.cta-title {
-  font-size: 32px;
-  font-weight: 900;
-  color: var(--on-dark);
-}
-
-.cta-sub {
-  margin: 14px 0 28px;
-  color: var(--on-dark-muted);
-}
-
-/* ============ 响应式 ============ */
-@media (max-width: 1024px) {
-  .hero-title { font-size: 42px; }
-}
-
-@media (max-width: 768px) {
-  .hero-inner { padding-top: 72px; padding-bottom: 96px; }
-  .hero-title { font-size: 32px; }
-  .hero-br { display: none; }
-  .featured-grid,
-  .advantage-grid { grid-template-columns: 1fr; }
-  .featured-card { min-height: 220px; }
-
-  /* 优势链改纵向，连接线换竖直虚线段（同样流动） */
-  .chain-flow {
-    flex-direction: column;
-    align-items: center;
-  }
-  .chain-node { width: auto; }
-  .chain-link {
-    flex: 0 0 auto;
-    width: 120px;
-    height: 48px;
-    min-width: 0;
-    margin: 14px 0;
-  }
-  .link-h { display: none; }
-  .link-v { display: block; }
-}
+.landing { --text-500: #58716b; }
+html.dark .landing { --text-500: #89a19b; }
+.landing { background: var(--bg-surface); color: var(--text-900); }
+.landing-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 575px; background: #f6f9f8; }
+.hero-inner { position: relative; z-index: 2; max-width: 1440px; margin-inline: auto; padding: 48px clamp(40px, 7vw, 102px) 43px; pointer-events: none; }
+.hero-copy { width: 540px; max-width: 48%; pointer-events: auto; }
+.hero-eyebrow { margin-bottom: 21px; color: var(--primary-700); font: 600 11px/1.8 var(--font-mono); letter-spacing: .07em; }
+.hero-eyebrow span { margin-inline: 10px; }
+.hero-copy h1 { color: var(--text-900); font-size: clamp(42px, 4.85vw, 70px); line-height: 1.28; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; }
+.hero-copy h1 em { font-style: normal; color: var(--primary-700); }
+.hero-description { max-width: 515px; margin-top: 24px; color: var(--text-500); font-size: 16px; line-height: 1.9; text-wrap: pretty; }
+.hero-actions { display: flex; gap: 14px; margin-top: 32px; }
+.landing-button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; gap: 13px; padding: 13px 25px; border-radius: 8px; font-size: 17px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: background-color 180ms ease, transform 180ms ease; }
+.landing-button--primary { color: #fff; background: var(--primary-600); }
+.landing-button--primary:hover { background: var(--primary-700); transform: translateY(-2px); }
+.landing-button--secondary { color: var(--text-900); border: 1px solid var(--border-200); background: var(--bg-surface); }
+.landing-button--secondary:hover { background: var(--primary-50); border-color: var(--primary-600); }
+.hero-benefits { display: flex; gap: 26px; list-style: none; margin-top: 37px; color: var(--text-500); font-size: 12px; white-space: nowrap; }
+.hero-benefits li { display: inline-flex; align-items: center; gap: 9px; }
+.hero-benefits svg { color: var(--primary-600); }
+.hero-art { position: absolute; z-index: 1; bottom: 0; right: 0; width: min(62%, 940px); aspect-ratio: 1.5; }
+.learning-features { max-width: 1440px; margin-inline: auto; padding: 38px clamp(32px, 4.4vw, 64px) 35px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.learning-feature { padding: 0 32px 0 0; }
+.learning-feature + .learning-feature { padding-left: 38px; border-left: 1px solid var(--border-200); }
+.feature-index { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; color: var(--primary-600); font: 500 12px/1.5 var(--font-mono); }
+.feature-index > span { font-size: 14px; }
+.feature-index > i { height: 1px; width: 48px; background: #a5c4bc; }
+.feature-index small { color: var(--text-500); font-size: 11px; }
+.feature-content { display: flex; align-items: flex-start; gap: 25px; }
+.feature-icon { display: grid; place-items: center; width: 72px; height: 72px; flex-shrink: 0; color: var(--primary-600); background: var(--primary-50); border-radius: 50%; }
+.feature-copy h2 { margin: 2px 0 12px; font-size: 27px; line-height: 1.4; font-weight: 750; color: var(--text-900); }
+.feature-copy > p { color: var(--text-500); font-size: 13px; line-height: 1.8; text-wrap: pretty; }
+.feature-copy > a { display: inline-flex; align-items: center; gap: 12px; margin-top: 23px; color: var(--primary-700); font-size: 14px; font-weight: 650; text-decoration: none; }
+.feature-copy > a:hover, .subject-preview-heading > a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.learning-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1360px; margin: 0 auto 0; padding: 28px 0; border: 1px solid var(--border-200); border-radius: 13px; background: var(--bg-page); }
+.learning-stat { display: flex; align-items: center; justify-content: center; gap: 22px; padding-inline: 16px; color: var(--primary-600); }
+.learning-stat + .learning-stat { border-left: 1px solid var(--border-200); }
+.learning-stat > div { display: grid; gap: 3px; }
+.learning-stat strong { color: var(--text-900); font-size: 28px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
+.learning-stat strong.stat-word { font-size: 24px; }
+.learning-stat span { color: var(--text-500); font-size: 13px; }
+.subject-preview { max-width: 1360px; margin: 0 auto; padding: 56px 0 64px; }
+.subject-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.subject-preview-heading h2 { font-size: 28px; line-height: 1.5; font-weight: 750; }
+.subject-preview-heading p { color: var(--text-500); font-size: 13px; margin-top: 8px; }
+.subject-preview-heading > a { display: inline-flex; align-items: center; gap: 9px; color: var(--primary-700); font-size: 14px; white-space: nowrap; }
+.subject-preview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--border-200); }
+.subject-preview-link { display: flex; align-items: flex-start; gap: 17px; padding: 25px 25px 25px 0; color: var(--text-900); text-decoration: none; }
+.subject-preview-link + .subject-preview-link { padding-left: 25px; border-left: 1px solid var(--border-200); }
+.subject-preview-link > svg { margin-left: auto; margin-top: 6px; color: var(--primary-600); flex-shrink: 0; }
+.subject-position { color: var(--primary-600); font: 500 12px/2 var(--font-mono); }
+.subject-preview-link h3 { margin-bottom: 9px; font-size: 17px; line-height: 1.6; }
+.subject-preview-link p { color: var(--text-500); font-size: 13px; line-height: 1.8; }
+.subject-content-count { display: block; margin-top: 16px; color: var(--primary-700); font-size: 12px; }
+.content-notice { padding: 25px 20px; color: var(--text-500); background: var(--bg-page); border-radius: 10px; font-size: 14px; }
+.content-notice--error { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.content-notice--error button { display: inline-flex; align-items: center; gap: 7px; color: var(--primary-600); font-size: 13px; min-height: 36px; }
+.landing :is(a, button):focus-visible { outline: 2px solid var(--primary-600); outline-offset: 5px; }
+html.dark .landing-hero { background: var(--bg-page); }
+html.dark .landing-button--primary { color: var(--ink-900); }
+@media (min-width: 1600px) { .hero-inner { padding-top: 66px; padding-bottom: 64px; } .landing-hero { min-height: 650px; } .hero-art { right: calc((100vw - 1600px) / 2); } }
+@media (max-width: 1450px) { .learning-stats, .subject-preview { margin-inline: 40px; } }
+@media (max-width: 1100px) { .hero-inner { padding-inline: 50px; } .hero-copy { max-width: 51%; } .hero-copy h1 { font-size: 49px; } .hero-description { font-size: 14px; } .landing-button { font-size: 15px; padding-inline: 18px; } .hero-benefits { gap: 15px; font-size: 11px; } .hero-art { width: 58%; } .learning-features { padding-inline: 36px; } .learning-feature { padding-right: 20px; } .learning-feature + .learning-feature { padding-left: 22px; } .feature-content { flex-direction: column; gap: 14px; } .feature-icon { width: 55px; height: 55px; } .feature-copy h2 { font-size: 25px; } .learning-stat { gap: 13px; } .learning-stat strong { font-size: 23px; } .learning-stat strong.stat-word { font-size: 20px; } }
+@media (max-width: 800px) { .landing-hero { min-height: 0; display: flex; flex-direction: column; } .hero-inner { order: 0; width: 100%; } .hero-art { order: 1; } .hero-inner { padding: 38px 24px 0; } .hero-copy { width: auto; max-width: 100%; } .hero-copy h1 { font-size: clamp(36px, 7.5vw, 57px); line-height: 1.3; } .hero-description { max-width: 520px; font-size: 15px; margin-top: 20px; } .hero-eyebrow { margin-bottom: 18px; font-size: 10px; } .hero-actions { gap: 12px; margin-top: 26px; } .landing-button { font-size: 15px; min-height: 51px; padding-inline: 19px; gap: 10px; } .hero-benefits { gap: 17px; margin-top: 26px; flex-wrap: wrap; } .hero-art { position: relative; width: 100%; height: auto; aspect-ratio: 1.5; margin-top: -4px; } .learning-features { grid-template-columns: 1fr; padding: 26px 24px 16px; } .learning-feature, .learning-feature + .learning-feature { padding: 25px 0; border-left: 0; border-top: 1px solid var(--border-200); } .learning-feature:first-child { border-top: 0; padding-top: 9px; } .feature-index { margin-bottom: 16px; } .feature-content { flex-direction: row; gap: 18px; } .feature-copy h2 { font-size: 25px; margin-top: 0; margin-bottom: 9px; } .feature-copy > a { margin-top: 15px; } .feature-copy > p { font-size: 14px; } .learning-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 24px; padding: 0 16px; } .learning-stat { padding: 22px 8px; justify-content: flex-start; gap: 14px; } .learning-stat:nth-child(3) { border-left: 0; } .learning-stat:nth-child(n+3) { border-top: 1px solid var(--border-200); } .learning-stat strong { font-size: 24px; } .learning-stat strong.stat-word { font-size: 20px; } .learning-stat span { font-size: 12px; } .learning-stat > svg { width: 25px; height: 25px; flex-shrink: 0; } .subject-preview { margin-inline: 24px; padding-block: 40px; } .subject-preview-heading h2 { font-size: 24px; } .subject-preview-heading { align-items: flex-start; } .subject-preview-grid { grid-template-columns: 1fr; } .subject-preview-link, .subject-preview-link + .subject-preview-link { padding: 22px 0; border-left: 0; } .subject-preview-link + .subject-preview-link { border-top: 1px solid var(--border-200); } .content-notice--error { align-items: flex-start; flex-direction: column; gap: 8px; } }
+@media (max-width: 380px) { .hero-inner { padding-inline: 20px; } .hero-copy h1 { font-size: 35px; } .landing-button { padding-inline: 14px; font-size: 14px; gap: 8px; } .hero-benefits { gap: 12px; font-size: 10px; } .hero-art { height: auto; } .learning-stats { margin-inline: 20px; } .subject-preview { margin-inline: 20px; } }
+@media (prefers-reduced-motion: reduce) { .landing-button { transition: none; } .landing-button--primary:hover { transform: none; } }
 </style>

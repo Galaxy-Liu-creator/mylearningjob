@@ -1,9 +1,14 @@
 # 📚 项目文档说明
 
+当前 UI 开发从 [HANDOFF](../HANDOFF.md) 与 [UI 设计与验收索引](design/README.md)进入：已实现 12/32 页，10–12 页及评估导出待用户验收；详细变更见 [CHANGELOG](CHANGELOG.md)。
+
 ## 文档目录结构
 
 ```
 docs/
+├── CHANGELOG.md             # UI 实现与用户反馈的日期记录
+├── design/                  # UI 批次验收、评估口径与交付检查
+├── comet/                   # 正式规格、当前工作流和归档记录
 ├── 功能实现与技术方案.md    # 全功能实现方式与技术方案（首选阅读）
 ├── API契约.md               # REST API 接口文档
 ├── UI设计规范.md            # 前端设计规范（参考图见 Pictures/）

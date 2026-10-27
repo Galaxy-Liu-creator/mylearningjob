@@ -2,17 +2,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, Moon, Sun } from 'lucide-vue-next'
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-vue-next'
 import * as authApi from '@/api/auth'
-import AuthAside from '@/components/AuthAside.vue'
-import AuthTabs from '@/components/AuthTabs.vue'
+import AuthShell from '@/components/AuthShell.vue'
 import PasswordStrengthMeter from '@/components/auth/PasswordStrengthMeter.vue'
 import { PASSWORD_CHARACTER_RULE_TEXT, usePasswordStrength } from '@/composables/usePasswordStrength'
-import { usePreferenceStore } from '@/stores/preference'
 import { ApiError } from '@/utils/request'
 
 const router = useRouter()
-const preferenceStore = usePreferenceStore()
 
 const form = reactive({ username: '', password: '', confirm: '', nickname: '' })
 const fieldErrors = reactive({ username: '', password: '', confirm: '' })
@@ -107,35 +104,12 @@ watch(
 </script>
 
 <template>
-  <div class="auth-page">
-    <!-- 左：深色品牌面板（共享组件，占 50%） -->
-    <AuthAside
-      :quote-lines="['“不积跬步，', '无以至千里。”']"
-      source="《荀子 · 劝学》"
-      tone="gold"
-    />
-
-    <!-- 右：表单（占 50%） -->
-    <main class="auth-panel">
+  <AuthShell mode="register">
+    <main class="auth-panel auth-panel--register">
       <div class="auth-form-wrap">
-        <div class="auth-topbar">
-          <AuthTabs active="register" />
-          <div class="auth-topbar-actions">
-            <button
-              type="button"
-              class="auth-theme-toggle"
-              :aria-label="preferenceStore.effectiveDark ? '切换到日间模式' : '切换到夜间模式'"
-              @click="preferenceStore.toggleDark()"
-            >
-              <Sun v-if="preferenceStore.effectiveDark" :size="16" :stroke-width="1.75" />
-              <Moon v-else :size="16" :stroke-width="1.75" />
-            </button>
-            <RouterLink to="/" class="auth-home-link">返回首页</RouterLink>
-          </div>
-        </div>
-
-        <h1 class="auth-title font-display">创建账号</h1>
-        <p class="auth-sub">加入精英学院，开启体系化的学习旅程。</p>
+        <p class="auth-eyebrow">ACCOUNT // REGISTRATION</p>
+        <h1 class="auth-title font-display">创建你的学习档案</h1>
+        <p class="auth-sub">加入精英学院，从此刻开启你的进阶之旅。</p>
 
         <p v-if="formError" class="auth-alert" role="alert">
           <CircleAlert :size="16" :stroke-width="2" aria-hidden="true" />
@@ -151,15 +125,17 @@ watch(
               class="auth-input"
               type="text"
               autocomplete="username"
-              placeholder="4-20 位字母或数字"
+              placeholder="设置你的专属用户名"
+              aria-describedby="reg-username-hint"
               :aria-invalid="fieldErrors.username ? 'true' : 'false'"
               @blur="validateUsername"
             />
+            <p id="reg-username-hint" class="field-hint">4–20 位字母或数字，用于登录账号。</p>
             <p v-if="fieldErrors.username" class="ea-error-text" role="alert">{{ fieldErrors.username }}</p>
           </div>
 
           <div class="auth-field">
-            <label class="auth-label" for="reg-nickname">昵称（可选）</label>
+            <label class="auth-label" for="reg-nickname">昵称 <span class="field-optional">（可选）</span></label>
             <input
               id="reg-nickname"
               v-model="form.nickname"
@@ -197,6 +173,7 @@ watch(
               </button>
             </div>
             <p v-if="fieldErrors.password" class="ea-error-text" role="alert">{{ fieldErrors.password }}</p>
+            <p class="field-hint">12–128 位，可使用字母、数字及 # &amp; _，请避免包含用户名或昵称。</p>
             <PasswordStrengthMeter
               :score="passwordStrength.score.value"
               :level="passwordStrength.level.value"
@@ -226,228 +203,18 @@ watch(
 
           <button type="submit" class="auth-submit" :disabled="loading">
             <LoaderCircle v-if="loading" class="submit-spinner" :size="18" aria-hidden="true" />
-            <span>立即注册</span>
+            <span>创建我的账号</span>
             <ArrowRight v-if="!loading" :size="18" :stroke-width="2" aria-hidden="true" class="submit-arrow" />
           </button>
         </form>
 
         <p class="auth-switch">
           已有账号？
-          <RouterLink to="/login">直接登录</RouterLink>
+          <RouterLink to="/login">立即登录</RouterLink>
         </p>
       </div>
     </main>
-  </div>
+  </AuthShell>
 </template>
 
-<style scoped>
-.auth-page {
-  display: flex;
-  min-height: 100vh;
-}
-
-/* ---------- 右侧表单：与左侧品牌面板各占 50% ---------- */
-.auth-panel {
-  flex: 1 1 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    radial-gradient(640px 320px at 88% -60px, var(--accent-100), transparent 72%),
-    var(--bg-surface);
-  padding: 48px 32px;
-}
-
-.auth-form-wrap {
-  width: 100%;
-  max-width: 420px;
-}
-
-.auth-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 36px;
-}
-
-.auth-home-link {
-  font-size: 13px;
-  color: var(--text-500);
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.auth-home-link:hover { color: var(--primary-600); }
-
-.auth-topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.auth-theme-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--text-500);
-  transition: all var(--dur-fast) var(--ease-out);
-}
-
-.auth-theme-toggle:hover {
-  color: var(--primary-600);
-  background: var(--primary-50);
-}
-
-.auth-title {
-  font-size: 34px;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  margin-bottom: 10px;
-}
-
-.auth-sub {
-  font-size: 14px;
-  color: var(--text-500);
-  margin-bottom: 28px;
-}
-
-.auth-alert {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  margin-bottom: 20px;
-  border-radius: var(--radius-sm);
-  background: var(--danger-50);
-  border: 1px solid var(--danger-200);
-  color: var(--danger-600);
-  font-size: 14px;
-}
-
-/* ---------- 大圆角输入（参考稿风格：柔和底 + 大圆角） ---------- */
-.auth-field { margin-bottom: 16px; }
-
-.auth-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-700);
-}
-
-.auth-input {
-  width: 100%;
-  height: 50px;
-  padding: 0 18px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-200);
-  border-radius: 14px;
-  font-size: 15px;
-  color: var(--text-900);
-  transition: border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
-}
-
-.auth-input::placeholder { color: var(--text-500); }
-
-.auth-input:focus {
-  outline: none;
-  background: var(--bg-surface);
-  border-color: var(--primary-600);
-  box-shadow: 0 0 0 3px var(--primary-100);
-}
-
-.auth-input[aria-invalid='true'] { border-color: var(--danger-600); }
-
-.password-wrap { position: relative; }
-.password-wrap .auth-input { padding-right: 52px; }
-
-.password-toggle {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  color: var(--text-500);
-}
-
-.password-toggle:hover { color: var(--primary-600); }
-
-/* ---------- 渐变主按钮（参考稿右侧 CTA 风格） ---------- */
-.auth-submit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  margin-top: 26px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--ink-800) 0%, var(--primary-600) 55%, var(--primary-500) 100%);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  box-shadow: 0 10px 24px rgba(16, 56, 52, 0.28);
-  transition: transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out),
-    filter var(--dur-fast) var(--ease-out);
-}
-
-.auth-submit:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 14px 30px rgba(16, 56, 52, 0.34);
-}
-
-.auth-submit:active:not(:disabled) { transform: scale(0.985); }
-
-.auth-submit:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.submit-arrow {
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.auth-submit:hover:not(:disabled) .submit-arrow { transform: translateX(4px); }
-
-.submit-spinner { animation: auth-spin 0.9s linear infinite; }
-
-@keyframes auth-spin {
-  to { transform: rotate(360deg); }
-}
-
-.auth-switch {
-  margin-top: 24px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-.auth-switch a { font-weight: 500; }
-
-@media (max-width: 768px) {
-  .auth-panel { padding: 40px 20px; }
-  .auth-topbar { margin-bottom: 32px; }
-}
-
-@media (max-height: 920px) and (min-width: 769px) {
-  .auth-panel { padding-block: 28px; }
-  .auth-topbar { margin-bottom: 24px; }
-  .auth-sub { margin-bottom: 20px; }
-  .auth-field { margin-bottom: 13px; }
-  .auth-submit { margin-top: 20px; }
-  .auth-switch { margin-top: 18px; }
-}
-</style>
+<style scoped src="@/styles/auth-surface.css"></style>

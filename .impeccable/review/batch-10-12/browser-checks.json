@@ -1,0 +1,247 @@
+{
+  "environment": "isolated local API fixtures; external font requests blocked",
+  "checks": [
+    {
+      "name": "records 1024: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "record-set 1024: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "security 1024: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "records 1440: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "record-set 1440: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "security 1440: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "records 1920: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "record-set 1920: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "security 1920: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "records short: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "record-set short: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "security short: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "records zoom200: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "record-set zoom200: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "security zoom200: desktop fit and shared sidebar",
+      "passed": true
+    },
+    {
+      "name": "Records: actual group metrics and local pagination",
+      "passed": true
+    },
+    {
+      "name": "Records: search, sort and clear",
+      "passed": true
+    },
+    {
+      "name": "Records: subject ID scope survives drilldown",
+      "passed": true,
+      "confirmation": "wait for completed route navigation"
+    },
+    {
+      "name": "Records: failure, retry and empty are distinct",
+      "passed": true
+    },
+    {
+      "name": "Records: subject failure retains records and offers retry",
+      "passed": true
+    },
+    {
+      "name": "Record set: lazy answers, analysis and repeated-question cache",
+      "passed": true
+    },
+    {
+      "name": "Record set: current-page status and type filters keep server total",
+      "passed": true
+    },
+    {
+      "name": "Record set: server pagination clears page filters",
+      "passed": true
+    },
+    {
+      "name": "Record set: answer failure recovery",
+      "passed": true
+    },
+    {
+      "name": "Record set: full-set redo uses practice mode",
+      "passed": true
+    },
+    {
+      "name": "Record set: single redo failure preserves records then succeeds",
+      "passed": true
+    },
+    {
+      "name": "Record set: scoped route, ungrouped and invalid ID",
+      "passed": true
+    },
+    {
+      "name": "Record set: list retry and empty states",
+      "passed": true
+    },
+    {
+      "name": "Security: real login log fields, iOS device and hidden phone binding",
+      "passed": true
+    },
+    {
+      "name": "Security: password labels, reveal controls and validation focus",
+      "passed": true
+    },
+    {
+      "name": "Security: password API failure retains values and prevents duplicate request",
+      "passed": true
+    },
+    {
+      "name": "Security: password success clears authentication and returns to login",
+      "passed": true
+    },
+    {
+      "name": "Security: login log retry keeps forms and empty is explicit",
+      "passed": true
+    },
+    {
+      "name": "Security: binding send failure and cooldown cancellation",
+      "passed": true
+    },
+    {
+      "name": "Security: binding code error preserves input and retry updates account",
+      "passed": true
+    },
+    {
+      "name": "Security: unbinding cancellation, failure and success",
+      "passed": true
+    },
+    {
+      "name": "Security: new binding input remains usable in zoomed short window",
+      "passed": true
+    },
+    {
+      "name": "Security: deletion requires password, cancellation sends no request",
+      "passed": true
+    },
+    {
+      "name": "Security: deletion API failure keeps account accessible, success clears session",
+      "passed": true
+    },
+    {
+      "name": "Security layout after contrast correction retains five viewport fits",
+      "passed": true
+    },
+    {
+      "name": "Security feedback and confirmation dialogs in light",
+      "passed": true
+    },
+    {
+      "name": "Security feedback and confirmation dialogs in dark",
+      "passed": true
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "records",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "record-set",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "records",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "record-set",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "security",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "record-set-expanded",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security-password-error",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security-binding",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security-delete-dialog",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security-unbind-dialog",
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "security-binding",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "security-unbind-dialog",
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "security-delete-dialog",
+      "theme": "dark",
+      "violations": []
+    }
+  ],
+  "pageErrors": []
+}
