@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-28T07:04:48.957410+00:00",
+  "url": "https://150.158.179.219",
+  "commit": "c875052abd797c91541a80e9eb85f9a44c4d1b77",
+  "transport": "public Internet, default TLS certificate verification; no authenticated account writes",
+  "checks": [
+    {
+      "path": "/",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/subjects",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/assets/SubjectHomeView-Dq4eye2l.js",
+      "pass": true,
+      "status": 200,
+      "sha256": "0cb53128890c47473b0706c13340b78515360c32f50b7aa190323a7dcb927c35"
+    },
+    {
+      "path": "/assets/SubjectHomeView-vfGkHO6r.css",
+      "pass": true,
+      "status": 200,
+      "sha256": "1a7d616bc05039466b36227f7d6b17e9983953fb5ba25fd05aca7ba130739757"
+    },
+    {
+      "path": "/api/users/me",
+      "pass": true,
+      "status": 401
+    }
+  ],
+  "passed": 6,
+  "total": 6
+}

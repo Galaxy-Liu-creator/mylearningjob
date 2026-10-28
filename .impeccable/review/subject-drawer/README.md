@@ -12,3 +12,9 @@
 - 截图与 `browser-checks.json` 来自现有只读示例预览，未执行真实学科写入。启动 `node .impeccable/preview/subject-toolbar.mjs` 后访问 `http://127.0.0.1:5182/__subject-preview?role=admin`。
 
 依据 2026-08-26 安全基线、2026-09-14 仓库内验证边界及统一整改方案；本次不改变历史门禁或问题状态。
+
+## 腾讯云更新
+
+- 前端提交 `c875052abd797c91541a80e9eb85f9a44c4d1b77` 已上线；本地和云端 Vue 类型/生产构建通过，只替换前端，后端原容器保持运行，五个服务 healthy。
+- `deployment-receipt.json` 保存实际版本、源包摘要和服务状态，确认构建产物包含右侧方向、抽屉样式及焦点自动滚动；`public-checks.json` 记录公网 HTTPS、学科路由、新 JS/CSS 摘要及匿名保护，6/6 通过。
+- 刷新 https://150.158.179.219/subjects 后点击“管理学科”。回滚可恢复 `RELEASE_TAG=2b186697df866cc933c4dabdb78fd6008ee129b6`，再用对应版本 Compose 执行 `up -d --no-deps --wait frontend`；凭据、证书、后端实例及数据卷保留。
