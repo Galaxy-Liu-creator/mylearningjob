@@ -10,3 +10,10 @@
 - 浏览器检查只调用本机合成接口；上传、资料保存和 AI 提取使用预览进程内示例数据。启动 `node .impeccable/preview/ui-feedback.mjs` 后访问 `http://127.0.0.1:5186/__ui-preview`。
 
 ① 用户体验：直接操作、统计集中、图表与数据一致。② 开发体验：复用既有依赖和接口，三页局部修改。③ AI Agent 使用体验：保留具名图表、语义列表、表单和恢复状态。
+
+## 腾讯云发布
+
+- 当前版本 `6565d2fab294c826fcc6548b7302c1e17e75dcb1`，地址 https://150.158.179.219 。
+- [部署回执](deployment-receipt.json)：源码包 SHA256 为 `a29a02dbd6058a24cb701ed5fa291c1b169cc1dbc0d875219aacc8fc55a76cdf`，传输一致。云端重新执行类型/生产构建，后端及数据服务原容器、镜像、挂载保留；五服务 healthy、证书计时器 active、配置 `0600`。
+- [公网检查](public-checks.json)：142/142 通过，覆盖 136 个 HTML/JS/CSS 产物摘要及三个反馈页面、健康、HTTP 跳转和匿名保护，使用默认 TLS 证书校验。
+- 回滚版本 `4d56c0770cc8dc6484d16d1748566dab63aeb679` 保留；使用该版本 Compose 和发布标签切换前端，健康后同步 `.env` 的 `RELEASE_TAG`、`current` 和 `DEPLOYED_COMMIT`，保留后端和数据卷。
