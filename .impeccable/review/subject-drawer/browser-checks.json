@@ -1,0 +1,282 @@
+{
+  "date": "2026-10-28T06:54:55.353Z",
+  "environment": "Actual Vue frontend in loopback read-only preview, synthetic subject data, no API writes",
+  "layouts": [
+    {
+      "body": {
+        "bottom": 768,
+        "height": 697,
+        "overflow": "hidden",
+        "right": 1024,
+        "scrollHeight": 697,
+        "width": 920,
+        "x": 104,
+        "y": 71
+      },
+      "bodyLocked": true,
+      "drawer": {
+        "bottom": 768,
+        "height": 768,
+        "right": 1024,
+        "width": 920,
+        "x": 104,
+        "y": 0
+      },
+      "editor": {
+        "bottom": 768,
+        "height": 697,
+        "overflow": "auto",
+        "right": 1024,
+        "scrollHeight": 796,
+        "width": 634.484375,
+        "x": 389.515625,
+        "y": 71
+      },
+      "headerTop": 0,
+      "horizontalOverflow": false,
+      "lastControl": {
+        "bottom": 837.390625,
+        "height": 32,
+        "right": 713.515625,
+        "width": 88,
+        "x": 625.515625,
+        "y": 805.390625
+      },
+      "rtl": true,
+      "scrollParents": [
+        "manager-editor"
+      ],
+      "viewport": {
+        "height": 768,
+        "width": 1024
+      }
+    },
+    {
+      "body": {
+        "bottom": 900,
+        "height": 829,
+        "overflow": "hidden",
+        "right": 1440,
+        "scrollHeight": 829,
+        "width": 920,
+        "x": 520,
+        "y": 71
+      },
+      "bodyLocked": true,
+      "drawer": {
+        "bottom": 900,
+        "height": 900,
+        "right": 1440,
+        "width": 920,
+        "x": 520,
+        "y": 0
+      },
+      "editor": {
+        "bottom": 900,
+        "height": 829,
+        "overflow": "auto",
+        "right": 1440,
+        "scrollHeight": 829,
+        "width": 634.484375,
+        "x": 805.515625,
+        "y": 71
+      },
+      "headerTop": 0,
+      "horizontalOverflow": false,
+      "lastControl": {
+        "bottom": 837.390625,
+        "height": 32,
+        "right": 1129.515625,
+        "width": 88,
+        "x": 1041.515625,
+        "y": 805.390625
+      },
+      "rtl": true,
+      "scrollParents": [],
+      "viewport": {
+        "height": 900,
+        "width": 1440
+      }
+    },
+    {
+      "body": {
+        "bottom": 1080,
+        "height": 1009,
+        "overflow": "hidden",
+        "right": 1920,
+        "scrollHeight": 1009,
+        "width": 920,
+        "x": 1000,
+        "y": 71
+      },
+      "bodyLocked": true,
+      "drawer": {
+        "bottom": 1080,
+        "height": 1080,
+        "right": 1920,
+        "width": 920,
+        "x": 1000,
+        "y": 0
+      },
+      "editor": {
+        "bottom": 1080,
+        "height": 1009,
+        "overflow": "auto",
+        "right": 1920,
+        "scrollHeight": 1009,
+        "width": 634.484375,
+        "x": 1285.515625,
+        "y": 71
+      },
+      "headerTop": 0,
+      "horizontalOverflow": false,
+      "lastControl": {
+        "bottom": 837.390625,
+        "height": 32,
+        "right": 1609.515625,
+        "width": 88,
+        "x": 1521.515625,
+        "y": 805.390625
+      },
+      "rtl": true,
+      "scrollParents": [],
+      "viewport": {
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    {
+      "body": {
+        "bottom": 600,
+        "height": 529,
+        "overflow": "hidden",
+        "right": 1024,
+        "scrollHeight": 529,
+        "width": 920,
+        "x": 104,
+        "y": 71
+      },
+      "bodyLocked": true,
+      "drawer": {
+        "bottom": 600,
+        "height": 600,
+        "right": 1024,
+        "width": 920,
+        "x": 104,
+        "y": 0
+      },
+      "editor": {
+        "bottom": 600,
+        "height": 529,
+        "overflow": "auto",
+        "right": 1024,
+        "scrollHeight": 796,
+        "width": 634.484375,
+        "x": 389.515625,
+        "y": 71
+      },
+      "headerTop": 0,
+      "horizontalOverflow": false,
+      "lastControl": {
+        "bottom": 837.390625,
+        "height": 32,
+        "right": 713.515625,
+        "width": 88,
+        "x": 625.515625,
+        "y": 805.390625
+      },
+      "rtl": true,
+      "scrollParents": [
+        "manager-editor"
+      ],
+      "viewport": {
+        "height": 600,
+        "width": 1024
+      }
+    },
+    {
+      "body": {
+        "bottom": 450,
+        "height": 379,
+        "overflow": "auto",
+        "right": 720,
+        "scrollHeight": 1016,
+        "width": 672,
+        "x": 48,
+        "y": 71
+      },
+      "bodyLocked": true,
+      "drawer": {
+        "bottom": 450,
+        "height": 450,
+        "right": 720,
+        "width": 672,
+        "x": 48,
+        "y": 0
+      },
+      "editor": {
+        "bottom": 1086.78125,
+        "height": 825.78125,
+        "overflow": "visible",
+        "right": 705,
+        "scrollHeight": 826,
+        "width": 657,
+        "x": 48,
+        "y": 261
+      },
+      "headerTop": 0,
+      "horizontalOverflow": false,
+      "lastControl": {
+        "bottom": 1062.78125,
+        "height": 32,
+        "right": 360,
+        "width": 88,
+        "x": 272,
+        "y": 1030.78125
+      },
+      "rtl": true,
+      "scrollParents": [
+        "el-drawer__body"
+      ],
+      "viewport": {
+        "height": 450,
+        "width": 720
+      }
+    }
+  ],
+  "keyboard": {
+    "focusWrappedToClose": true,
+    "bottomControlVisible": {
+      "bodyScrollTop": 613,
+      "bottom": 449.78125,
+      "focused": "撤销封面",
+      "headerTop": 0,
+      "insideDrawer": true,
+      "top": 417.78125
+    },
+    "escapeClose": {
+      "bodyUnlocked": true,
+      "drawerHidden": true,
+      "focusReturned": true
+    },
+    "closeButton": {
+      "bodyUnlocked": true,
+      "focusReturned": true
+    }
+  },
+  "management": {
+    "create": {
+      "coverActionsDisabled": true,
+      "emptyName": true,
+      "newMode": true
+    },
+    "subjectSelectionWorks": true
+  },
+  "theme": {
+    "background": "rgb(18, 37, 34)",
+    "dark": true,
+    "secondaryText": "rgb(154, 177, 170)",
+    "transition": "transform"
+  },
+  "consoleMessages": []
+}

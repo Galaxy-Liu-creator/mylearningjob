@@ -46,7 +46,7 @@ const resetFilters = () => { searchInput.value = ''; keyword.value = ''; activeF
 const subjects = ref<SubjectVO[]>([])
 const allSubjects = ref<SubjectVO[]>([])
 const failedCoverIds = ref<Set<number>>(new Set())
-const managementDialogVisible = ref(false)
+const managementDrawerVisible = ref(false)
 const managementSaving = ref(false)
 const coverUploading = ref(false)
 const coverOperationLoading = ref(false)
@@ -98,11 +98,17 @@ const fetchSubjects = async () => {
 
 const openSubjectManagement = () => {
   if (!userStore.isAdmin) return
-  managementDialogVisible.value = true
+  managementDrawerVisible.value = true
   if (managementForm.id === null) {
     const first = allSubjects.value[0]
     if (first) selectManagedSubject(first)
     else startCreateSubject()
+  }
+}
+
+const scrollManagementControlIntoView = (event: FocusEvent) => {
+  if (event.target instanceof HTMLElement) {
+    event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 }
 
@@ -304,14 +310,17 @@ onMounted(() => {
       <button v-if="subjects.length" type="button" class="learning-button is-outline" @click="resetFilters">查看全部学科</button>
     </el-empty>
 
-    <el-dialog
-      v-model="managementDialogVisible"
+    <el-drawer
+      v-model="managementDrawerVisible"
       title="管理学科"
-      width="min(960px, 94vw)"
+      direction="rtl"
+      size="min(920px, calc(100vw - 48px))"
+      append-to-body
       :close-on-click-modal="false"
-      class="subject-manager-dialog"
+      class="subject-manager-drawer"
+      modal-class="subject-manager-overlay"
     >
-      <div class="subject-manager">
+      <div class="subject-manager" @focusin="scrollManagementControlIntoView">
         <aside class="manager-subject-list" aria-label="已创建的学科">
           <el-button type="primary" plain class="new-subject-btn" @click="startCreateSubject">
             <el-icon><Plus /></el-icon>新建学科
@@ -395,7 +404,7 @@ onMounted(() => {
           </div>
         </section>
       </div>
-    </el-dialog>
+    </el-drawer>
   </div>
   </LearningWorkspace>
 </template>
@@ -436,18 +445,42 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
 @media (max-width: 760px) { .catalog-grid { grid-template-columns: minmax(0, 1fr); } .catalog-filters button { min-width: auto; padding-inline: 16px; gap: 10px; } }
 
 /* ---------- 管理学科 ---------- */
+:global(.subject-manager-drawer) {
+  --el-drawer-bg-color: var(--bg-surface);
+  --text-500: #58716b;
+  color: var(--text-700);
+  scrollbar-color: var(--border-200) var(--bg-surface);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+:global(html.dark .subject-manager-drawer) { --text-500: #9ab1aa; }
+:global(.subject-manager-drawer button:focus-visible) { outline: 2px solid var(--primary-600); outline-offset: 3px; }
+
+:global(.subject-manager-drawer .el-drawer__header) {
+  margin-bottom: 0;
+  padding: 22px 28px;
+  border-bottom: 1px solid var(--border-200);
+  color: var(--text-900);
+}
+
+:global(.subject-manager-drawer .el-drawer__body) {
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 .subject-manager {
   display: grid;
   grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1.6fr);
-  min-height: 520px;
-  border-top: 1px solid var(--border-200);
-  border-bottom: 1px solid var(--border-200);
+  height: 100%;
+  min-height: 0;
 }
 
 .manager-subject-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-height: 0;
   padding: 20px 16px;
   border-right: 1px solid var(--border-200);
   overflow-y: auto;
@@ -486,9 +519,13 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
   white-space: nowrap;
 }
 
+.manager-subject-item > span { min-width: 0; overflow-wrap: anywhere; }
+
 .manager-editor {
   min-width: 0;
+  min-height: 0;
   padding: 24px 28px 30px;
+  overflow-y: auto;
 }
 
 .manager-editor-heading {
@@ -565,9 +602,15 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
 }
 
 @media (max-width: 760px) {
-  .subject-manager { grid-template-columns: 1fr; }
+  :global(.subject-manager-drawer .el-drawer__body) { overflow-y: auto; }
+  .subject-manager { grid-template-columns: 1fr; height: auto; min-height: 100%; }
   .manager-subject-list { max-height: 190px; border-right: 0; border-bottom: 1px solid var(--border-200); }
-  .manager-editor { padding: 20px 16px 24px; }
+  .manager-editor { padding: 20px 16px 24px; overflow-y: visible; }
   .cover-management-heading { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.subject-manager-overlay),
+  :global(.subject-manager-drawer) { transition-duration: 0.01ms !important; }
 }
 </style>
