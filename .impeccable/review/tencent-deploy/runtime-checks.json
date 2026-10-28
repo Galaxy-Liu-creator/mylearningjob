@@ -1,0 +1,173 @@
+{
+  "date": "2026-10-28",
+  "url": "https://150.158.179.219",
+  "transport": "server loopback with public IP TLS verification; external reachability verified separately",
+  "checks": [
+    {
+      "name": "HTTPS /",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "HTTPS /login",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "HTTPS /settings/preference",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "HTTPS /healthz",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "HTTP redirects to HTTPS",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "anonymous access denied /api/users/me",
+      "pass": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "anonymous access denied /api/admin/users",
+      "pass": true,
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "real API /api/subjects",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "records": 4
+      }
+    },
+    {
+      "name": "real API /api/categories",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "records": 0
+      }
+    },
+    {
+      "name": "administrator login",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "administrator role and required password change",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "password-change restriction enforced",
+      "pass": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "verification session logged out",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "production profile",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "bootstrap disabled and password removed",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "AI key present in backend",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "file cleanup remains dry run",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "backend has no public port mapping",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "backend healthy",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "mysql has no public port mapping",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "mysql healthy",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "redis has no public port mapping",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "redis healthy",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "clamav has no public port mapping",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "clamav healthy",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "frontend healthy",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "certificate renewal timer active",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "ClamAV detects synthetic EICAR stream",
+      "pass": true,
+      "detail": {
+        "returnCode": 1
+      }
+    }
+  ],
+  "passed": 28,
+  "total": 28
+}
