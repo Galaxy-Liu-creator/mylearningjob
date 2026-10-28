@@ -1,0 +1,773 @@
+{
+  "deployedAt": "2026-10-28T12:45:56.811349+00:00",
+  "commit": "4d56c0770cc8dc6484d16d1748566dab63aeb679",
+  "previousCommit": "c875052abd797c91541a80e9eb85f9a44c4d1b77",
+  "url": "https://150.158.179.219",
+  "archiveSha256": "73349b72a7100565cc67337da40e31808c32f11b90b646ec50a0374f0f2ebb84",
+  "frontendOnly": true,
+  "before": {
+    "frontend": {
+      "containerId": "709d6fcbc93fb7e0d88e186d2430e94aeb70f0e53d4c6b2b57cdf055f5d1f01d",
+      "imageId": "sha256:91f1be841ee6d199df98457684c69e7f4eef1e53935ad1b6db71eb95996a8bcb",
+      "image": "learning-frontend:c875052abd797c91541a80e9eb85f9a44c4d1b77",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/etc/letsencrypt",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/etc/nginx/conf.d/default.conf",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/var/www/acme",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Type": "bind"
+        }
+      ]
+    },
+    "backend": {
+      "containerId": "48322bd8fadd83282cabc8b49e97babc36cd3a26733e91c5f0e33a4f105ee276",
+      "imageId": "sha256:258c9d437e147e7a4a9e692ab7f4453480914a34e9035124ebc695d399153984",
+      "image": "learning-backend:c7c76f42961baa04a77b972d37e629ec7a3cc54e",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/app/upload",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_uploads",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "mysql": {
+      "containerId": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "imageId": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "image": "mysql:8.0.46",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/var/lib/mysql",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_mysql",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "redis": {
+      "containerId": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "imageId": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "image": "redis:8.2.1-bookworm",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/data",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_redis",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "clamav": {
+      "containerId": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "imageId": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "image": "clamav/clamav:stable",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/var/lib/clamav",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_clamav",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Type": "volume"
+        }
+      ]
+    }
+  },
+  "after": {
+    "frontend": {
+      "containerId": "4db4d1adc156d76bce1e2a3c537dc43641bdccc4a15fb1c3f191e499b5e27e89",
+      "imageId": "sha256:44a41728872e531bf7ba488cb3d883d0c87882ca450663d9499c4274f26c7000",
+      "image": "learning-frontend:4d56c0770cc8dc6484d16d1748566dab63aeb679",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/etc/letsencrypt",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/etc/nginx/conf.d/default.conf",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/var/www/acme",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Type": "bind"
+        }
+      ]
+    },
+    "backend": {
+      "containerId": "48322bd8fadd83282cabc8b49e97babc36cd3a26733e91c5f0e33a4f105ee276",
+      "imageId": "sha256:258c9d437e147e7a4a9e692ab7f4453480914a34e9035124ebc695d399153984",
+      "image": "learning-backend:c7c76f42961baa04a77b972d37e629ec7a3cc54e",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/app/upload",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_uploads",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "mysql": {
+      "containerId": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "imageId": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "image": "mysql:8.0.46",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/var/lib/mysql",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_mysql",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "redis": {
+      "containerId": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "imageId": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "image": "redis:8.2.1-bookworm",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/data",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_redis",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Type": "volume"
+        }
+      ]
+    },
+    "clamav": {
+      "containerId": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "imageId": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "image": "clamav/clamav:stable",
+      "health": "healthy",
+      "mounts": [
+        {
+          "Destination": "/var/lib/clamav",
+          "Driver": "local",
+          "Mode": "rw",
+          "Name": "learning-prod_clamav",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Type": "volume"
+        }
+      ]
+    }
+  },
+  "nonFrontendContainersUnchanged": true,
+  "dataMountsUnchanged": true,
+  "healthz": "ok",
+  "certificateTimer": "active",
+  "envFileMode": "0o600",
+  "current": "/home/ubuntu/learning-deploy/releases/4d56c0770cc8dc6484d16d1748566dab63aeb679",
+  "rollbackRelease": "/home/ubuntu/learning-deploy/releases/c875052abd797c91541a80e9eb85f9a44c4d1b77",
+  "assets": [
+    {
+      "path": "/",
+      "sha256": "81202e750da99a201c28fe6b8d0857a24861a9711849d6e45c97afce0f3270a6"
+    },
+    {
+      "path": "/assets/AdminCategoriesView-C_8J1D7J.js",
+      "sha256": "0f0a48949f8585df3875d91c061001a42a7d919edd1953c6d2a25e7ef6773861"
+    },
+    {
+      "path": "/assets/AdminDashboardView-CCslaXSn.js",
+      "sha256": "14002a116989719333d519c45721dd14f894881d40bf8f504efd4b674d2b3991"
+    },
+    {
+      "path": "/assets/AdminLayout-Dnmelnq0.js",
+      "sha256": "fe893987cf6fa807fc14bb0192abf0438688a71a73487d60697e26299f4813c1"
+    },
+    {
+      "path": "/assets/AdminQuestionSetsView-XNy73bP4.js",
+      "sha256": "6aaae4f6aa67b26ff9ac5a500f6de743f70e280dddd75332243f68518a880f0f"
+    },
+    {
+      "path": "/assets/AdminQuestionsView-CVKgtuy8.js",
+      "sha256": "a1efd7e11409ffa54e013589627ecba6952c26be9873ec8133f9c32f02e76814"
+    },
+    {
+      "path": "/assets/AdminUsersView-D_4XZjbH.js",
+      "sha256": "1509a4c2076d765438670069bf67e420f18c6dbc0bdd6d0b2d4ac292d44b22bd"
+    },
+    {
+      "path": "/assets/AiExplanationStream-Btecikq1.js",
+      "sha256": "e362218ab2d7c487cbfcaa4de9921cfef709081a29195d8f3744c609af1340ec"
+    },
+    {
+      "path": "/assets/AppButton-BRbvwkwA.js",
+      "sha256": "a1f2bea7f62817d66991f5c38a1d2c2dd79c23f63b4b098cfcd9b6e9c5b8fdf3"
+    },
+    {
+      "path": "/assets/AppPagination-BQA32QbF.js",
+      "sha256": "7dfe3cd53bb8476d418ea0590ddada504ce2b552379d9663c0f5ae0c5e66fbe9"
+    },
+    {
+      "path": "/assets/AuthShell-vjr1BPVe.js",
+      "sha256": "b38983de65c148aa27783476e9db2da5fe44b20a5dffd0c43ba9f74d1cace807"
+    },
+    {
+      "path": "/assets/AuthenticatedImage.vue_vue_type_script_setup_true_lang-B31O54gL.js",
+      "sha256": "243970c140bfa4faee83dff69fcb10f5e5e1a26d1ae30e6e835c09a44807dccc"
+    },
+    {
+      "path": "/assets/ConfirmModal-BxdLDzOl.js",
+      "sha256": "d84b640ea5506ab2b10bdfd4f845e502986b839cf68388e2aa138deaf9f1072a"
+    },
+    {
+      "path": "/assets/DashboardView-gv7OVF7G.js",
+      "sha256": "19bf5e9502a027ca82e8b6fc5ac1d63073ab7974371f15f50634b9f7b0cc20b1"
+    },
+    {
+      "path": "/assets/EmptyState-CL_GU2vK.js",
+      "sha256": "803a21c7efeccb5098d94a6b5a11597a226e5e2b9d4d8441d55136c769587ef8"
+    },
+    {
+      "path": "/assets/ErrorRecovery-BrCEjrUO.js",
+      "sha256": "339eca47eaaeca8e0a845431a3e56e4ee83d5781be4696e7eb9a3bd4b2d698de"
+    },
+    {
+      "path": "/assets/ExamLayout-Cpu0gzA7.js",
+      "sha256": "9159e7b642bee2f1745702401be76b933c717defeb42d194d591fe9cdee0fd1b"
+    },
+    {
+      "path": "/assets/FavoritesView-D8UHvJqT.js",
+      "sha256": "13c0ed5b09e79528b942a1fae111c8d329884be9cbe7349417f0bb3f4e02d822"
+    },
+    {
+      "path": "/assets/ForbiddenView-TS2-jBmD.js",
+      "sha256": "bf34cd392c05a9a76ab668fac974a2faa76f2ad0b6bdc403a4fd087aa3618fbe"
+    },
+    {
+      "path": "/assets/ImportLayout-muPalc_n.js",
+      "sha256": "fb5b9d8fc583d35a76a51f3275fb045db98248e8c724f13210f739075cbf208f"
+    },
+    {
+      "path": "/assets/ImportPreviewView-C1smhSu0.js",
+      "sha256": "86ed00952af6d22a208755c925957ea13e9d9da79be1c8c715dff58713c5d97e"
+    },
+    {
+      "path": "/assets/ImportUploadView-B0L07Gdq.js",
+      "sha256": "c3595101861ef094afbacfa55864395046a3bc9dfc46f1c4b3b58fd6045d20a7"
+    },
+    {
+      "path": "/assets/LandingView-C3FfbWpy.js",
+      "sha256": "9de21f4d2e10083e93f26cc759fb648fa738c3f5834129db6f60896e2e3968c8"
+    },
+    {
+      "path": "/assets/LearningPageHeader-B4Mldg50.js",
+      "sha256": "0082a7840ac8ad9cf227bef3d7333c03a0565d31adc911fd909d2aebdceb8a64"
+    },
+    {
+      "path": "/assets/LearningPagination-BtdCB-uN.js",
+      "sha256": "10b3210b948b6e61445fe2d5928b97dd68586d1726235467fc317f86367ad596"
+    },
+    {
+      "path": "/assets/LearningWorkspace.vue_vue_type_script_setup_true_lang-DDe8Xxoo.js",
+      "sha256": "64b9a4ec216313d2427533a3244f5baba5c068a1c7b33425b1f1fb46dbe389d0"
+    },
+    {
+      "path": "/assets/LoginView-Ii2QQwzj.js",
+      "sha256": "8a090985ef24f71a5f92c8510286117d161310f9d3e6dc5d6078129e855bc888"
+    },
+    {
+      "path": "/assets/MarkdownStream-BP-8NFwZ.js",
+      "sha256": "dd0ec5b14a25b8a78751206bc67890a805b0c04f4f91aa7eb85986891d7cca1c"
+    },
+    {
+      "path": "/assets/NotFoundView-DP5uOrI-.js",
+      "sha256": "586c0122df0d726156592dac42b28a0d37b29b88f126517684b6e0c03e9b3471"
+    },
+    {
+      "path": "/assets/PracticeView-Dimh6LL9.js",
+      "sha256": "6b2c7ec4817c6ff33f575c4c7fde571fe8476deed7c7d9df0565068033fa96a9"
+    },
+    {
+      "path": "/assets/PreferenceSettings-DR-EAxSf.js",
+      "sha256": "52f79ac1e76684faab9b02b121d232ca27340c4059e7b57c03c13845a334751a"
+    },
+    {
+      "path": "/assets/ProfileSettings-lWfTouo5.js",
+      "sha256": "bcdaf8c0e8f168a11997c9f5016416c75f500e77c694780d7fbad22260bc42e0"
+    },
+    {
+      "path": "/assets/PublicHeader-C9iQVtsi.js",
+      "sha256": "5b643ac9b583fac088521c94bc48d46eee4a74d4221c5f94a9a8c53990a0f4df"
+    },
+    {
+      "path": "/assets/PublicLayout-DE65VvWO.js",
+      "sha256": "92e10dee077f593fcc3bde6c46473028491c658aaf3a7754a9f26729c0d1bbcf"
+    },
+    {
+      "path": "/assets/QuestionTypeBadge-CDVvD3Od.js",
+      "sha256": "2901b7738e178189c2874012ab948e12a01e54600b84c64d24588e669fa17301"
+    },
+    {
+      "path": "/assets/RecordSetDetailView-KKiotdK7.js",
+      "sha256": "72dfadb1bb089922211ef24f1d865e111551c744a09b3fab8336f8ff61f1c22b"
+    },
+    {
+      "path": "/assets/RecordsView-CzhaHQUF.js",
+      "sha256": "8e35a4d5f07fe66588eaa9e0bffd1830a9c954b3afe17ead0bb11f6717737281"
+    },
+    {
+      "path": "/assets/RegisterView-C4OMKBDz.js",
+      "sha256": "4a99b3be7ae08c9396a427d3db2c6e243c66ac1d9ef7885630e38b1318556014"
+    },
+    {
+      "path": "/assets/ResourceDetailView-BSdLrr9u.js",
+      "sha256": "697559b77193bfd7155126aec2589410adbb1787bfa6e3b5496cebb89b6da061"
+    },
+    {
+      "path": "/assets/ResultView-BlN1RiJ_.js",
+      "sha256": "bf695893881ef2a3aaa794e2251d2dd860e72aecc3d5a2f0baeb2fd8a45f60b7"
+    },
+    {
+      "path": "/assets/ReviewView-C3gbyPli.js",
+      "sha256": "256ef8ead29a92307b5575b426af768e68d29ce739905b578487506f9e1a85a4"
+    },
+    {
+      "path": "/assets/SecuritySettings-6Wg4Kzyh.js",
+      "sha256": "e70a1b8301d80a64c92eb82ddaf3528702c6c39327567f07fb3469fd78a1dec0"
+    },
+    {
+      "path": "/assets/SettingsLayout-KBuTwEu5.js",
+      "sha256": "6e11d8f081720eda93038a03eda808e11467ff728e7899380504b428af25918f"
+    },
+    {
+      "path": "/assets/SkeletonList-C-0BJlpa.js",
+      "sha256": "e9fb8d2566a3a1097a29092c084f4406700696641e18e97832bd5cb2b5e6e6a5"
+    },
+    {
+      "path": "/assets/StudyLayout-CiK680Cn.js",
+      "sha256": "1274b1ed6c2b301e055c7bfda2fc215241648aa0bf31f5cce7d94c8529032cd1"
+    },
+    {
+      "path": "/assets/StudyLayout.vue_vue_type_script_setup_true_lang-nFD70ZXL.js",
+      "sha256": "aa29ecb18f07ae7cb383bded0badc37eca8054f3319ce6f248287cd6474ccfe3"
+    },
+    {
+      "path": "/assets/SubjectAssistantView-C67-6LMQ.js",
+      "sha256": "a5bc1b7c99fde2d900998f42729e38836523881f22b73194c3f8c966697bed71"
+    },
+    {
+      "path": "/assets/SubjectDetailView-DQ3-M6mT.js",
+      "sha256": "22d242c0071008d36351a27804db60f5f58f014f76f9c5cf9a903d9fd8701054"
+    },
+    {
+      "path": "/assets/SubjectHistoryList-BOZdG79m.js",
+      "sha256": "723db5ad69d918db6c3f415d4f59c9d885187ae3622e681d9bf868a87e85336e"
+    },
+    {
+      "path": "/assets/SubjectHomeView-ACiqUGia.js",
+      "sha256": "307ead5e99b0c32f73d475020c322030a72c477b5a74bc12d288a57328a62c7e"
+    },
+    {
+      "path": "/assets/SubjectPracticeView-DUZbye9O.js",
+      "sha256": "d3acd31df20a127e8199a08347cca82fe4142c95d50ebe32a6ec1f5f7f20934b"
+    },
+    {
+      "path": "/assets/SubjectQuestionsView-XktIk3lQ.js",
+      "sha256": "e79bf2214e126380c0c2677d9f7c0d497139a4c0af74bc2f5f388cc90be0595b"
+    },
+    {
+      "path": "/assets/SubjectRecordsView-_eoJGAyj.js",
+      "sha256": "8d9bff786c45d28330bf33c4d8ed47c106fda4b0386a28a84496feff81bbf188"
+    },
+    {
+      "path": "/assets/SubjectResourcesView-CB7SJE4o.js",
+      "sha256": "c89121d9d9b8cf110567bf155428ba41b1d050c4136f32fc660ed4519fada5a7"
+    },
+    {
+      "path": "/assets/SubjectSetBrowseView-TriHSY1N.js",
+      "sha256": "3711246cca703b9919e3ffea12364d9b7ae794fccf605c6304c55938fb2b99e8"
+    },
+    {
+      "path": "/assets/SubjectWrongBookView-BQ5H1fL1.js",
+      "sha256": "4abc771ceebc36594118aa9d15f299477225764c737cf9dbf41f9ba95e6a6ec0"
+    },
+    {
+      "path": "/assets/WrongBookView-CRviCzUn.js",
+      "sha256": "8d78907f61139b52d23422c32cfba03a52a7ca7983b2513c28240252e05737fe"
+    },
+    {
+      "path": "/assets/WrongSetDetailView-Dx7unccr.js",
+      "sha256": "bc86c528aff4aef74d5dc74326c4d27b76452ec826e7a3c92b19316aeb3c3aa5"
+    },
+    {
+      "path": "/assets/admin-n95eBopR.js",
+      "sha256": "e7f0a2833c896983f42cb8118f5cbfd37a06858e14dd8f0fa7752c768977dae7"
+    },
+    {
+      "path": "/assets/decompress-CFdD4kMH.js",
+      "sha256": "afb3e314f444de704d009152e54eb4456ff246a086d84a53aaf6c7b2a018c44f"
+    },
+    {
+      "path": "/assets/echarts-BTGhE3Z6.js",
+      "sha256": "8ff83f9affa75f8592adc49fe67881b76a382e025f317ecbbf0a4161858705e2"
+    },
+    {
+      "path": "/assets/element-plus-DIjy29vU.js",
+      "sha256": "ee6ef1ef27ad33533628dd4f52560a5bc13d0ef4118eaf876cfd9c880e253c9d"
+    },
+    {
+      "path": "/assets/format-KN_lbkNO.js",
+      "sha256": "b5868cd83e330398bd15c9975977060ad4ca2824067151e765d1f6737c316335"
+    },
+    {
+      "path": "/assets/icons-CTGaouZ6.js",
+      "sha256": "6b9a06e6d50d444892a69976100526f6806e526fe2d929f700d3504abc37c8d0"
+    },
+    {
+      "path": "/assets/import-C-J_KFrE.js",
+      "sha256": "7cb95eb68e985f72ab7999be8cdccf664b9bcb08b228111e6d2e5df7ca22ab10"
+    },
+    {
+      "path": "/assets/index-C7FaPZRU.js",
+      "sha256": "ad042a9a9da2d7c1eef4b01f28f7245c44e25076f5b144f39c47022d4324e5f1"
+    },
+    {
+      "path": "/assets/index-CHbh_tTG.js",
+      "sha256": "13425d923373fa46060bed1c873f417f32ed8e9f2141608eff85ddb3e6e24e51"
+    },
+    {
+      "path": "/assets/index-COW_sph4.js",
+      "sha256": "66eea07c1a43a4f72d67644e9a17872961fb4f838fd5e0d15c4b010379df5e29"
+    },
+    {
+      "path": "/assets/index-CPYN85sw.js",
+      "sha256": "ae36c1f389fbba9a3bed5961d132df097ebdc94407694aeeec3ce20add75bc24"
+    },
+    {
+      "path": "/assets/index-Dy_3qdI_.js",
+      "sha256": "60a0e5e54fd084a5a7f153bfb86fa2e5e3919c25b150f4d28c43c19106af58af"
+    },
+    {
+      "path": "/assets/practice-CtFynFIw.js",
+      "sha256": "a33797030a98001110246b93c9494c703e38474c8ad08ec5a621e86b9e609b0f"
+    },
+    {
+      "path": "/assets/question-Bn7jf6qD.js",
+      "sha256": "977d47fa079b7ae8cca774da834c39d177af23d0ec7f16089ca0a8a8cbbb41b5"
+    },
+    {
+      "path": "/assets/resource-Dq-G6WpC.js",
+      "sha256": "1ab26c4cc6a30dbdc497de4f9663e51bb0d26ddc8165c7d0017e86a99b9375ff"
+    },
+    {
+      "path": "/assets/review-B_Yemmq2.js",
+      "sha256": "eb4806f63120fd4fb9fa7090bfba51acf1eeae70675a1d71b3c529f883725eed"
+    },
+    {
+      "path": "/assets/study-DKrnl9-s.js",
+      "sha256": "c6b55dfa99336e4a146086a5cc14d3c2f66ea7d7af652a1e6d7d444aab526728"
+    },
+    {
+      "path": "/assets/subject-ife9m8H3.js",
+      "sha256": "553a0a80f9efe07a736304e9ac23171751a330d3e5e146554305b64ab6a290a5"
+    },
+    {
+      "path": "/assets/theme-CYEodgPL.js",
+      "sha256": "070926d0c9e233f5b369495f64baffa0baf710b956a8394a6631897c52738736"
+    },
+    {
+      "path": "/assets/useAmbientMotion-Dh_ZJrOy.js",
+      "sha256": "c9e281b1325b07475c9688028123acd453ee45b034daad20f9ebcc96f3dd7935"
+    },
+    {
+      "path": "/assets/usePasswordStrength-CGpp1gqb.js",
+      "sha256": "fbe1a0795c7dd6dfdc65a4ff3f608e89123e1958ee406c42bf73ce567609fe23"
+    },
+    {
+      "path": "/assets/useSetLaunch-DQdZtrzB.js",
+      "sha256": "2c64b19793f2a216edebc5d290a88fa798003897e36465c2d44651b9ad7c774d"
+    },
+    {
+      "path": "/assets/useSseStream-CFld9IJx.js",
+      "sha256": "2b2c062ebb29040bf7a1db91ca60f29f091d2ca4daad09793f4f1ad5550f9046"
+    },
+    {
+      "path": "/assets/vue-vendor-QZM92848.js",
+      "sha256": "cdbdc8049b8cdd2dcb7a2137c71b2df82a5bc829282addcff1c627579f5eafac"
+    },
+    {
+      "path": "/assets/AdminCategoriesView-dQDjaKuG.css",
+      "sha256": "5bc50d86c7ccdc38558fc838125019b26ab02e0c843da29b7c0c9b0717f85e1a"
+    },
+    {
+      "path": "/assets/AdminDashboardView-CRTZCCMS.css",
+      "sha256": "3e5276c4c8d495e1799ddc813027ad61499189396704220d77511ef0c0eba08e"
+    },
+    {
+      "path": "/assets/AdminLayout-033L5zQd.css",
+      "sha256": "c69174962ab1dfb8ddb1c44c5bd3ea823b1c0e67ed8e161b161f3eec595040db"
+    },
+    {
+      "path": "/assets/AdminQuestionSetsView-DoBEfg5k.css",
+      "sha256": "431c852d725b452cdd504b8e9a844af446319ac49d2aa6c4956173e146493bc9"
+    },
+    {
+      "path": "/assets/AdminQuestionsView-D7Z2oP69.css",
+      "sha256": "b0dbfc82b76329770e2a6adb1a4d0ead1c13a2ebbb945bb70deebb2bdece4452"
+    },
+    {
+      "path": "/assets/AdminUsersView-EDXg4rfC.css",
+      "sha256": "0d8c0816124bf858235a778288381c5ed3eaa40aeef3b06be6883f7e764d7d0d"
+    },
+    {
+      "path": "/assets/AiExplanationStream-DFBhoxW7.css",
+      "sha256": "7abeb22e5492c0fe5b8c378b90619c7cf45b74fecf2edf2c1cbedabab36a20e1"
+    },
+    {
+      "path": "/assets/AppButton-BBC-HHqQ.css",
+      "sha256": "a317718377c37cc6e15da527609b2330e8c81fe9b43af842b3f555327084e986"
+    },
+    {
+      "path": "/assets/AppPagination-6UOMLfuW.css",
+      "sha256": "ff6d7aca59cd2a098aa18de75daa3ab8788df1cfa34bd81e61a6b79255d34976"
+    },
+    {
+      "path": "/assets/AuthShell-pYUnuYwX.css",
+      "sha256": "3246615759a29c96f5244ac3e3ea1d167afa5e3a1e875f618e92f5a4f56afdbd"
+    },
+    {
+      "path": "/assets/ConfirmModal-CxVWkBY4.css",
+      "sha256": "007c480e9d63641eb6e6d37e1cc2c98186a020751e06a0ecab3e44025b6fd895"
+    },
+    {
+      "path": "/assets/DashboardView-CRcDirnI.css",
+      "sha256": "28701a6573beb4b4948fa10e112cff09dd033a7deefb780009d74b88b1e0d2f7"
+    },
+    {
+      "path": "/assets/EmptyState-D9hZLVCb.css",
+      "sha256": "8043d128022593c13f4d2057f2bde1d625f07a7ee3690951756b343ff6e7d218"
+    },
+    {
+      "path": "/assets/ErrorRecovery-KO04q8BB.css",
+      "sha256": "d0932d5f2f0f8260423b61bc6bba9ad990a20044fd88ff74fa03e43f5d9fd67c"
+    },
+    {
+      "path": "/assets/ExamLayout-W_sm9Aab.css",
+      "sha256": "75bb6d39c1651f8c3776b8ffc48e03f88e00eb8ec23818ef8b91ebcf1f4fc46b"
+    },
+    {
+      "path": "/assets/FavoritesView-CQHIIwWd.css",
+      "sha256": "3e0a59aa84c6fff0a12dfbd02794219800f7bdbd9d83879c9f042d74a4cf5ccb"
+    },
+    {
+      "path": "/assets/ImportPreviewView-BwYq1R4Q.css",
+      "sha256": "68a8c65d3d58d14d33d06ffe2d273a84f34e670e4217b5b017cbdb847698d756"
+    },
+    {
+      "path": "/assets/ImportUploadView-aqG-85d-.css",
+      "sha256": "510457e570f04efafc4c7c4173df4091d9c417895596e0b89e61ce01e273d776"
+    },
+    {
+      "path": "/assets/LandingView-Cz0eK4Iq.css",
+      "sha256": "049329c134b4fb46a42b0a4aefcb1de79842dd2f1606054825e97142efbc4282"
+    },
+    {
+      "path": "/assets/LearningPageHeader-CmadTmBW.css",
+      "sha256": "01e9a5aaa1306ff149de866f14b1883f40b89a1792e7d40c0215126448bab277"
+    },
+    {
+      "path": "/assets/LearningPagination-BF79m75k.css",
+      "sha256": "7c7ed39fc4fc52997ea2199707b999422167158e2aaee0a8d36c003292c893ac"
+    },
+    {
+      "path": "/assets/LearningWorkspace-BBmO42Qn.css",
+      "sha256": "096d2fda79ed565f7f73d2ea94e65665f65d93b5c3d545dd6b05d15620f8b418"
+    },
+    {
+      "path": "/assets/LoginView-BPdWlUu4.css",
+      "sha256": "892a7e9c705ebdc2407c180d3823ba0fa2070ba8716bb6dcf45002b64d0d569e"
+    },
+    {
+      "path": "/assets/MarkdownStream-CWAJTl8k.css",
+      "sha256": "26b507a17c3e37eb04f16c861d0d6b2e6d3153534e164522613b03938d937a6d"
+    },
+    {
+      "path": "/assets/PracticeView-COUz1gDe.css",
+      "sha256": "990606e7c21fa508e91959fa10d3aa3b88a7a7de037b7ddc7809df99379ce9a2"
+    },
+    {
+      "path": "/assets/PreferenceSettings-CxamFnY2.css",
+      "sha256": "4859648241e964fe8d790dc75add562ae212e215148f87a1212849b5745e939e"
+    },
+    {
+      "path": "/assets/ProfileSettings-CAS8DO05.css",
+      "sha256": "f47a2f31847d6ff0768c5200847ff25a8c42d31923d81303a76f5b792effd018"
+    },
+    {
+      "path": "/assets/PublicHeader-CANZ9c41.css",
+      "sha256": "dc55ca7e83c29a219aa52a4102aa48400a6a0ba66ea449a91fe123ee81fde2d7"
+    },
+    {
+      "path": "/assets/PublicLayout-BFFeSZE8.css",
+      "sha256": "9b8bf2b76c8b965d5e557370a4f0dfe16ee1df1c1eb29f75736634eab9cc20cc"
+    },
+    {
+      "path": "/assets/QuestionTypeBadge-CfvPZnuo.css",
+      "sha256": "80ff1b7b88bd05a2404cd363f160f9cd5a9babb3ffa7be183bac5597c027dfcb"
+    },
+    {
+      "path": "/assets/RegisterView-BLhYfMBY.css",
+      "sha256": "ca75dae7dc16ae323ae82edac2f76d62cd356e616d3dbfc472277615453f4966"
+    },
+    {
+      "path": "/assets/ResourceDetailView-LmxOrlx3.css",
+      "sha256": "20b254324bdcde67ec17fee8b941cdb619a6bbb6cd912574d37357a3ac38eb29"
+    },
+    {
+      "path": "/assets/ResultView-DM4rjsw-.css",
+      "sha256": "0907d44687168fee397e819323adb7190f575ef3efc19197849b7efc0f95c6df"
+    },
+    {
+      "path": "/assets/ReviewView-CWbAgYi2.css",
+      "sha256": "4bff598acda47ea597eef2d125536761ed360842032e39f2b612fbac67e1fd30"
+    },
+    {
+      "path": "/assets/SecuritySettings-Dm-38Hx9.css",
+      "sha256": "e80502fd9db96d109ddd8932f017e51914701afaf73684c68f0a9c1c2813f948"
+    },
+    {
+      "path": "/assets/SettingsLayout-D7YLECQj.css",
+      "sha256": "0204104fb27153673cf27f1806d3af826bc75a1cb41d038a4c1d6d802210065b"
+    },
+    {
+      "path": "/assets/SkeletonList-DMEjlCja.css",
+      "sha256": "af422ae8b1b5146aa0ca471ad7122b586c878e2c5ef82c018b4f72a1d204954b"
+    },
+    {
+      "path": "/assets/SubjectAssistantView-BLdo_Wr9.css",
+      "sha256": "7557964365718564d1f6361cc1ddb28070f5d0628c651cc4963ba2d71acb6a28"
+    },
+    {
+      "path": "/assets/SubjectDetailView-CH7dqzHi.css",
+      "sha256": "3255767e0922065f94bc0522968dca8a35b5a7d15a95e197b85f308923529ddd"
+    },
+    {
+      "path": "/assets/SubjectHistoryList-C2hC7dPP.css",
+      "sha256": "a3c7d11d6249e31425634fc45f26788bbd54b0dc35af0bcccc665d391e8a0291"
+    },
+    {
+      "path": "/assets/SubjectHomeView-vfGkHO6r.css",
+      "sha256": "1a7d616bc05039466b36227f7d6b17e9983953fb5ba25fd05aca7ba130739757"
+    },
+    {
+      "path": "/assets/SubjectPracticeView-D9XuF0Y_.css",
+      "sha256": "9664acafc41f76ae473a1bb836a6343a3124acb7eddbd73ea82385f9016ddecd"
+    },
+    {
+      "path": "/assets/SubjectQuestionsView-CvuaxD_G.css",
+      "sha256": "9aa0991c2d5ef2ed8bc7f46cb7bb97edc673356be57c325a74bc7d9105267608"
+    },
+    {
+      "path": "/assets/SubjectResourcesView-DM_CxFLq.css",
+      "sha256": "24213d62277da14b7f186ea0324e4eddf77dae0a871e0c67a072ea47667a3cf1"
+    },
+    {
+      "path": "/assets/SubjectSetBrowseView-C2aiSPQF.css",
+      "sha256": "a7e12a4d3c8b145a2fef68867e6e8929820bb802982d27b56d110b9870135290"
+    },
+    {
+      "path": "/assets/WrongBookView-kRdoPtJ3.css",
+      "sha256": "5a70e0b8317efa76731b0d05c655ec875e9303fbb0bb9e58a4a1cfb3b064ab46"
+    },
+    {
+      "path": "/assets/WrongSetDetailView-Dr2PaVRy.css",
+      "sha256": "b66680e9e381f735cbb3c39bdedd0753e8d1b1a0e89e4a8f7213cfc11193011d"
+    },
+    {
+      "path": "/assets/index-CSzGpOkw.css",
+      "sha256": "8fb65dd9a528526e0d12b5060e9b61665f7856b7989ced6e11e9e495a385c8dc"
+    },
+    {
+      "path": "/assets/learning-feedback-e7GjjNT_.css",
+      "sha256": "08c5b00b6f1ccafd87e9c0b4e301b63c50cb1a9207c9dfd4536a0cccfb681205"
+    },
+    {
+      "path": "/assets/operations-CTfSOP74.css",
+      "sha256": "b0fb7e173ca240daddebe20dec8099adc39c34b77de00c06e6c3755dc854b582"
+    },
+    {
+      "path": "/assets/revision-workspace-Cpvui9In.css",
+      "sha256": "bbd86b6e3293cb6d89cb8c7970eef98d62c839ebcf6ea3907738bdfba9fb1ba1"
+    },
+    {
+      "path": "/assets/study-history-CkeChYAx.css",
+      "sha256": "f148becdefd7dcf2ccfce37293f26ba66413fdfc6f2d85c310e3954cac501cb2"
+    },
+    {
+      "path": "/assets/theme-DO_qkCUd.css",
+      "sha256": "992ce0f8fecd1be5d704b469a308682f24db1b5aa4a2e14bb8a0631c66b2af00"
+    },
+    {
+      "path": "/assets/usePasswordStrength-ISfR_rvI.css",
+      "sha256": "d3690dd0a5944c3fadfcb02e285b9b16fde985569ae66b2af035963bd5fd63ab"
+    }
+  ]
+}

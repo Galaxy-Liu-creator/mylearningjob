@@ -1,0 +1,74 @@
+{
+  "scope": [
+    "HANDOFF.md",
+    "docs/CHANGELOG.md",
+    "docs/运维/腾讯云部署记录.md",
+    ".impeccable/review/ui-complete-deploy/README.md",
+    ".impeccable/review/ui-complete-deploy/deployment-receipt.json",
+    ".impeccable/review/ui-complete-deploy/public-checks.json"
+  ],
+  "checks": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "--",
+        "HANDOFF.md",
+        "docs/CHANGELOG.md",
+        "docs/运维/腾讯云部署记录.md",
+        ".impeccable/review/ui-complete-deploy/README.md",
+        ".impeccable/review/ui-complete-deploy/deployment-receipt.json",
+        ".impeccable/review/ui-complete-deploy/public-checks.json"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 8.6,
+      "output": "",
+      "name": "Git 工作区差异"
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--check",
+        "--",
+        "HANDOFF.md",
+        "docs/CHANGELOG.md",
+        "docs/运维/腾讯云部署记录.md",
+        ".impeccable/review/ui-complete-deploy/README.md",
+        ".impeccable/review/ui-complete-deploy/deployment-receipt.json",
+        ".impeccable/review/ui-complete-deploy/public-checks.json"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 4.4,
+      "output": "",
+      "name": "Git 暂存区差异"
+    },
+    {
+      "name": "语法：.impeccable/review/ui-complete-deploy/deployment-receipt.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：.impeccable/review/ui-complete-deploy/public-checks.json",
+      "status": "passed",
+      "output": ""
+    }
+  ],
+  "preservation": {
+    "baselineFiles": 1343,
+    "modifiedBaselineFiles": [
+      "HANDOFF.md",
+      "docs/CHANGELOG.md",
+      "docs/运维/腾讯云部署记录.md"
+    ],
+    "outOfScopeChanged": []
+  },
+  "frontendValidation": "Previously completed 87 tests; cloud vue-tsc and production build passed for release 4d56c07",
+  "publicValidation": "156/156 checks passed"
+}
