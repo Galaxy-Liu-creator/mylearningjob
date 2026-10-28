@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-28T00:51:54.119929+00:00",
+  "url": "https://150.158.179.219",
+  "commit": "5aa0f445b115c1d850b0929ed8c796cbbe65778c",
+  "transport": "public Internet, default TLS certificate verification; no authenticated account writes",
+  "checks": [
+    {
+      "path": "/",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/settings/security",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/healthz",
+      "pass": true,
+      "status": 200
+    },
+    {
+      "path": "/assets/SecuritySettings-Dggf3mSw.js",
+      "pass": true,
+      "status": 200,
+      "sha256": "30fa3e904b93f27f13774fbf8260a44fd2ff8820102e5ad9a2d9004e086e7cd1"
+    },
+    {
+      "path": "/assets/SecuritySettings-Dm-38Hx9.css",
+      "pass": true,
+      "status": 200,
+      "sha256": "e80502fd9db96d109ddd8932f017e51914701afaf73684c68f0a9c1c2813f948"
+    },
+    {
+      "path": "/assets/usePasswordStrength-BxRYXKOK.js",
+      "pass": true,
+      "status": 200,
+      "sha256": "c4a76d97d31f81d743dee035bae34fd54ce3afb7f9c6bd42fc3827af8b84b14f"
+    },
+    {
+      "path": "/assets/usePasswordStrength-ISfR_rvI.css",
+      "pass": true,
+      "status": 200,
+      "sha256": "d3690dd0a5944c3fadfcb02e285b9b16fde985569ae66b2af035963bd5fd63ab"
+    },
+    {
+      "path": "/api/users/me",
+      "pass": true,
+      "status": 401
+    }
+  ],
+  "passed": 8,
+  "total": 8
+}

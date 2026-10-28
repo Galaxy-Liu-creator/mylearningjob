@@ -11,3 +11,10 @@
 - 截图使用本机只读预览和合成候选密码，预览拒绝所有账户写入，没有修改真实账号密码。启动：`node .impeccable/preview/security-password.mjs`；入口：`http://127.0.0.1:5181/__security-preview?role=admin`，支持 `user`、`reviewer` 示例角色。
 
 安全基线：2026-08-26 的 SB-06 密码策略边界、2026-09-14 的仓库内验证结论及统一整改方案。此次只增加前端实时反馈，服务端安全策略、接口、数据库和历史外部门禁沿用现状。
+
+## 腾讯云更新结果
+
+- 当前前端版本 `5aa0f445b115c1d850b0929ed8c796cbbe65778c`；仅替换前端容器。通过 Git 对比确认后端源码/构建文件未变，再按摘要复用后端镜像，后端容器 ID 保持一致，五个服务全部 healthy。
+- `deployment-receipt.json`：提交、源码包摘要、容器健康、后端保留证明和新前端资源摘要；云端前端类型/生产构建通过。
+- `public-checks.json`：公网 HTTPS 首页、账号与安全路由、健康检查、四个新 JS/CSS 文件摘要和匿名访问保护共 8/8 通过。生产验证没有提交密码或调用改密接口。
+- 网址：https://150.158.179.219/settings/security；刷新页面加载新版本。运行配置、账号密码、证书和数据卷沿用原值；回滚可将 `RELEASE_TAG` 恢复为 `c7c76f42961baa04a77b972d37e629ec7a3cc54e`，再使用对应版本 Compose 执行 `up -d --no-deps --wait frontend`。

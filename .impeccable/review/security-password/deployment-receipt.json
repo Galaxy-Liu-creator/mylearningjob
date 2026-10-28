@@ -1,0 +1,71 @@
+{
+  "date": "2026-10-28T00:51:12.006508+00:00",
+  "url": "https://150.158.179.219",
+  "commit": "5aa0f445b115c1d850b0929ed8c796cbbe65778c",
+  "previousCommit": "c7c76f42961baa04a77b972d37e629ec7a3cc54e",
+  "deployment": "frontend only; backend source unchanged and image reused by digest",
+  "backendContainerPreserved": true,
+  "backendContainerId": "48322bd8fadd83282cabc8b49e97babc36cd3a26733e91c5f0e33a4f105ee276",
+  "backendImage": "sha256:258c9d437e147e7a4a9e692ab7f4453480914a34e9035124ebc695d399153984",
+  "services": [
+    {
+      "Service": "backend",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "learning-backend:c7c76f42961baa04a77b972d37e629ec7a3cc54e",
+      "Ports": "8080/tcp"
+    },
+    {
+      "Service": "clamav",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "clamav/clamav:stable",
+      "Ports": "3310/tcp, 7357/tcp"
+    },
+    {
+      "Service": "frontend",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "learning-frontend:5aa0f445b115c1d850b0929ed8c796cbbe65778c",
+      "Ports": "80/tcp, 0.0.0.0:80->8080/tcp, [::]:80->8080/tcp, 0.0.0.0:443->8443/tcp, [::]:443->8443/tcp"
+    },
+    {
+      "Service": "mysql",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "mysql:8.0.46",
+      "Ports": "3306/tcp, 33060/tcp"
+    },
+    {
+      "Service": "redis",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "redis:8.2.1-bookworm",
+      "Ports": "6379/tcp"
+    }
+  ],
+  "assets": [
+    {
+      "path": "/assets/SecuritySettings-Dggf3mSw.js",
+      "sha256": "30fa3e904b93f27f13774fbf8260a44fd2ff8820102e5ad9a2d9004e086e7cd1",
+      "bytes": 15341
+    },
+    {
+      "path": "/assets/SecuritySettings-Dm-38Hx9.css",
+      "sha256": "e80502fd9db96d109ddd8932f017e51914701afaf73684c68f0a9c1c2813f948",
+      "bytes": 4860
+    },
+    {
+      "path": "/assets/usePasswordStrength-BxRYXKOK.js",
+      "sha256": "c4a76d97d31f81d743dee035bae34fd54ce3afb7f9c6bd42fc3827af8b84b14f",
+      "bytes": 6018
+    },
+    {
+      "path": "/assets/usePasswordStrength-ISfR_rvI.css",
+      "sha256": "d3690dd0a5944c3fadfcb02e285b9b16fde985569ae66b2af035963bd5fd63ab",
+      "bytes": 2360
+    }
+  ],
+  "certificateTimerActive": "active",
+  "archiveSha256": "d7fcf807f8dfcd8cf6d8c3cc6165f3713e7859487f19f2de2c296b195e604f07"
+}
