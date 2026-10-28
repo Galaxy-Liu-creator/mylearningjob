@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { BadgeCheck, CircleAlert, Eye, EyeOff, KeyRound, Mail, ShieldCheck, Smartphone } from 'lucide-vue-next'
@@ -8,6 +8,8 @@ import type { BindingChannel } from '@/api/user'
 import type { LoginLogVO } from '@/types/api'
 import AppButton from '@/components/AppButton.vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
+import PasswordStrengthMeter from '@/components/auth/PasswordStrengthMeter.vue'
+import { usePasswordStrength } from '@/composables/usePasswordStrength'
 import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/utils/request'
 import '@/styles/learning-feedback.css'
@@ -23,6 +25,24 @@ const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 const pwdError = ref('')
 const pwdSaving = ref(false)
 const pwdField = ref<'old' | 'new' | 'confirm' | null>(null)
+const privilegedPassword = computed(() => ['ROLE_ADMIN', 'ROLE_REVIEWER'].includes(userStore.userInfo?.role ?? ''))
+const passwordUserInputs = computed(() => [
+  userStore.userInfo?.username ?? '',
+  userStore.userInfo?.nickname ?? '',
+  userStore.userInfo?.email?.split('@')[0] ?? '',
+  'Learning', 'EliteAcademy', 'LearningPlatform',
+])
+const passwordStrength = usePasswordStrength(
+  computed(() => pwdForm.newPassword),
+  passwordUserInputs,
+  () => privilegedPassword.value ? 50 : 35,
+)
+watch(() => pwdForm.newPassword, () => {
+  if (pwdField.value === 'new') {
+    pwdError.value = ''
+    pwdField.value = null
+  }
+})
 const passwordVisible = reactive({ old: false, new: false, confirm: false })
 const passwordFields = [
   { key: 'old' as const, name: 'oldPassword' as const, label: '当前密码', autocomplete: 'current-password' },
@@ -57,6 +77,15 @@ async function changePassword() {
   }
   pwdSaving.value = true
   try {
+    await passwordStrength.evaluateNow()
+    if (!passwordStrength.accountInfoOk.value) {
+      passwordError('密码中包含账号或产品信息，请换用无关的组合', 'new')
+      return
+    }
+    if (!passwordStrength.evaluationFailed.value && !passwordStrength.meetsRequirement.value) {
+      passwordError(privilegedPassword.value ? '当前账号需达到“很强”，请按健壮性建议调整新密码' : '请按健壮性建议调整新密码，至少达到“强”', 'new')
+      return
+    }
     await userApi.changePassword({
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword,
@@ -70,6 +99,8 @@ async function changePassword() {
   } catch (err) {
     if (err instanceof ApiError && err.code === 40000) {
       passwordError('当前密码不正确', 'old')
+    } else if (err instanceof ApiError && err.code >= 40010 && err.code <= 40016) {
+      passwordError(err.message, 'new')
     } else {
       passwordError(err instanceof Error ? err.message : '密码修改失败，请重试。')
     }
@@ -329,10 +360,25 @@ async function deleteAccount() {
         <div v-for="field in passwordFields" :key="field.key" class="security-password-field">
           <label :for="`pwd-${field.key}`">{{ field.label }}</label>
           <div class="security-password-input">
-            <input :id="`pwd-${field.key}`" v-model="pwdForm[field.name]" class="ea-input" :type="passwordVisible[field.key] ? 'text' : 'password'" :autocomplete="field.autocomplete" :maxlength="field.key === 'old' ? undefined : 128" :aria-invalid="pwdField === field.key" :aria-describedby="[field.key === 'new' ? 'password-rules' : '', pwdError && (pwdField === field.key || !pwdField) ? 'password-error' : ''].filter(Boolean).join(' ') || undefined" :disabled="pwdSaving" required />
+            <input :id="`pwd-${field.key}`" v-model="pwdForm[field.name]" class="ea-input" :type="passwordVisible[field.key] ? 'text' : 'password'" :autocomplete="field.autocomplete" :maxlength="field.key === 'old' ? undefined : 128" :aria-invalid="pwdField === field.key" :aria-describedby="[field.key === 'new' ? 'password-rules password-account-policy' : '', field.key === 'new' && pwdForm.newPassword ? 'password-strength' : '', pwdError && (pwdField === field.key || !pwdField) ? 'password-error' : ''].filter(Boolean).join(' ') || undefined" :disabled="pwdSaving" required />
             <button type="button" class="password-visibility" :aria-label="`${passwordVisible[field.key] ? '隐藏' : '显示'}${field.label}`" :aria-pressed="passwordVisible[field.key]" @click="passwordVisible[field.key] = !passwordVisible[field.key]"><EyeOff v-if="passwordVisible[field.key]" :size="18" aria-hidden="true" /><Eye v-else :size="18" aria-hidden="true" /></button>
           </div>
           <p v-if="field.key === 'new'" id="password-rules" class="security-field-help">12–128 位，仅允许字母、数字及 #&amp;_</p>
+          <p v-if="field.key === 'new'" id="password-account-policy" class="security-field-help">{{ privilegedPassword ? '管理员与审核员需达到“很强”' : '密码健壮性需达到“强”' }}</p>
+          <PasswordStrengthMeter
+            v-if="field.key === 'new'"
+            id="password-strength"
+            class="security-password-strength"
+            :score="passwordStrength.score.value"
+            :level="passwordStrength.level.value"
+            :feedback="passwordStrength.feedback.value"
+            :evaluating="passwordStrength.evaluating.value"
+            :unavailable="passwordStrength.evaluationFailed.value"
+            :length-ok="passwordStrength.lengthOk.value"
+            :character-set-ok="passwordStrength.characterSetOk.value"
+            :account-info-ok="passwordStrength.accountInfoOk.value"
+            :character-count="passwordStrength.characterCount.value"
+          />
         </div>
         <p v-if="pwdError" id="password-error" class="security-form-error" role="alert" tabindex="-1">{{ pwdError }}</p>
         <AppButton type="submit" :loading="pwdSaving" data-testid="password-save">保存新密码</AppButton>
@@ -383,6 +429,7 @@ html.dark .security-settings { --security-danger: var(--danger-600); --security-
 .password-visibility { display: grid; place-items: center; position: absolute; top: 3px; right: 4px; width: 38px; height: 38px; color: var(--text-500); border-radius: 5px; }
 .password-visibility:hover { color: var(--primary-700); background: var(--primary-50); }
 .security-field-help { grid-column: 2; color: var(--text-500); font-size: 12px; line-height: 1.8; }
+.security-password-strength { grid-column: 2; min-width: 0; margin-top: 0; }
 .security-form-error { color: var(--security-danger); font-size: 13px; line-height: 1.8; }
 .security-password-form > .security-form-error, .security-password-form > .app-btn { margin-left: 154px; justify-self: start; }
 .security-password-input input[aria-invalid='true'] { border-color: var(--security-danger); }

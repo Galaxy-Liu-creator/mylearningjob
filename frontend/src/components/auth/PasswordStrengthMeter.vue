@@ -12,11 +12,13 @@ const props = defineProps<{
   characterSetOk: boolean
   accountInfoOk: boolean
   characterCount: number
+  unavailable?: boolean
 }>()
 
 const visible = computed(() => props.characterCount > 0)
 const ariaText = computed(() =>
-  props.score === null ? '正在检测密码强度' : `${props.level}，5 级中的第 ${props.score + 1} 级`,
+  props.unavailable ? '密码强度检测暂不可用' : props.evaluating || props.score === null
+    ? '正在检测密码强度' : `${props.level}，5 级中的第 ${props.score + 1} 级`,
 )
 const scoreClass = computed(() => (props.score === null ? 'score-pending' : `score-${props.score}`))
 </script>
@@ -30,7 +32,7 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
       </span>
       <span class="strength-level" aria-live="polite">
         <LoaderCircle v-if="evaluating" class="strength-spinner" :size="14" aria-hidden="true" />
-        {{ evaluating ? '检测中' : level || '待检测' }}
+        {{ unavailable ? '暂不可用' : evaluating ? '检测中' : level || '待检测' }}
       </span>
     </div>
 
@@ -85,8 +87,8 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
   padding: 0 2px;
 }
 
-.password-strength.score-1 { --strength-color: var(--warning-600); }
-.password-strength.score-2 { --strength-color: var(--accent-500); }
+.password-strength.score-1 { --strength-color: var(--warning-600); --strength-label-color: var(--accent-700); }
+.password-strength.score-2 { --strength-color: var(--accent-500); --strength-label-color: var(--accent-700); }
 .password-strength.score-3 { --strength-color: var(--primary-600); }
 .password-strength.score-4 { --strength-color: var(--success-600); }
 .password-strength.score-pending { --strength-color: var(--text-500); }
@@ -115,7 +117,7 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
 .strength-level {
   gap: 5px;
   min-height: 18px;
-  color: var(--strength-color);
+  color: var(--strength-label-color, var(--strength-color));
   font-size: 12px;
   font-weight: 700;
 }
