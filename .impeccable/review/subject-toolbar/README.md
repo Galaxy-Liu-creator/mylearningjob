@@ -10,3 +10,9 @@
 - 截图来自只读本机预览和示例数据，未修改实际学科。启动：`node .impeccable/preview/subject-toolbar.mjs`；入口 `http://127.0.0.1:5182/__subject-preview?role=admin`，支持 `role=user` 与 `theme=dark`。
 
 本次只调整前端布局，接口、后端权限和业务数据沿用原值。
+
+## 腾讯云更新
+
+- 前端提交 `2b186697df866cc933c4dabdb78fd6008ee129b6` 已部署；本地与云端类型/生产构建通过，仅重建前端，后端保持更新前的容器 ID，五个服务 healthy。
+- `deployment-receipt.json` 保存提交、源码包摘要、新页面文件摘要及脱敏服务状态；`public-checks.json` 记录公网 HTTPS、学科路由、新 JS/CSS 摘要及匿名访问保护，6/6 通过。
+- 访问 https://150.158.179.219/subjects 并刷新。回滚可恢复 `RELEASE_TAG=5aa0f445b115c1d850b0929ed8c796cbbe65778c`，再使用对应版本 Compose 执行 `up -d --no-deps --wait frontend`；运行凭据、证书及数据卷保留。
