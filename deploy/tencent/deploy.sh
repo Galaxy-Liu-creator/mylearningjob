@@ -39,5 +39,6 @@ sudo -n systemctl daemon-reload
 sudo -n systemctl enable --now learning-certificate.timer
 
 "${compose[@]}" ps
-curl --fail --silent --show-error "https://$public_ip/healthz"
+curl --fail --silent --show-error --connect-timeout 5 --max-time 20 \
+  --resolve "$public_ip:443:127.0.0.1" "https://$public_ip/healthz"
 printf 'Deployment ready: https://%s\n' "$public_ip"
