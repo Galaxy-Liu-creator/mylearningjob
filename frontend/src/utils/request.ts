@@ -7,6 +7,8 @@ declare module 'axios' {
   export interface AxiosRequestConfig {
     /** 40101 刷新后重放标记，防止无限循环 */
     _retried?: boolean
+    /** 调用方展示后台更新错误；仍执行原有鉴权与刷新处理。 */
+    silent?: boolean
   }
 }
 
@@ -84,7 +86,7 @@ async function handleBusinessCode(
 
   if (code === 40100 || code === 40102) {
     redirectToLogin()
-  } else {
+  } else if (!config?.silent) {
     ElMessage.error(code === 50000 ? '服务繁忙，请稍后重试' : message || '请求失败')
   }
   throw new ApiError(code, message)
@@ -112,10 +114,12 @@ service.interceptors.response.use(
     if (body && typeof body.code === 'number') {
       return handleBusinessCode(body.code, body.message ?? '请求失败', error.config)
     }
-    if (error.code === 'ECONNABORTED') {
-      ElMessage.error('请求超时，请检查网络后重试')
-    } else {
-      ElMessage.error('网络异常，请稍后重试')
+    if (!error.config?.silent) {
+      if (error.code === 'ECONNABORTED') {
+        ElMessage.error('请求超时，请检查网络后重试')
+      } else {
+        ElMessage.error('网络异常，请稍后重试')
+      }
     }
     return Promise.reject(error)
   },

@@ -7,8 +7,9 @@ const props = withDefaults(
   defineProps<{
     option: EChartsCoreOption
     height?: string
+    merge?: boolean
   }>(),
-  { height: '320px' },
+  { height: '320px', merge: false },
 )
 
 const el = ref<HTMLDivElement | null>(null)
@@ -19,7 +20,7 @@ function render() {
   if (!chart) {
     chart = echarts.init(el.value)
   }
-  chart.setOption(props.option, true)
+  chart.setOption(props.option, { notMerge: !props.merge })
 }
 
 function onResize() {

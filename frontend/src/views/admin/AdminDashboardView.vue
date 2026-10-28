@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { EChartsCoreOption } from 'echarts/core'
 import * as adminApi from '@/api/admin'
 import EChart from '@/components/EChart.vue'
@@ -9,6 +9,9 @@ import { usePreferenceStore } from '@/stores/preference'
 import type { AdminOverviewVO, TopWrongVO, TrendVO } from '@/types/api'
 const preference = usePreferenceStore()
 const loading = ref(true), error = ref('')
+const refreshError = ref('')
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+let fetching = false, disposed = false
 const overview = ref<AdminOverviewVO | null>(null), trend = ref<TrendVO | null>(null), topWrong = ref<TopWrongVO[]>([])
 const metrics = computed(() => [
   { label:'用户总数', value:overview.value?.userCount, unit:'人' }, { label:'题目总数', value:overview.value?.questionCount, unit:'题' },
@@ -31,7 +34,7 @@ const metricCharts = computed(() => {
     } : {
       animation:false, grid:{left:4,right:16,top:20,bottom:24},
       tooltip:{trigger:'item',renderMode:'richText',valueFormatter:(v:unknown) => `${Number(v).toLocaleString('zh-CN')} ${metric.unit}`},
-      xAxis:{type:'value',min:0,minInterval:1,splitNumber:2,...(value === 0 ? {max:1} : {}),
+      xAxis:{type:'value',min:0,minInterval:1,splitNumber:2,max:value === 0 ? 1 : null,
         axisLabel:{color:text,fontSize:11,hideOverlap:true},axisLine:{show:false},axisTick:{show:false},splitLine:{show:false}},
       yAxis:{type:'category',data:[metric.label],show:false},
       series:[{name:metric.label,type:'bar',barWidth:12,itemStyle:{color,borderRadius:3},data:[value]}],
@@ -52,33 +55,63 @@ const trendOption = computed<EChartsCoreOption>(() => {
   }
 })
 async function load() {
-  loading.value=true; error.value=''
-  try { const [o,t,w]=await Promise.all([adminApi.getStatsOverview(),adminApi.getStatsTrend(30),adminApi.getTopWrong(10)]); overview.value=o;trend.value=t;topWrong.value=w }
-  catch(cause) { error.value=cause instanceof Error?cause.message:'读取统计失败，请重试' }
-  finally { loading.value=false }
+  if (fetching || disposed) return
+  fetching = true
+  const initial = !overview.value
+  if (initial) { loading.value = true; error.value = '' }
+  const config = { silent: !initial }
+  try {
+    const [o,t,w] = await Promise.allSettled([adminApi.getStatsOverview(config),adminApi.getStatsTrend(30,config),adminApi.getTopWrong(10,config)])
+    if (disposed) return
+    if (o.status === 'rejected') throw o.reason
+    if (t.status === 'rejected') throw t.reason
+    if (w.status === 'rejected') throw w.reason
+    // Unchanged snapshots leave chart options and open detail sections intact.
+    if (JSON.stringify(overview.value) !== JSON.stringify(o.value)) overview.value = o.value
+    if (JSON.stringify(trend.value) !== JSON.stringify(t.value)) trend.value = t.value
+    if (JSON.stringify(topWrong.value) !== JSON.stringify(w.value)) topWrong.value = w.value
+    refreshError.value = ''
+  } catch(cause) {
+    if (disposed) return
+    const message = cause instanceof Error ? cause.message : '读取统计失败'
+    if (initial) error.value = message
+    else refreshError.value = `自动更新失败：${message}。保留上次数据，将在下次更新时重试。`
+  } finally {
+    fetching = false
+    if (!disposed) loading.value = false
+  }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+  refreshTimer = setInterval(() => { void load() }, 60_000)
+})
+onBeforeUnmount(() => {
+  disposed = true
+  clearInterval(refreshTimer)
+})
 </script>
 <template>
   <div class="admin-dash" data-testid="admin-dashboard-page">
-    <div class="dashboard-toolbar"><button type="button" class="learning-button is-outline" :disabled="loading" @click="load">刷新</button></div>
     <el-skeleton v-if="loading" :rows="8" animated aria-label="加载管理统计" />
     <div v-else-if="error" class="learning-error" role="alert">{{ error }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
     <template v-else>
       <div class="metrics" role="group" aria-label="管理统计">
         <figure v-for="metric in metricCharts" :key="metric.label" class="metric-chart">
           <figcaption><span>{{ metric.label }}</span><strong>{{ metric.value?.toLocaleString('zh-CN') ?? '—' }}<small>{{ metric.unit }}</small></strong></figcaption>
-          <EChart :option="metric.option" height="94px" :aria-label="`${metric.label}：${metric.value ?? '暂无数据'}${metric.unit}${metric.unit === '%' ? '，范围 0% 至 100%' : ''}`" />
+          <EChart :option="metric.option" merge height="94px" :aria-label="`${metric.label}：${metric.value ?? '暂无数据'}${metric.unit}${metric.unit === '%' ? '，范围 0% 至 100%' : ''}`" />
         </figure>
       </div>
-      <section class="trend-section" aria-labelledby="admin-trend-title"><h2 id="admin-trend-title">近 30 天注册与答题</h2><p v-if="trendEmpty" class="empty-text">暂无趋势数据</p><EChart v-else :option="trendOption" height="300px" /><details v-if="trend?.dates.length" class="trend-data"><summary>查看逐日数据</summary><div class="stat-table-wrap" tabindex="0"><table><caption class="sr-only">注册与答题逐日数据</caption><thead><tr><th scope="col">日期</th><th scope="col">新增注册</th><th scope="col">答题次数</th></tr></thead><tbody><tr v-for="(date,index) in trend.dates" :key="date"><th scope="row">{{ date }}</th><td>{{ trend.registrations[index] }}</td><td>{{ trend.answers[index] }}</td></tr></tbody></table></div></details></section>
+      <section class="trend-section" aria-labelledby="admin-trend-title"><h2 id="admin-trend-title">近 30 天注册与答题</h2><div class="trend-plot"><EChart :option="trendOption" merge height="300px" aria-label="近30天注册与答题趋势" /><p v-if="trendEmpty" class="trend-empty" role="status">暂无趋势数据</p></div><details v-if="trend?.dates.length" class="trend-data"><summary>查看逐日数据</summary><div class="stat-table-wrap" tabindex="0"><table><caption class="sr-only">注册与答题逐日数据</caption><thead><tr><th scope="col">日期</th><th scope="col">新增注册</th><th scope="col">答题次数</th></tr></thead><tbody><tr v-for="(date,index) in trend.dates" :key="date"><th scope="row">{{ date }}</th><td>{{ trend.registrations[index] }}</td><td>{{ trend.answers[index] }}</td></tr></tbody></table></div></details></section>
       <section class="wrong-section" aria-labelledby="admin-wrong-title"><h2 id="admin-wrong-title">高频错题</h2><p v-if="!topWrong.length" class="empty-text">暂无错题数据</p><div v-else class="stat-table-wrap" tabindex="0" role="region" aria-label="高频错题数据"><table><thead><tr><th scope="col">题目</th><th scope="col">题型 / 分类</th><th scope="col">错误次数</th><th scope="col">错误率</th></tr></thead><tbody><tr v-for="item in topWrong" :key="item.questionId"><td class="wrong-content">{{ item.content }}</td><td>{{ questionTypeLabel(item.type) }} / {{ item.categoryName }}</td><td>{{ item.wrongCount }}</td><td>{{ item.wrongRate }}%</td></tr></tbody></table></div></section>
+      <p class="refresh-status" role="status" aria-live="polite">{{ refreshError }}</p>
     </template>
   </div>
 </template>
 <style scoped>
 .admin-dash { display:flex; flex-direction:column; gap:28px; }
-.dashboard-toolbar { display:flex; justify-content:flex-end; }
+.trend-plot { position:relative; height:300px; }
+.trend-empty { position:absolute; inset:45% 0 auto; margin:0; text-align:center; color:var(--text-500); pointer-events:none; }
+.refresh-status { min-height:24px; margin:0; font-size:13px; line-height:24px; color:var(--danger-600); }
 .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 36px; padding-bottom:28px; border-bottom:1px solid var(--border-200); }
 .metric-chart { min-width:0; margin:0; padding:20px 24px 12px; border:1px solid color-mix(in srgb,var(--border-200) 72%,var(--text-500)); border-radius:12px; background:var(--bg-page); }
 .metric-chart figcaption { display:flex; flex-direction:column; gap:8px; }

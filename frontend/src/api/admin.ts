@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios'
 import { del, download, get, post, put, saveBlobResponse, upload } from '@/utils/request'
 import type {
   AdminOverviewVO,
@@ -112,16 +113,16 @@ export function resetUserPassword(id: number): Promise<ResetPasswordResultVO> {
 /* ---------- 5.3 统计 ---------- */
 
 /** 5.3.1 总览 KPI */
-export function getStatsOverview(): Promise<AdminOverviewVO> {
-  return get<AdminOverviewVO>('/api/admin/stats/overview')
+export function getStatsOverview(config?: AxiosRequestConfig): Promise<AdminOverviewVO> {
+  return get<AdminOverviewVO>('/api/admin/stats/overview', undefined, config)
 }
 
 /** 5.3.2 注册&答题趋势 */
-export function getStatsTrend(days = 30): Promise<TrendVO> {
-  return get<TrendVO>('/api/admin/stats/trend', { days })
+export function getStatsTrend(days = 30, config?: AxiosRequestConfig): Promise<TrendVO> {
+  return get<TrendVO>('/api/admin/stats/trend', { days }, config)
 }
 
 /** 5.3.3 高频错题 Top */
-export function getTopWrong(limit = 10): Promise<TopWrongVO[]> {
-  return get<TopWrongVO[]>('/api/admin/stats/top-wrong', { limit })
+export function getTopWrong(limit = 10, config?: AxiosRequestConfig): Promise<TopWrongVO[]> {
+  return get<TopWrongVO[]>('/api/admin/stats/top-wrong', { limit }, config)
 }
