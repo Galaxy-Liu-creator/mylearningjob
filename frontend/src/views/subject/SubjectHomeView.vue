@@ -255,18 +255,15 @@ onMounted(() => {
 <template>
   <LearningWorkspace :header="false">
   <div class="learning-page catalog-page" data-testid="subjects-page" :data-state="loading ? 'loading' : loadError ? 'error' : visibleSubjects.length ? 'ready' : 'empty'">
-    <LearningPageHeader title="学科中心">
-      <template v-if="userStore.isAdmin" #actions>
-        <el-button plain :icon="Plus" @click="openSubjectManagement">管理学科</el-button>
-      </template>
-    </LearningPageHeader>
+    <LearningPageHeader title="学科中心" />
 
-    <form class="catalog-search" role="search" aria-label="搜索学科" @submit.prevent="search">
+    <form class="catalog-search" :class="{ 'has-management': userStore.isAdmin }" role="search" aria-label="搜索学科" @submit.prevent="search">
       <label class="learning-field">
         <Search :size="20" aria-hidden="true" />
         <input v-model="searchInput" type="search" aria-label="学科名称或简介" placeholder="搜索学科" />
       </label>
       <button type="submit" class="learning-button">搜索</button>
+      <el-button v-if="userStore.isAdmin" native-type="button" plain :icon="Plus" class="catalog-manage" @click="openSubjectManagement">管理学科</el-button>
     </form>
     <div class="catalog-filters" role="group" aria-label="学科筛选">
       <button v-for="filter in filters" :key="filter.id" type="button" :aria-pressed="activeFilter === filter.id" :class="{ active: activeFilter === filter.id }" @click="activeFilter = filter.id">
@@ -405,7 +402,9 @@ onMounted(() => {
 
 <style scoped>
 .catalog-search { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; margin-bottom: 20px; }
+.catalog-search.has-management { grid-template-columns: minmax(0, 1fr) 104px auto; }
 .catalog-search .learning-field { min-height: 46px; }
+.catalog-search .catalog-manage { height: 46px; margin: 0; padding-inline: 18px; }
 .catalog-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
 .catalog-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-width: 156px; min-height: 46px; padding: 10px 22px; background: var(--bg-page); color: var(--text-700); border: 1px solid transparent; border-radius: 6px; font-size: 14px; transition: background-color 160ms ease, color 160ms ease; }
 .catalog-filters button:hover { border-color: var(--primary-500); }
