@@ -7,7 +7,8 @@ import { saveBlobResponse } from '@/utils/request'
 import type { AxiosResponse } from 'axios'
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { resourceId: '1' } }),
+  RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+  useRoute: () => ({ params: { resourceId: '1', subjectId: '2' } }),
   useRouter: () => ({ back: vi.fn() }),
 }))
 

@@ -3,8 +3,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, FileUp, Plus } from 'lucide-vue-next'
 import * as adminApi from '@/api/admin'
+import LearningPagination from '@/components/LearningPagination.vue'
 import * as questionApi from '@/api/question'
-import QuestionTypeBadge from '@/components/QuestionTypeBadge.vue'
+import { questionTypeLabel } from '@/utils/format'
 import type {
   AdminQuestionSetVO,
   AdminQuestionVO,
@@ -24,6 +25,7 @@ const filterStatus = ref<'' | 0 | 1>('')
 const filterKeyword = ref('')
 
 const loading = ref(false)
+const loadError = ref('')
 const records = ref<AdminQuestionVO[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -57,16 +59,16 @@ const categoryOptions = computed(() => normalizeTree(categories.value))
 async function loadCategories() {
   try {
     categories.value = await questionApi.getCategories()
-  } catch {
-    // 拦截器已 Toast
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '操作失败，请重试'
   }
 }
 
 async function loadSets() {
   try {
     sets.value = await adminApi.getAdminQuestionSets()
-  } catch {
-    // 拦截器已 Toast
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '操作失败，请重试'
   }
 }
 
@@ -76,6 +78,7 @@ function setLabel(s: AdminQuestionSetVO): string {
 
 async function loadList() {
   loading.value = true
+  loadError.value = ''
   try {
     const result = await adminApi.getAdminQuestions({
       categoryId: filterCategory.value ?? undefined,
@@ -87,8 +90,8 @@ async function loadList() {
     })
     records.value = result.records
     total.value = result.total
-  } catch {
-    records.value = []
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '读取失败，请重试'
   } finally {
     loading.value = false
   }
@@ -199,8 +202,8 @@ async function openEdit(row: AdminQuestionVO) {
     form.difficulty = detail.difficulty
     form.status = detail.status
     drawerOpen.value = true
-  } catch {
-    // 拦截器已 Toast
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '操作失败，请重试'
   }
 }
 
@@ -239,6 +242,7 @@ function buildDTO(): QuestionUpsertDTO {
 }
 
 async function save() {
+  if (saving.value) return
   const error = validateForm()
   if (error) {
     ElMessage.warning(error)
@@ -277,8 +281,8 @@ async function remove(row: AdminQuestionVO) {
     ElMessage.success('已删除')
     if (records.value.length === 1 && page.value > 1) page.value -= 1
     loadList()
-  } catch {
-    // 拦截器已 Toast
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '操作失败，请重试'
   }
 }
 
@@ -343,7 +347,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="admin-questions">
+  <div class="admin-questions" data-testid="admin-questions-page">
+    <div v-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="loadList">重新加载</button></div>
     <!-- 筛选行 + 操作 -->
     <div class="toolbar-card">
       <div class="filter-row">
@@ -351,20 +356,20 @@ onMounted(() => {
           v-model="filterCategory"
           :options="categoryOptions"
           :props="cascaderProps"
-          placeholder="全部分类"
+          placeholder="全部分类" aria-label="筛选分类"
           clearable
           style="width: 200px"
         />
-        <el-select v-model="filterType" placeholder="全部题型" clearable style="width: 140px">
+        <el-select v-model="filterType" placeholder="全部题型" aria-label="筛选题型" clearable style="width: 140px">
           <el-option v-for="opt in typeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </el-select>
-        <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 130px">
+        <el-select v-model="filterStatus" placeholder="全部状态" aria-label="筛选题目状态" clearable style="width: 130px">
           <el-option label="已上架" :value="1" />
           <el-option label="已下架" :value="0" />
         </el-select>
         <el-input
           v-model="filterKeyword"
-          placeholder="题干关键词"
+          placeholder="题干关键词" aria-label="搜索题干"
           clearable
           style="width: 220px"
           @keyup.enter="search"
@@ -395,7 +400,7 @@ onMounted(() => {
     </div>
 
     <!-- 表格 -->
-    <div class="table-card">
+    <div class="table-card" role="region" aria-label="admin-questions 数据表" tabindex="0">
       <el-table v-loading="loading" :data="records" stripe style="width: 100%">
         <el-table-column prop="id" label="ID" width="76" />
         <el-table-column label="题干" min-width="260">
@@ -405,7 +410,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="题型" width="110">
           <template #default="{ row }">
-            <QuestionTypeBadge :type="row.type" />
+            {{ questionTypeLabel(row.type) }}
           </template>
         </el-table-column>
         <el-table-column prop="categoryName" label="分类" width="140" />
@@ -416,9 +421,9 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="92">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'" effect="light">
+            <span>
               {{ row.status === 1 ? '上架' : '下架' }}
-            </el-tag>
+            </span>
           </template>
         </el-table-column>
         <el-table-column prop="updatedAt" label="更新时间" width="170" />
@@ -431,27 +436,23 @@ onMounted(() => {
       </el-table>
 
       <div class="pager-row">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          background
-          @current-change="loadList"
-          @size-change="search"
-        />
+        <label class="admin-page-size">每页<select v-model.number="size" aria-label="每页条数" @change="search"><option v-for="option in [10,20,50]" :key="option" :value="option">{{ option }}</option></select>条</label>
+        <LearningPagination :page="page" :total="total" :size="size" @update:page="page = $event; loadList()" />
       </div>
     </div>
 
     <!-- 抽屉编辑器 -->
     <el-drawer
+      class="operations-drawer"
       v-model="drawerOpen"
       :title="editingId === null ? '新增题目' : `编辑题目 #${editingId}`"
-      size="560px"
+      size="min(560px, calc(100vw - 24px))"
+      :before-close="(done: () => void) => { if (!saving) done() }"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
       destroy-on-close
     >
-      <el-form label-position="top">
+      <el-form :disabled="saving" label-position="top">
         <el-form-item label="所属套题" required>
           <el-select v-model="form.setId" placeholder="选择套题（题目将归入该套题）" filterable style="width: 100%">
             <el-option v-for="s in sets" :key="s.taskId" :label="setLabel(s)" :value="s.taskId" />
@@ -485,7 +486,7 @@ onMounted(() => {
           <div class="option-editor">
             <div v-for="(opt, i) in form.options" :key="i" class="option-row">
               <span class="option-label font-mono">{{ opt.label }}</span>
-              <el-input v-model="opt.content" placeholder="选项内容" />
+              <el-input :aria-label="`选项 ${opt.label} 内容`" v-model="opt.content" placeholder="选项内容" />
               <el-button
                 link
                 type="danger"
@@ -554,20 +555,20 @@ onMounted(() => {
       </el-form>
 
       <template #footer>
-        <el-button @click="drawerOpen = false">取消</el-button>
+        <el-button :disabled="saving" @click="drawerOpen = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-drawer>
 
     <!-- 导入配置：选择套题 -->
-    <el-dialog v-model="importConfigOpen" title="导入题目到套题" width="480px">
+    <el-dialog class="operations-dialog" append-to-body v-model="importConfigOpen" title="导入题目到套题" width="480px">
       <el-form label-position="top">
         <el-form-item label="所属套题" required>
           <el-select v-model="importSetId" placeholder="选择套题" filterable style="width: 100%">
             <el-option v-for="s in sets" :key="s.taskId" :label="setLabel(s)" :value="s.taskId" />
           </el-select>
         </el-form-item>
-        <p class="import-hint">导入的题目将归入所选套题；Excel 模板列保持不变。</p>
+
       </el-form>
       <template #footer>
         <el-button @click="importConfigOpen = false">取消</el-button>
@@ -578,7 +579,7 @@ onMounted(() => {
     </el-dialog>
 
     <!-- 导入结果 -->
-    <el-dialog v-model="importDialogOpen" title="Excel 导入结果" width="520px">
+    <el-dialog class="operations-dialog" append-to-body v-model="importDialogOpen" title="Excel 导入结果" width="520px">
       <div v-if="importResult" class="import-result">
         <p class="import-summary">
           成功导入 <strong class="ok">{{ importResult.successCount }}</strong> 条，

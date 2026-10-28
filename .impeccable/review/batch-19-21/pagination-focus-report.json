@@ -1,0 +1,11 @@
+{
+  "name": "set pagination moves focus to first items",
+  "pass": true,
+  "detail": {
+    "focused": true,
+    "top": 288,
+    "firstBottom": 401.1875,
+    "viewport": 900,
+    "pageHeight": 900
+  }
+}

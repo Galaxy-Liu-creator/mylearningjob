@@ -1,0 +1,153 @@
+{
+  "checks": [
+    {
+      "name": "assistant stream renders answer",
+      "pass": true
+    },
+    {
+      "name": "assistant sources retain resource link",
+      "pass": true
+    },
+    {
+      "name": "assistant history accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant session rename",
+      "pass": true
+    },
+    {
+      "name": "assistant historical conversation loads",
+      "pass": true
+    },
+    {
+      "name": "new chat clears thread",
+      "pass": true
+    },
+    {
+      "name": "assistant attachment upload",
+      "pass": true
+    },
+    {
+      "name": "assistant attachment removal",
+      "pass": true
+    },
+    {
+      "name": "assistant history failure is retryable",
+      "pass": true
+    },
+    {
+      "name": "assistant answer exposes retry",
+      "pass": true
+    },
+    {
+      "name": "assistant retry recovers",
+      "pass": true
+    },
+    {
+      "name": "assistant conversation flows",
+      "pass": true
+    },
+    {
+      "name": "question editor light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "question drawer footer reachable",
+      "pass": true
+    },
+    {
+      "name": "question edit saves and refreshes list",
+      "pass": true
+    },
+    {
+      "name": "question export triggers protected download",
+      "pass": true
+    },
+    {
+      "name": "import retains success failure and row errors",
+      "pass": true
+    },
+    {
+      "name": "import result light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "question editor and imports",
+      "pass": true
+    },
+    {
+      "name": "user role cancellation preserves role",
+      "pass": true
+    },
+    {
+      "name": "status cancellation preserves user",
+      "pass": true
+    },
+    {
+      "name": "password reset retains confirmation boundary",
+      "pass": true
+    },
+    {
+      "name": "user administration",
+      "pass": true
+    },
+    {
+      "name": "question editor dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "essay editor exposes reference answer",
+      "pass": true
+    },
+    {
+      "name": "judge editor exposes true false controls",
+      "pass": true
+    },
+    {
+      "name": "category editor dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "user role dropdown dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark form controls",
+      "pass": true
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "assistant history",
+      "violations": []
+    },
+    {
+      "name": "question editor light",
+      "violations": []
+    },
+    {
+      "name": "import result light",
+      "violations": []
+    },
+    {
+      "name": "question editor dark",
+      "violations": []
+    },
+    {
+      "name": "category editor dark",
+      "violations": []
+    },
+    {
+      "name": "user role dropdown dark",
+      "violations": []
+    }
+  ],
+  "errors": []
+}

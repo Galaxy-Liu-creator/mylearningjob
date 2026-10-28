@@ -1,7 +1,8 @@
 <template>
-  <div class="admin-sets-view">
+  <div class="admin-sets-view" data-testid="admin-sets-page">
+    <div v-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
     <div class="view-toolbar">
-      <p class="toolbar-hint">套题来源于「资料导入」发布的题库文档，也可在题目管理中把题目归入套题</p>
+
       <el-button :loading="loading" @click="load">刷新</el-button>
     </div>
 
@@ -10,7 +11,7 @@
       <el-table-column label="学科" width="160">
         <template #default="{ row }">{{ row.subjectName || '—' }}</template>
       </el-table-column>
-      <el-table-column prop="name" label="套题名称" min-width="260" show-overflow-tooltip />
+      <el-table-column prop="name" label="套题名称" min-width="260" />
       <el-table-column prop="questionCount" label="题目数" width="100" align="center" />
       <el-table-column label="操作" width="170" align="center">
         <template #default="{ row }">
@@ -20,16 +21,16 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="deleteVisible" title="删除套题" width="440px">
+    <el-dialog class="operations-dialog" append-to-body v-model="deleteVisible" title="删除套题" width="440px" :before-close="(done: () => void) => { if (!deletingBusy) done() }" :close-on-press-escape="!deletingBusy" :show-close="!deletingBusy">
       <p class="delete-tip">确定删除套题「{{ deleting?.name }}」？</p>
-      <el-checkbox v-model="alsoDeleteQuestions">
+      <el-checkbox v-model="alsoDeleteQuestions" :disabled="deletingBusy">
         同时删除套题内的 {{ deleting?.questionCount ?? 0 }} 道题目
       </el-checkbox>
       <p class="delete-sub">
         {{ alsoDeleteQuestions ? '题目将被下架（软删除）' : '题目保留在分类题库中，仅解除与套题的关联' }}
       </p>
       <template #footer>
-        <el-button @click="deleteVisible = false">取消</el-button>
+        <el-button :disabled="deletingBusy" @click="deleteVisible = false">取消</el-button>
         <el-button type="danger" :loading="deletingBusy" @click="confirmDelete">删除</el-button>
       </template>
     </el-dialog>
@@ -44,6 +45,7 @@ import type { AdminQuestionSetVO } from '@/types/api'
 
 const sets = ref<AdminQuestionSetVO[]>([])
 const loading = ref(false)
+const loadError = ref('')
 const deleteVisible = ref(false)
 const deleting = ref<AdminQuestionSetVO | null>(null)
 const alsoDeleteQuestions = ref(false)
@@ -53,8 +55,11 @@ onMounted(load)
 
 async function load() {
   loading.value = true
+  loadError.value = ''
   try {
     sets.value = await getAdminQuestionSets()
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '读取失败，请重试'
   } finally {
     loading.value = false
   }
@@ -83,7 +88,7 @@ function openDelete(row: AdminQuestionSetVO) {
 }
 
 async function confirmDelete() {
-  if (!deleting.value) return
+  if (!deleting.value || deletingBusy.value) return
   deletingBusy.value = true
   try {
     await deleteQuestionSet(deleting.value.taskId, alsoDeleteQuestions.value)

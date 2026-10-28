@@ -7,14 +7,16 @@ import * as questionApi from '@/api/question'
 import type { CategoryVO } from '@/types/api'
 
 const loading = ref(false)
+const loadError = ref('')
 const tree = ref<CategoryVO[]>([])
 
 async function load() {
   loading.value = true
+  loadError.value = ''
   try {
     tree.value = await questionApi.getCategories()
-  } catch {
-    tree.value = []
+  } catch (cause) {
+    loadError.value = cause instanceof Error ? cause.message : '读取失败，请重试'
   } finally {
     loading.value = false
   }
@@ -62,6 +64,7 @@ function openEdit(row: CategoryVO) {
 }
 
 async function save() {
+  if (saving.value) return
   if (!form.name.trim()) {
     ElMessage.warning('请输入分类名称')
     return
@@ -112,15 +115,16 @@ async function remove(row: CategoryVO) {
 </script>
 
 <template>
-  <div class="admin-categories">
+  <div class="admin-categories" data-testid="admin-categories-page">
+    <div v-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
     <div class="toolbar-card">
-      <p class="toolbar-tip">两级分类：科目 → 章节。学员端按分类筛选与抽题。</p>
+
       <el-button type="primary" @click="openCreateRoot">
         <Plus :size="15" :stroke-width="2" style="margin-right: 5px" /> 新增科目
       </el-button>
     </div>
 
-    <div class="table-card">
+    <div class="table-card" role="region" aria-label="admin-categories 数据表" tabindex="0">
       <el-table
         v-loading="loading"
         :data="tree"
@@ -149,11 +153,16 @@ async function remove(row: CategoryVO) {
     </div>
 
     <el-dialog
+      class="operations-dialog"
+      append-to-body
       v-model="dialogOpen"
       :title="editingId === null ? (form.parentId === null ? '新增科目' : `新增章节 — ${form.parentName}`) : '编辑分类'"
       width="420px"
+      :before-close="(done: () => void) => { if (!saving) done() }"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
     >
-      <el-form label-position="top">
+      <el-form :disabled="saving" label-position="top">
         <el-form-item label="分类名称" required>
           <el-input v-model="form.name" placeholder="如：财务管理 / 第一章 估值基础" />
         </el-form-item>
@@ -162,7 +171,7 @@ async function remove(row: CategoryVO) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogOpen = false">取消</el-button>
+        <el-button :disabled="saving" @click="dialogOpen = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>

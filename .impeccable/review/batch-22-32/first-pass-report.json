@@ -1,0 +1,1093 @@
+{
+  "checks": [
+    {
+      "name": "assistant layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "assistant semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "assistant light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "random semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "random light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "wrong layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "wrong semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "wrong light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "wrong dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "records layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "records semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "records light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "records dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dashboard layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "dashboard semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "dashboard light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dashboard dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "questions layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "questions semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "questions light accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-575-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "questions dark accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-575-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "categories layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "categories semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "categories light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "categories dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sets layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "sets semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "sets light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sets dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "users layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "users semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "users light accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-8966-11"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "users dark accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-8966-11"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "forbidden layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "forbidden light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "forbidden dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "missing layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "missing light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "missing dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant stream renders answer",
+      "pass": true
+    },
+    {
+      "name": "assistant sources retain resource link",
+      "pass": true
+    },
+    {
+      "name": "assistant history accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant session rename",
+      "pass": true
+    },
+    {
+      "name": "assistant conversation flows",
+      "pass": false,
+      "detail": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('网络层负责路由和转发，传输层负责端到端通信。') to be visible\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:45:116\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:39:2"
+    },
+    {
+      "name": "random config light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random config action reachable",
+      "pass": true
+    },
+    {
+      "name": "random close restores trigger",
+      "pass": true
+    },
+    {
+      "name": "random practice configuration",
+      "pass": false,
+      "detail": "page.evaluate: TypeError: Cannot read properties of null (reading 'questions')\n    at eval (eval at evaluate (:291:30), <anonymous>:1:81)\n    at UtilityScript.evaluate (<anonymous>:293:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:56:395\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:52:2"
+    },
+    {
+      "name": "wrong route keeps resolved state",
+      "pass": false
+    },
+    {
+      "name": "records search filters actual groups",
+      "pass": true
+    },
+    {
+      "name": "record link keeps subject and set",
+      "pass": false
+    },
+    {
+      "name": "category editor light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "category create updates tree",
+      "pass": true
+    },
+    {
+      "name": "category edit persists",
+      "pass": true
+    },
+    {
+      "name": "category delete cancellation preserves row",
+      "pass": true
+    },
+    {
+      "name": "question editor light accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-5789-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "question drawer footer reachable",
+      "pass": true
+    },
+    {
+      "name": "question edit saves and refreshes list",
+      "pass": true
+    },
+    {
+      "name": "question export triggers protected download",
+      "pass": true
+    },
+    {
+      "name": "question editor and imports",
+      "pass": false,
+      "detail": "locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('combobox')\u001b[22m\n\u001b[2m    - locator resolved to <input value=\"\" type=\"text\" tabindex=\"0\" role=\"combobox\" autocomplete=\"off\" spellcheck=\"false\" id=\"el-id-5789-123\" aria-expanded=\"false\" aria-haspopup=\"listbox\" class=\"el-select__input\" aria-activedescendant=\"\" aria-autocomplete=\"none\" aria-controls=\"el-id-5789-108\"/>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"el-select__selected-item el-select__placeholder is-transparent\">…</div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"el-select__selected-item el-select__placeholder is-transparent\">…</div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <div class=\"el-select__selected-item el-select__placeholder is-transparent\">…</div> intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:72:165\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:67:2"
+    },
+    {
+      "name": "set rename persists",
+      "pass": true
+    },
+    {
+      "name": "set delete questions defaults off",
+      "pass": true
+    },
+    {
+      "name": "set delete confirmation accessibility",
+      "pass": false,
+      "detail": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": [
+            {
+              "target": [
+                ".delete-sub"
+              ],
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.19 (foreground color: #6b807c, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set delete cancellation preserves row",
+      "pass": true
+    },
+    {
+      "name": "user administration",
+      "pass": false,
+      "detail": "locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('combobox', { name: '调整 student 的角色' })\u001b[22m\n\u001b[2m    - locator resolved to <input readonly value=\"\" type=\"text\" tabindex=\"0\" role=\"combobox\" autocomplete=\"off\" spellcheck=\"false\" id=\"el-id-4776-20\" aria-expanded=\"false\" aria-haspopup=\"listbox\" aria-activedescendant=\"\" aria-autocomplete=\"none\" aria-label=\"调整 student 的角色\" aria-controls=\"el-id-4776-12\" class=\"el-select__input is-small\"/>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <span>普通用户</span> from <div class=\"el-select__selected-item el-select__placeholder\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <span>普通用户</span> from <div class=\"el-select__selected-item el-select__placeholder\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <span>普通用户</span> from <div class=\"el-select__selected-item el-select__placeholder\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:79:80\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:78:2"
+    },
+    {
+      "name": "dashboard request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "dashboard retry recovers",
+      "pass": true
+    },
+    {
+      "name": "questions request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "questions retry recovers",
+      "pass": true
+    },
+    {
+      "name": "categories request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "categories retry recovers",
+      "pass": true
+    },
+    {
+      "name": "sets request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "sets retry recovers",
+      "pass": true
+    },
+    {
+      "name": "users request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "users retry recovers",
+      "pass": true
+    },
+    {
+      "name": "wrong request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "wrong retry recovers",
+      "pass": true
+    },
+    {
+      "name": "records request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "records retry recovers",
+      "pass": true
+    },
+    {
+      "name": "random request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "random retry recovers",
+      "pass": true
+    },
+    {
+      "name": "404 subjects action works",
+      "pass": true
+    },
+    {
+      "name": "403 home respects current role",
+      "pass": true
+    },
+    {
+      "name": "no uncaught runtime errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "assistant light",
+      "violations": []
+    },
+    {
+      "name": "assistant dark",
+      "violations": []
+    },
+    {
+      "name": "random light",
+      "violations": []
+    },
+    {
+      "name": "random dark",
+      "violations": []
+    },
+    {
+      "name": "wrong light",
+      "violations": []
+    },
+    {
+      "name": "wrong dark",
+      "violations": []
+    },
+    {
+      "name": "records light",
+      "violations": []
+    },
+    {
+      "name": "records dark",
+      "violations": []
+    },
+    {
+      "name": "dashboard light",
+      "violations": []
+    },
+    {
+      "name": "dashboard dark",
+      "violations": []
+    },
+    {
+      "name": "questions light",
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-575-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "questions dark",
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-575-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "categories light",
+      "violations": []
+    },
+    {
+      "name": "categories dark",
+      "violations": []
+    },
+    {
+      "name": "sets light",
+      "violations": []
+    },
+    {
+      "name": "sets dark",
+      "violations": []
+    },
+    {
+      "name": "users light",
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-8966-11"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "users dark",
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-8966-11"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "forbidden light",
+      "violations": []
+    },
+    {
+      "name": "forbidden dark",
+      "violations": []
+    },
+    {
+      "name": "missing light",
+      "violations": []
+    },
+    {
+      "name": "missing dark",
+      "violations": []
+    },
+    {
+      "name": "assistant history",
+      "violations": []
+    },
+    {
+      "name": "random config light",
+      "violations": []
+    },
+    {
+      "name": "category editor light",
+      "violations": []
+    },
+    {
+      "name": "question editor light",
+      "violations": [
+        {
+          "id": "label",
+          "impact": "critical",
+          "nodes": [
+            {
+              "target": [
+                "#el-id-5789-27"
+              ],
+              "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set delete confirmation",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": [
+            {
+              "target": [
+                ".delete-sub"
+              ],
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.19 (foreground color: #6b807c, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "passed": 130,
+  "failed": 12
+}

@@ -1,238 +1,66 @@
 <template>
-  <div class="import-preview-container admin-scope">
-    <!-- 加载状态 -->
-    <el-skeleton v-if="loading" :rows="12" animated class="preview-skeleton" />
-
-    <!-- 错误状态 -->
-    <el-empty v-else-if="error" description="加载失败" class="error-state">
-      <el-button type="primary" @click="loadTaskPreview">重新加载</el-button>
-    </el-empty>
-
-    <!-- 主内容 -->
+  <div class="import-preview-container admin-scope" data-testid="import-preview-page">
+    <LearningPageHeader title="导入预览" />
+    <nav class="import-steps" aria-label="导入流程">
+      <RouterLink to="/import/upload">上传资料</RouterLink><span aria-hidden="true">/</span>
+      <span :aria-current="task?.status !== 'PUBLISHED' ? 'step' : undefined">核对内容</span><span aria-hidden="true">/</span>
+      <span :aria-current="task?.status === 'PUBLISHED' ? 'step' : undefined">发布</span>
+    </nav>
+    <el-skeleton v-if="loading" :rows="8" animated class="preview-skeleton" aria-label="加载导入预览" />
+    <div v-else-if="error" class="learning-error" role="alert">{{ error }}<el-button @click="loadTaskPreview">重新加载</el-button></div>
     <div v-else-if="task" class="preview-content">
-      <!-- 任务信息头部 -->
-      <div class="task-header-section">
-        <div class="task-info-card">
-          <div class="task-title-row">
-            <h1 class="task-title">{{ task.fileName }}</h1>
-            <div class="task-status-badges">
-              <el-tag :type="getStatusTagType(task.status)" size="large" effect="dark">
-                {{ getStatusText(task.status) }}
-              </el-tag>
-              <el-tag type="info" size="large" effect="plain">
-                {{ getImportTypeText(task.importType) }}
-              </el-tag>
-            </div>
+      <div class="preview-file">
+        <p>{{ task.fileName }}</p><span>{{ previewSubject }}</span><span>{{ contentCount }}</span>
+        <span v-if="task.status !== 'REVIEWING'" role="status">{{ getStatusText(task.status) }}</span>
+      </div>
+      <div v-if="questionBankData" class="question-bank-section">
+        <nav class="chapter-nav" aria-label="核对章节">
+          <button v-for="(chapter, index) in questionBankData.chapters" :key="index" type="button" :aria-pressed="activeChapter === String(index)" @click="activeChapter = String(index)">{{ chapter.name }}<span>{{ chapter.questions.length }} 题</span></button>
+        </nav>
+        <template v-if="activeChapterData">
+          <p v-if="activeChapterData.knowledge_points?.length" class="chapter-knowledge">{{ activeChapterData.knowledge_points.join('、') }}</p>
+          <div class="question-table-scroll" role="region" aria-label="章节题目，横向滚动查看全部列" tabindex="0">
+            <table class="questions-table">
+              <caption class="sr-only">{{ activeChapterData.name }}</caption>
+              <thead><tr><th scope="col">序号</th><th scope="col">题型</th><th scope="col">题目内容</th><th scope="col">难度</th><th scope="col">答案</th><th scope="col">知识点</th><th v-if="canEdit" scope="col">操作</th></tr></thead>
+              <tbody><tr v-for="(question, index) in activeChapterData.questions" :key="index">
+                <td>{{ index + 1 }}</td><td>{{ getQuestionTypeText(question.type) }}</td>
+                <td class="question-content"><details><summary>{{ question.content }}</summary><ul v-if="question.options?.length" class="question-options"><li v-for="option in question.options" :key="option.label">{{ option.label }}. {{ option.content }}</li></ul><p v-if="question.analysis" class="question-analysis">{{ question.analysis }}</p></details></td>
+                <td>{{ question.difficulty || 3 }} / 5</td><td class="question-answer">{{ question.answer }}</td><td class="question-knowledge">{{ question.knowledge_points?.join('、') }}</td>
+                <td v-if="canEdit" class="question-action"><el-button link type="primary" :disabled="publishing || savingPreview" :aria-label="`编辑第 ${index + 1} 题`" @click="editQuestion(activeChapterData, question)">编辑</el-button></td>
+              </tr></tbody>
+            </table>
           </div>
-        </div>
+        </template>
       </div>
-
-      <!-- 题库预览模式 -->
-      <div v-if="task.importType === 'QUESTION_BANK' && questionBankData" class="question-bank-section">
-        <div class="section-header">
-          <h2 class="section-title">题库内容预览</h2>
-          <p class="section-subtitle">学科：{{ questionBankData.subject }}</p>
-        </div>
-
-        <el-tabs v-model="activeChapter" type="card" class="chapter-tabs">
-          <el-tab-pane
-            v-for="(chapter, index) in questionBankData.chapters"
-            :key="index"
-            :label="`${chapter.name} (${chapter.questions.length}题)`"
-            :name="String(index)"
-          >
-            <div class="chapter-content-area">
-              <!-- 章节知识点 -->
-              <div v-if="chapter.knowledge_points?.length" class="chapter-knowledge-section">
-                <span class="knowledge-label">知识点：</span>
-                <div class="knowledge-tags">
-                  <el-tag
-                    v-for="(point, idx) in chapter.knowledge_points"
-                    :key="idx"
-                    size="default"
-                    type="info"
-                    effect="plain"
-                    class="knowledge-tag"
-                  >
-                    {{ point }}
-                  </el-tag>
-                </div>
-              </div>
-
-              <!-- 题目表格 -->
-              <el-table
-                :data="chapter.questions"
-                stripe
-                class="questions-table"
-                :header-cell-style="{ background: 'var(--bg-page)', color: 'var(--text-700)', fontWeight: '600' }"
-              >
-                <el-table-column type="index" label="序号" width="70" align="center" />
-                <el-table-column prop="type" label="题型" width="100" align="center">
-                  <template #default="{ row }">
-                    <el-tag :type="getQuestionTypeColor(row.type)" size="default" effect="dark">
-                      {{ getQuestionTypeText(row.type) }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="content" label="题目内容" min-width="350">
-                  <template #default="{ row }">
-                    <div class="question-content-cell">
-                      <span class="question-text">{{ row.content }}</span>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="difficulty" label="难度" width="140" align="center">
-                  <template #default="{ row }">
-                    <el-rate
-                      :model-value="row.difficulty || 3"
-                      disabled
-                      size="small"
-                      :colors="['#F59E0B', '#F59E0B', '#EF4444']"
-                    />
-                  </template>
-                </el-table-column>
-                <el-table-column prop="answer" label="答案" width="120" align="center">
-                  <template #default="{ row }">
-                    <el-tag type="success" effect="plain" class="answer-tag">{{ row.answer }}</el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column label="知识点" width="180">
-                  <template #default="{ row }">
-                    <div class="knowledge-points-cell">
-                      <el-tag
-                        v-for="(point, idx) in row.knowledge_points"
-                        :key="idx"
-                        size="small"
-                        type="info"
-                        effect="plain"
-                        class="point-mini-tag"
-                      >
-                        {{ point }}
-                      </el-tag>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column v-if="canEdit" label="操作" width="100" align="center" fixed="right">
-                  <template #default="{ row }">
-                    <el-button
-                      link
-                      type="primary"
-                      size="small"
-                      @click="editQuestion(chapter, row)"
-                    >
-                      编辑
-                    </el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </div>
-          </el-tab-pane>
-        </el-tabs>
-      </div>
-
-      <!-- 学习资源预览模式 -->
-      <div v-else-if="task.importType === 'LEARNING_RESOURCE' && learningResourceData" class="learning-resource-section">
-        <div class="section-header">
-          <h2 class="section-title">学习资源预览</h2>
-          <p class="section-subtitle">学科：{{ learningResourceData.subject }}</p>
-          <p class="section-subtitle">标题：{{ learningResourceData.title }}</p>
-        </div>
-
-        <el-row :gutter="24" class="blocks-grid">
-          <el-col
-            v-for="(block, index) in learningResourceData.blocks"
-            :key="index"
-            :xs="24"
-            :sm="12"
-            :md="8"
-            :lg="6"
-            class="block-col"
-          >
-            <el-card shadow="hover" class="block-card">
-              <template #header>
-                <div class="block-card-header">
-                  <h3 class="block-card-title">{{ block.title }}</h3>
-                  <el-button
-                    v-if="canEdit"
-                    link
-                    type="primary"
-                    size="small"
-                    @click="editBlock(block)"
-                    class="block-edit-btn"
-                  >
-                    编辑
-                  </el-button>
-                </div>
-              </template>
-
-              <div class="block-card-body">
-                <!-- 摘要 -->
-                <div v-if="block.summary" class="block-section">
-                  <h4 class="block-section-title">摘要</h4>
-                  <p class="block-summary">{{ block.summary }}</p>
-                </div>
-
-                <!-- 关键点 -->
-                <div v-if="block.key_points?.length" class="block-section">
-                  <h4 class="block-section-title">关键点</h4>
-                  <ul class="key-points-list">
-                    <li v-for="(point, idx) in block.key_points" :key="idx" class="key-point-item">
-                      {{ point }}
-                    </li>
-                  </ul>
-                </div>
-
-                <!-- 示例 -->
-                <div v-if="block.examples?.length" class="block-section">
-                  <h4 class="block-section-title">示例</h4>
-                  <ul class="examples-list">
-                    <li v-for="(example, idx) in block.examples" :key="idx" class="example-item">
-                      {{ example }}
-                    </li>
-                  </ul>
-                </div>
-
-                <!-- 页码范围 -->
-                <div v-if="block.page_range" class="block-page-range">
-                  <el-icon class="page-icon"><Document /></el-icon>
-                  <span>页码：{{ block.page_range }}</span>
-                </div>
-              </div>
-            </el-card>
-          </el-col>
-        </el-row>
-      </div>
-
-      <!-- 无数据状态 -->
-      <el-empty v-else description="暂无预览数据" class="no-data-state" />
-
-      <!-- 底部操作栏 -->
+      <section v-else-if="learningResourceData" class="learning-resource-section" :aria-label="learningResourceData.title">
+        <h2 class="resource-document-title">{{ learningResourceData.title }}</h2>
+        <article v-for="(block, index) in learningResourceData.blocks" :key="index" class="preview-block">
+          <div class="block-title-row"><h3>{{ block.title }}</h3><el-button v-if="canEdit" link type="primary" :disabled="publishing || savingPreview" :aria-label="`编辑 ${block.title}`" @click="editBlock(block)">编辑</el-button></div>
+          <p v-if="block.summary" class="block-summary">{{ block.summary }}</p>
+          <div class="block-details">
+            <section v-if="block.key_points?.length"><h4>关键点</h4><ul><li v-for="(point, idx) in block.key_points" :key="idx">{{ point }}</li></ul></section>
+            <section v-if="block.examples?.length"><h4>示例</h4><ul><li v-for="(example, idx) in block.examples" :key="idx">{{ example }}</li></ul></section>
+          </div>
+          <p v-if="block.page_range" class="block-page-range">第 {{ block.page_range }} 页</p>
+        </article>
+      </section>
+      <p v-else class="no-data-state" role="status">暂无预览内容</p>
       <div class="action-bar">
-        <el-button size="large" @click="goBack">返回</el-button>
-        <el-button
-          v-if="canPublish"
-          type="primary"
-          size="large"
-          :loading="publishing"
-          :disabled="savingPreview"
-          @click="handlePublish"
-          class="publish-btn"
-        >
-          {{ publishing ? '发布中...' : '发布到系统' }}
-        </el-button>
+        <el-button size="large" :disabled="publishing || savingPreview" @click="goBack">返回上传</el-button>
+        <el-button v-if="canPublish" type="primary" size="large" :loading="publishing" :disabled="savingPreview || (!questionBankData && !learningResourceData)" @click="handlePublish">发布到系统</el-button>
       </div>
     </div>
-
     <!-- 编辑题目对话框 -->
     <el-dialog
       v-model="editQuestionDialogVisible"
       title="编辑题目"
-      width="800px"
-      :close-on-click-modal="false"
-      class="edit-dialog"
+      width="min(800px, calc(100vw - 48px))"
+      :close-on-click-modal="false" :before-close="beforeCloseEditor"
+      class="import-edit-dialog" top="5vh" append-to-body :close-on-press-escape="!savingPreview" :show-close="!savingPreview"
       @close="closeEditQuestionDialog"
     >
-      <el-form v-if="editingQuestion" :model="editingQuestion" label-width="100px" class="edit-form">
+      <el-form v-if="editingQuestion" :disabled="savingPreview" :model="editingQuestion" label-width="100px" class="edit-form">
         <el-form-item label="题型">
           <el-select v-model="editingQuestion.type" placeholder="请选择题型" style="width: 100%">
             <el-option label="单选题" value="SINGLE" />
@@ -265,13 +93,13 @@
             >
               <el-input
                 v-model="option.label"
-                placeholder="标签"
+                :aria-label="`选项 ${idx + 1} 标签`" placeholder="标签"
                 class="option-label-input"
                 maxlength="2"
               />
               <el-input
                 v-model="option.content"
-                placeholder="选项内容"
+                :aria-label="`选项 ${idx + 1} 内容`" placeholder="选项内容"
                 class="option-content-input"
               />
               <el-button
@@ -279,7 +107,7 @@
                 size="small"
                 circle
                 :icon="Close"
-                @click="removeOption(idx)"
+                :aria-label="`删除选项 ${idx + 1}`" @click="removeOption(idx)"
               />
             </div>
             <el-button type="primary" plain size="small" @click="addOption" class="add-option-btn">
@@ -347,7 +175,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button size="large" @click="closeEditQuestionDialog">取消</el-button>
+          <el-button size="large" :disabled="savingPreview" @click="closeEditQuestionDialog">取消</el-button>
           <el-button type="primary" size="large" :loading="savingPreview" :disabled="savingPreview" @click="saveQuestion">保存修改</el-button>
         </div>
       </template>
@@ -357,12 +185,12 @@
     <el-dialog
       v-model="editBlockDialogVisible"
       title="编辑知识板块"
-      width="700px"
-      :close-on-click-modal="false"
-      class="edit-dialog"
+      width="min(700px, calc(100vw - 48px))"
+      :close-on-click-modal="false" :before-close="beforeCloseEditor"
+      class="import-edit-dialog" top="5vh" append-to-body :close-on-press-escape="!savingPreview" :show-close="!savingPreview"
       @close="closeEditBlockDialog"
     >
-      <el-form v-if="editingBlock" :model="editingBlock" label-width="100px" class="edit-form">
+      <el-form v-if="editingBlock" :disabled="savingPreview" :model="editingBlock" label-width="100px" class="edit-form">
         <el-form-item label="标题">
           <el-input
             v-model="editingBlock.title"
@@ -392,7 +220,7 @@
             >
               <el-input
                 v-model="editingBlock.key_points[idx]"
-                placeholder="输入关键点"
+                :aria-label="`关键点 ${idx + 1}`" placeholder="输入关键点"
                 class="list-item-input"
               />
               <el-button
@@ -400,7 +228,7 @@
                 size="small"
                 circle
                 :icon="Close"
-                @click="editingBlock.key_points.splice(idx, 1)"
+                :aria-label="`删除关键点 ${idx + 1}`" @click="editingBlock.key_points.splice(idx, 1)"
               />
             </div>
             <el-button
@@ -424,7 +252,7 @@
             >
               <el-input
                 v-model="editingBlock.examples[idx]"
-                placeholder="输入示例"
+                :aria-label="`示例 ${idx + 1}`" placeholder="输入示例"
                 class="list-item-input"
               />
               <el-button
@@ -432,7 +260,7 @@
                 size="small"
                 circle
                 :icon="Close"
-                @click="editingBlock.examples.splice(idx, 1)"
+                :aria-label="`删除示例 ${idx + 1}`" @click="editingBlock.examples.splice(idx, 1)"
               />
             </div>
             <el-button
@@ -457,7 +285,7 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button size="large" @click="closeEditBlockDialog">取消</el-button>
+          <el-button size="large" :disabled="savingPreview" @click="closeEditBlockDialog">取消</el-button>
           <el-button type="primary" size="large" :loading="savingPreview" :disabled="savingPreview" @click="saveBlock">保存修改</el-button>
         </div>
       </template>
@@ -467,9 +295,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Document, Close } from '@element-plus/icons-vue'
+import { Close } from '@element-plus/icons-vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import { getTaskPreview, publishTask, updateTaskPreview, type ImportTaskVO } from '@/api/import'
 import { ApiError } from '@/utils/request'
 
@@ -523,7 +352,7 @@ interface LearningResourceExtractionResult {
 const loading = ref(false)
 const publishing = ref(false)
 const savingPreview = ref(false)
-const error = ref(false)
+const error = ref('')
 const task = ref<ImportTaskVO | null>(null)
 const questionBankData = ref<QuestionBankExtractionResult | null>(null)
 const learningResourceData = ref<LearningResourceExtractionResult | null>(null)
@@ -546,7 +375,11 @@ const editingBlockIndex = ref<number | null>(null)
 
 // 计算属性
 const canEdit = computed(() => task.value?.canEdit === true)
-const canPublish = computed(() => task.value?.canPublish === true && !savingPreview.value)
+const canPublish = computed(() => task.value?.canPublish === true)
+const activeChapterData = computed(() => questionBankData.value?.chapters[Number(activeChapter.value)])
+const contentCount = computed(() => questionBankData.value ? `${questionBankData.value.chapters.reduce((total, chapter) => total + chapter.questions.length, 0)} 题` : `${learningResourceData.value?.blocks.length ?? 0} 个知识板块`)
+const previewSubject = computed(() => questionBankData.value?.subject || learningResourceData.value?.subject)
+function beforeCloseEditor(done: () => void) { if (!savingPreview.value) done() }
 
 // 生命周期
 onMounted(() => {
@@ -558,12 +391,14 @@ const loadTaskPreview = async () => {
   const taskId = Number(route.params.taskId)
   if (!taskId) {
     ElMessage.error('任务ID无效')
-    error.value = true
+    error.value = '任务 ID 无效'
     return
   }
 
   loading.value = true
-  error.value = false
+  error.value = ''
+  questionBankData.value = null
+  learningResourceData.value = null
   try {
     const res = await getTaskPreview(taskId)
     task.value = res
@@ -573,7 +408,7 @@ const loadTaskPreview = async () => {
     }
   } catch (err: any) {
     ElMessage.error(err.message || '加载预览数据失败')
-    error.value = true
+    error.value = err.message || '加载预览数据失败'
   } finally {
     loading.value = false
   }
@@ -583,14 +418,23 @@ const loadTaskPreview = async () => {
 const parseAiResult = (aiResultJson: string) => {
   try {
     const result = JSON.parse(aiResultJson)
+    if (!result || typeof result !== 'object') throw new Error('预览结构有误')
+    if (task.value?.importType === 'QUESTION_BANK' &&
+      (!Array.isArray(result.chapters) || result.chapters.some((chapter: Chapter) =>
+        !chapter || !Array.isArray(chapter.questions) || chapter.questions.some(question => !question || typeof question !== 'object')))) {
+      throw new Error('题库章节结构有误')
+    }
+    if (task.value?.importType === 'LEARNING_RESOURCE' &&
+      (!Array.isArray(result.blocks) || result.blocks.some((block: Block) => !block || typeof block !== 'object'))) {
+      throw new Error('知识板块结构有误')
+    }
     if (task.value?.importType === 'QUESTION_BANK') {
       questionBankData.value = result as QuestionBankExtractionResult
     } else if (task.value?.importType === 'LEARNING_RESOURCE') {
       learningResourceData.value = result as LearningResourceExtractionResult
     }
   } catch (err) {
-    ElMessage.error('解析预览数据失败')
-    console.error('Parse AI result error:', err)
+    throw new Error('预览数据格式有误，请重新加载')
   }
 }
 
@@ -607,22 +451,6 @@ const getStatusText = (status: string) => {
   return statusMap[status] || status
 }
 
-const getStatusTagType = (status: string) => {
-  const typeMap: Record<string, any> = {
-    UPLOADED: 'info',
-    PARSING: 'warning',
-    AI_EXTRACTING: 'warning',
-    REVIEWING: 'primary',
-    PUBLISHED: 'success',
-    FAILED: 'danger',
-  }
-  return typeMap[status] || 'info'
-}
-
-const getImportTypeText = (importType: string) => {
-  return importType === 'QUESTION_BANK' ? '题库导入' : '学习资源导入'
-}
-
 // 题型文本转换
 const getQuestionTypeText = (type: string) => {
   const typeMap: Record<string, string> = {
@@ -632,16 +460,6 @@ const getQuestionTypeText = (type: string) => {
     ESSAY: '简答',
   }
   return typeMap[type] || type
-}
-
-const getQuestionTypeColor = (type: string) => {
-  const colorMap: Record<string, any> = {
-    SINGLE: 'primary',
-    MULTIPLE: 'success',
-    JUDGE: 'warning',
-    ESSAY: 'info',
-  }
-  return colorMap[type] || 'info'
 }
 
 // 编辑题目相关函数
@@ -819,7 +637,7 @@ const reconnectEditingTarget = () => {
 
 // 发布任务
 const handlePublish = async () => {
-  if (!canPublish.value || savingPreview.value) return
+  if (!canPublish.value || savingPreview.value || publishing.value || error.value || (!questionBankData.value && !learningResourceData.value)) return
   try {
     await ElMessageBox.confirm(
       '确认发布此导入任务吗？发布后将创建题目或学习资源。',
@@ -836,12 +654,9 @@ const handlePublish = async () => {
     await publishTask(Number(route.params.taskId))
     ElMessage.success('发布成功！内容已导入系统')
 
-    // 延迟跳转，让用户看到成功消息
-    setTimeout(() => {
-      router.push('/import')
-    }, 1500)
+    await router.push('/import')
   } catch (err: any) {
-    if (err !== 'cancel') {
+    if (err !== 'cancel' && err !== 'close') {
       ElMessage.error(err.message || '发布失败')
     }
   } finally {
@@ -851,500 +666,72 @@ const handlePublish = async () => {
 
 // 返回
 const goBack = () => {
-  router.push('/import')
+  if (!publishing.value && !savingPreview.value) router.push('/import')
 }
 </script>
 
 <style scoped>
-/* ======================
-   全局容器（与页面背景一体，不再做卡片浮层）
-   ====================== */
-.import-preview-container {
-  min-height: 100vh;
-  background: transparent;
-  padding: 8px 0 120px;
-}
-
-/* ======================
-   加载和错误状态
-   ====================== */
-.preview-skeleton {
-  max-width: 1200px;
-  margin: 0 auto;
-  background: transparent;
-  padding: 32px 0;
-  border-radius: 12px;
-  box-shadow: none;
-}
-
-.error-state,
-.no-data-state {
-  max-width: 600px;
-  margin: 80px auto;
-  padding: 48px 24px;
-  background: transparent;
-  border-radius: 12px;
-  box-shadow: none;
-}
-
-/* ======================
-   主内容区域
-   ====================== */
-.preview-content {
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* ======================
-   任务信息头部
-   ====================== */
-.task-header-section {
-  margin-bottom: 32px;
-}
-
-.task-info-card {
-  background: transparent;
-  border-radius: 0;
-  padding: 0 0 20px;
-  border-bottom: 1px solid var(--border-200);
-  box-shadow: none;
-}
-
-.task-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.task-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-900);
-  margin: 0;
-  flex: 1;
-}
-
-.task-status-badges {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-/* ======================
-   区域标题
-   ====================== */
-.section-header {
-  margin-bottom: 24px;
-}
-
-.section-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-900);
-  margin: 0 0 8px 0;
-}
-
-.section-subtitle {
-  font-size: 14px;
-  color: var(--text-500);
-  margin: 4px 0;
-}
-
-/* ======================
-   题库预览样式
-   ====================== */
-.question-bank-section {
-  background: transparent;
-  border-radius: 0;
-  padding: 8px 0 0;
-  box-shadow: none;
-  margin-bottom: 24px;
-}
-
-.chapter-tabs {
-  margin-top: 24px;
-}
-
-.chapter-content-area {
-  padding: 24px 0;
-}
-
-.chapter-knowledge-section {
-  background: var(--primary-50);
-  border-left: 4px solid var(--primary-600);
-  padding: 16px 20px;
-  margin-bottom: 24px;
-  border-radius: 8px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.knowledge-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-700);
-  white-space: nowrap;
-  line-height: 32px;
-}
-
-.knowledge-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.knowledge-tag {
-  font-size: 13px;
-}
-
-/* ======================
-   题目表格
-   ====================== */
-.questions-table {
-  width: 100%;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.questions-table :deep(.el-table__header) {
-  font-weight: 600;
-}
-
-.question-content-cell {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.question-text {
-  flex: 1;
-  line-height: 1.6;
-  color: var(--text-700);
-}
-
-.answer-tag {
-  font-family: 'Monaco', 'Courier New', monospace;
-  font-weight: 600;
-}
-
-.knowledge-points-cell {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.point-mini-tag {
-  font-size: 12px;
-}
-
-/* ======================
-   学习资源预览样式
-   ====================== */
-.learning-resource-section {
-  background: transparent;
-  border-radius: 0;
-  padding: 8px 0 0;
-  box-shadow: none;
-  margin-bottom: 24px;
-}
-
-.blocks-grid {
-  margin-top: 24px;
-}
-
-.block-col {
-  margin-bottom: 24px;
-}
-
-.block-card {
-  height: 100%;
-  border-radius: var(--radius-md);
-  transition: border-color var(--dur-fast) var(--ease-out);
-  border: 1px solid var(--border-200) !important;
-  box-shadow: none !important;
-  background: transparent;
-}
-
-.block-card:hover {
-  border-color: var(--primary-600);
-}
-
-.block-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.block-card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-900);
-  margin: 0;
-  flex: 1;
-  line-height: 1.5;
-}
-
-.block-edit-btn {
-  flex-shrink: 0;
-}
-
-.block-card-body {
-  font-size: 14px;
-  color: var(--text-700);
-}
-
-.block-section {
-  margin-bottom: 20px;
-}
-
-.block-section:last-child {
-  margin-bottom: 0;
-}
-
-.block-section-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary-700);
-  margin: 0 0 8px 0;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.block-summary {
-  margin: 0;
-  line-height: 1.6;
-  color: var(--text-500);
-}
-
-.key-points-list,
-.examples-list {
-  margin: 0;
-  padding-left: 20px;
-  list-style: none;
-}
-
-.key-point-item,
-.example-item {
-  position: relative;
-  margin-bottom: 8px;
-  padding-left: 12px;
-  line-height: 1.6;
-  color: var(--text-500);
-}
-
-.key-point-item::before {
-  content: '●';
-  position: absolute;
-  left: 0;
-  color: var(--primary-500);
-  font-size: 12px;
-}
-
-.example-item::before {
-  content: '▸';
-  position: absolute;
-  left: 0;
-  color: var(--accent-500);
-  font-size: 12px;
-}
-
-.block-page-range {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-200);
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.page-icon {
-  font-size: 16px;
-}
-
-/* ======================
-   底部操作栏
-   ====================== */
-.action-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: #FFFFFF;
-  border-top: 1px solid var(--border-200);
-  padding: 16px 24px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  border-top: 1px solid var(--border-200);
-  z-index: 100;
-}
-
-.publish-btn {
-  min-width: 140px;
-}
-
-/* ======================
-   编辑对话框样式
-   ====================== */
-.edit-dialog :deep(.el-dialog) {
-  border-radius: 12px;
-}
-
-.edit-dialog :deep(.el-dialog__header) {
-  padding: 24px 24px 16px;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.edit-dialog :deep(.el-dialog__title) {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-900);
-}
-
-.edit-dialog :deep(.el-dialog__body) {
-  padding: 24px;
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-.edit-form :deep(.el-form-item__label) {
-  font-weight: 600;
-  color: var(--text-700);
-}
-
-/* 选项编辑器 */
-.options-container,
-.list-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.option-item,
-.list-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.option-label-input {
-  width: 70px;
-  flex-shrink: 0;
-}
-
-.option-content-input,
-.list-item-input {
-  flex: 1;
-}
-
-.add-option-btn,
-.add-list-item-btn {
-  align-self: flex-start;
-}
-
-/* 知识点编辑器 */
-.knowledge-points-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.knowledge-point-tag {
-  font-size: 13px;
-}
-
-.knowledge-point-input {
-  width: 150px;
-}
-
-.add-knowledge-btn {
-  font-size: 13px;
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-/* ======================
-   响应式设计
-   ====================== */
-@media (max-width: 768px) {
-  .import-preview-container {
-    padding: 16px 12px 100px;
-  }
-
-  .task-info-card {
-    padding: 16px 20px;
-  }
-
-  .task-title-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .task-title {
-    font-size: 18px;
-  }
-
-  .question-bank-section,
-  .learning-resource-section {
-    padding: 20px 16px;
-  }
-
-  .chapter-knowledge-section {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .questions-table {
-    font-size: 13px;
-  }
-
-  .questions-table :deep(.el-table__cell) {
-    padding: 8px 4px;
-  }
-
-  .block-card {
-    margin-bottom: 16px;
-  }
-
-  .action-bar {
-    padding: 12px 16px;
-    flex-wrap: wrap;
-  }
-
-  .action-bar .el-button {
-    flex: 1;
-    min-width: 100px;
-  }
-
-  .edit-dialog :deep(.el-dialog) {
-    width: 95% !important;
-    margin: 0 auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .task-status-badges {
-    width: 100%;
-  }
-
-  .section-title {
-    font-size: 16px;
-  }
-
-  .block-card-title {
-    font-size: 15px;
-  }
-}
+.import-preview-container { max-width: 1480px; margin-inline: auto; min-width: 0; }
+.import-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; color: var(--text-500); font-size: 14px; }
+.import-steps a { color: var(--text-500); text-decoration: none; padding-block: 8px; }
+.import-steps a:hover { color: var(--primary-700); text-decoration: underline; }
+.import-steps [aria-current] { color: var(--primary-700); font-weight: 600; }
+.preview-file { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border-200); }
+.preview-file p { width: 100%; margin: 0; color: var(--text-900); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.preview-file span { color: var(--text-500); font-size: 13px; }
+.chapter-nav { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-block: 20px 0; }
+.chapter-nav button { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; min-height: 44px; padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-500); font-size: 14px; text-align: left; }
+.chapter-nav button[aria-pressed='true'] { color: var(--primary-700); border-bottom-color: var(--primary-600); font-weight: 600; }
+.chapter-nav button:hover { color: var(--primary-700); }
+.chapter-nav button span { font-size: 12px; }
+.chapter-knowledge { margin: 18px 0; font-size: 13px; line-height: 1.8; color: var(--text-500); }
+.question-table-scroll { overflow-x: auto; max-width: 100%; margin-top: 20px; scrollbar-color: var(--border-200) var(--bg-surface); }
+.questions-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.7; text-align: left; }
+.questions-table th { padding: 14px 12px; background: var(--bg-page); color: var(--text-500); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.questions-table td { padding: 20px 12px; border-bottom: 1px solid var(--border-200); vertical-align: top; color: var(--text-700); }
+.questions-table td:first-child { font-variant-numeric: tabular-nums; }
+.questions-table td:nth-child(2), .questions-table td:nth-child(4) { white-space: nowrap; }
+.question-content { min-width: 260px; width: 42%; }
+.question-content summary { cursor: pointer; color: var(--text-900); overflow-wrap: anywhere; }
+.question-options { margin: 12px 0; padding: 0; list-style: none; }
+.question-options li { margin-block: 6px; }
+.question-analysis { margin: 12px 0 0; color: var(--text-500); }
+.question-answer { min-width: 120px; max-width: 240px; overflow-wrap: anywhere; }
+.question-knowledge { min-width: 100px; }
+.question-action { position: sticky; right: 0; background: var(--bg-surface); }
+.resource-document-title { font-size: 18px; font-weight: 600; margin: 28px 0 4px; color: var(--text-900); overflow-wrap: anywhere; }
+.preview-block { padding: 24px 0; border-bottom: 1px solid var(--border-200); }
+.block-title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
+.block-title-row h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-900); overflow-wrap: anywhere; }
+.block-title-row :deep(.el-button) { flex-shrink: 0; }
+.block-summary { margin: 14px 0 0; max-width: 72ch; font-size: 14px; line-height: 1.8; color: var(--text-700); overflow-wrap: anywhere; }
+.block-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 20px; }
+.block-details h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-500); }
+.block-details ul { padding-left: 20px; margin: 0; font-size: 14px; line-height: 1.8; color: var(--text-700); overflow-wrap: anywhere; }
+.block-page-range { margin: 16px 0 0; font-size: 13px; color: var(--text-500); }
+.action-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; padding: 16px 0; border-top: 1px solid var(--border-200); background: var(--bg-surface); z-index: 3; }
+.action-bar :deep(.el-button + .el-button) { margin-left: 0; }
+.preview-skeleton { padding-block: 32px; }
+.no-data-state { padding: 48px 0; text-align: center; color: var(--text-500); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:global(.import-edit-dialog) { display: flex; flex-direction: column; max-height: 90svh; margin-bottom: 5vh; max-width: calc(100vw - 48px); --el-dialog-bg-color: var(--bg-surface); }
+:global(.import-edit-dialog .el-dialog__body) { min-height: 0; flex: 1; max-height: calc(85svh - 140px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; scrollbar-color: var(--border-200) var(--bg-surface); }
+:global(.import-edit-dialog .el-dialog__header), :global(.import-edit-dialog .el-dialog__footer) { flex-shrink: 0; }
+:global(html.dark .import-preview-container .action-bar .el-button--primary) { --el-button-text-color: var(--ink-900); --el-button-hover-text-color: var(--ink-900); }
+:global(html.dark .import-edit-dialog .el-button--primary:not(.is-plain)) { --el-button-text-color: var(--ink-900); --el-button-hover-text-color: var(--ink-900); }
+:global(.import-edit-dialog .el-input__count), :global(.import-edit-dialog .el-input__count-inner) { color: var(--text-700); background: var(--bg-surface); }
+.knowledge-point-tag { --el-tag-text-color: var(--text-700); --el-tag-bg-color: var(--bg-page); --el-tag-border-color: var(--border-200); }
+:global(.import-edit-dialog .el-dialog__title) { color: var(--text-900); }
+:global(.import-edit-dialog .el-form-item__label) { color: var(--text-700); }
+:global(.import-edit-dialog .el-input__wrapper), :global(.import-edit-dialog .el-textarea__inner) { background: var(--bg-surface); }
+.options-container, .list-editor { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.option-item, .list-item { display: flex; align-items: center; gap: 8px; }
+.option-label-input { width: 65px; flex-shrink: 0; }
+.option-content-input, .list-item-input { flex: 1; min-width: 0; }
+.add-option-btn, .add-list-item-btn { align-self: flex-start; }
+.knowledge-points-container { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.knowledge-point-input { width: 150px; }
+.dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+@media (max-width: 880px) { .block-details { grid-template-columns: 1fr; gap: 16px; } .questions-table th, .questions-table td { padding-inline: 10px; } }
+@media (prefers-reduced-motion: reduce) { .import-preview-container :deep(*) { animation: none !important; transition: none !important; } }
 </style>

@@ -6,6 +6,7 @@ import { getTaskPreview, publishTask, updateTaskPreview } from '@/api/import'
 import { ApiError } from '@/utils/request'
 
 vi.mock('vue-router', () => ({
+  RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
   useRoute: () => ({ params: { taskId: '1' } }),
   useRouter: () => ({ push: vi.fn() }),
 }))
@@ -60,7 +61,8 @@ describe('导入预览即时保存', () => {
     const wrapper = mount(ImportPreviewView, { global: { plugins: [ElementPlus], stubs: { teleport: true } } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('题库内容预览')
+    expect(wrapper.find('.questions-table').text()).toContain('原题')
+    expect(wrapper.find('h1').classes()).toContain('sr-only')
     expect(wrapper.text()).not.toContain('发布到系统')
     expect(wrapper.text()).not.toContain('编辑')
     wrapper.unmount()
@@ -123,7 +125,18 @@ describe('导入预览即时保存', () => {
     wrapper.unmount()
   })
 
-  it('发布只调用 publish，不补发预览 PATCH', async () => {
+  it('损坏的预览显示错误和重试入口，并隐藏发布操作', async () => {
+    vi.mocked(getTaskPreview).mockResolvedValue(task({ aiResult: '{"chapters":null}' }))
+    const wrapper = mount(ImportPreviewView, { global: { plugins: [ElementPlus], stubs: { teleport: true } } })
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('预览数据格式有误')
+    expect(wrapper.text()).toContain('重新加载')
+    expect(wrapper.text()).not.toContain('发布到系统')
+    wrapper.unmount()
+  })
+
+  it('发布只调用 publish，不补发预览 PATCH' , async () => {
     vi.mocked(getTaskPreview).mockResolvedValue(task())
     vi.mocked(publishTask).mockResolvedValue(undefined)
     const wrapper = mount(ImportPreviewView, { global: { plugins: [ElementPlus], stubs: { teleport: true } } })

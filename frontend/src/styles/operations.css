@@ -1,0 +1,48 @@
+/* Shared operation surfaces and their teleported controls. */
+.admin-page-content.admin-surface { color:var(--text-700); --el-fill-color-blank:var(--bg-surface); --el-bg-color:var(--bg-surface); --el-bg-color-overlay:var(--bg-surface); --el-text-color-placeholder:var(--text-500); }
+.admin-page-content.admin-surface :is(.toolbar-card,.table-card,.chart-card) { padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; min-width:0; }
+.admin-page-content.admin-surface .toolbar-card { align-items:center; gap:16px; }
+.admin-page-content.admin-surface .filter-row,.admin-page-content.admin-surface .action-row { flex-wrap:wrap; gap:10px; min-width:0; }
+.admin-page-content.admin-surface .el-button + .el-button { margin-left:0; }
+.admin-page-content.admin-surface .el-button:not(.is-link,.is-text) { min-height:42px; padding-inline:18px; border-radius:6px; }
+.admin-page-content.admin-surface .el-input__wrapper,.admin-page-content.admin-surface .el-select__wrapper { min-height:42px; background:var(--bg-surface); }
+.admin-page-content.admin-surface .el-table { --el-fill-color-lighter:var(--bg-page); --el-table-bg-color:var(--bg-surface); --el-table-tr-bg-color:var(--bg-surface); --el-table-header-bg-color:var(--bg-page); --el-table-row-hover-bg-color:var(--primary-50); --el-table-fixed-left-column:var(--bg-surface); --el-table-fixed-right-column:var(--bg-surface); color:var(--text-700); border-radius:0; }
+.admin-page-content.admin-surface .el-table th.el-table__cell { letter-spacing:0; text-transform:none; font-size:13px; }
+.admin-page-content.admin-surface .el-table .cell { line-height:1.8; overflow-wrap:anywhere; }
+.admin-page-content.admin-surface .el-table td.el-table__cell { padding-block:16px; }
+.admin-page-content.admin-surface .el-table .is-link { min-height:36px; }
+.admin-page-content.admin-surface .table-card { width:100%; }
+.admin-page-content.admin-surface .cell-content { display:block; white-space:pre-wrap; overflow:visible; font-size:14px; }
+.admin-page-content.admin-surface .pager-row { padding:20px 0 0; overflow-x:auto; max-width:100%; }
+.admin-page-content.admin-surface .el-pagination { flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.admin-page-content.admin-surface .learning-error { color:var(--text-900); }
+.operations-dialog,.operations-drawer { --text-500:var(--text-700); --el-bg-color:var(--bg-surface); --el-bg-color-overlay:var(--bg-surface); --el-dialog-bg-color:var(--bg-surface); --el-drawer-bg-color:var(--bg-surface); --el-fill-color-blank:var(--bg-surface); --el-text-color-primary:var(--text-900); --el-text-color-regular:var(--text-700); --el-text-color-secondary:var(--text-700); --el-text-color-placeholder:var(--text-700); --el-border-color:var(--border-200); --el-border-color-light:var(--border-200); }
+.operations-dialog { max-width:calc(100vw - 48px); max-height:90svh; display:flex; flex-direction:column; margin-top:5svh; }
+.operations-dialog .el-dialog__body { overflow-y:auto; min-height:0; padding-right:8px; }
+.operations-dialog :is(.el-dialog__header,.el-dialog__footer) { flex-shrink:0; }
+.operations-drawer { max-width:calc(100vw - 24px); }
+.operations-drawer .el-drawer__body { overflow-y:auto; }
+.operations-drawer :is(.el-form,.el-radio-group) { min-width:0; }
+.operations-drawer .el-radio-group { flex-wrap:wrap; }
+.operations-drawer .el-drawer__header { margin-bottom:20px; color:var(--text-900); }
+.operations-drawer .el-select__wrapper,.operations-dialog .el-select__wrapper { background:var(--bg-surface); }
+.operations-dialog .el-input__wrapper,.operations-drawer .el-input__wrapper,.operations-dialog .el-textarea__inner,.operations-drawer .el-textarea__inner { background:var(--bg-surface); color:var(--text-900); }
+.operations-dialog .el-button,.operations-drawer .el-button { min-height:38px; }
+html.dark :is(.admin-page-content.admin-surface,.operations-dialog,.operations-drawer) .el-button--primary:not(.is-link,.is-text,.is-plain) { --el-button-text-color:var(--ink-900); --el-button-hover-text-color:var(--ink-900); }
+html.dark .admin-page-content.admin-surface .el-pagination .is-active { color:var(--ink-900); }
+body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message-box { --el-bg-color:var(--bg-surface); --el-fill-color-blank:var(--bg-surface); --el-text-color-primary:var(--text-900); --el-text-color-regular:var(--text-700); background:var(--bg-surface); border-color:var(--border-200); max-width:calc(100vw - 48px); max-height:90svh; overflow-y:auto; }
+body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message-box__message { color:var(--text-700); }
+html.dark body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message-box .el-button--primary { color:var(--ink-900); }
+body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message--error { --el-message-text-color:var(--text-900); --el-message-bg-color:var(--danger-50); }
+body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message--success { --el-message-text-color:var(--text-900); --el-message-bg-color:var(--primary-50); }
+body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-view) .el-message--warning { --el-message-text-color:var(--text-900); --el-message-bg-color:var(--accent-100); }
+.password-result { display:grid; gap:16px; }
+.password-result output { display:block; padding:12px; overflow-wrap:anywhere; color:var(--text-900); background:var(--bg-page); border:1px solid var(--border-200); font-size:18px; }
+@media (max-width:880px) { .admin-page-content.admin-surface .action-row { width:100%; } .admin-page-content.admin-surface .el-pagination { justify-content:flex-start; } }
+
+.admin-page-content.admin-surface .pager-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px 20px; }
+.admin-page-size { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--text-700); }
+.admin-page-size select { min-height:40px; padding:8px; border:1px solid var(--border-200); border-radius:6px; background:var(--bg-surface); color:var(--text-700); font:inherit; }
+.admin-page-content.admin-surface .learning-pagination { padding-top:0; }
+html.dark .operations-drawer .el-radio-button__original-radio:checked + .el-radio-button__inner { color:var(--ink-900); }
+body:has(.admin-surface,.assistant-view,.subject-practice-view) .el-popper { --el-bg-color-overlay:var(--bg-surface); --el-bg-color:var(--bg-surface); --el-fill-color-blank:var(--bg-surface); --el-text-color-regular:var(--text-700); --el-text-color-secondary:var(--text-700); --el-text-color-placeholder:var(--text-700); --el-border-color-light:var(--border-200); background:var(--bg-surface); color:var(--text-700); }

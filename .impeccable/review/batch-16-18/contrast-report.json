@@ -1,0 +1,37 @@
+[
+  {
+    "name": "result dark accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "preview dark accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "question editor dark accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "blocks dark accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "block editor dark accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "block editor light accessibility",
+    "pass": true,
+    "detail": []
+  },
+  {
+    "name": "resources dark accessibility",
+    "pass": true,
+    "detail": []
+  }
+]

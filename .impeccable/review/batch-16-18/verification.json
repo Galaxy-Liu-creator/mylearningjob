@@ -1,0 +1,96 @@
+{
+  "date": "2026-10-28",
+  "timezone": "Asia/Taipei",
+  "progress": "18/32",
+  "frontendTests": {
+    "files": 10,
+    "passed": 77
+  },
+  "productionBuild": "passed; includes vue-tsc --noEmit",
+  "buildWarnings": [
+    "existing third-party PURE annotations",
+    "existing large chunk warnings"
+  ],
+  "browserChecks": {
+    "passed": 66,
+    "failed": 0,
+    "a11yGroups": 12,
+    "uncaughtErrors": []
+  },
+  "quality": {
+    "passed": 10,
+    "skipped": [
+      {
+        "name": "lint",
+        "reason": "未配置 lint 任务"
+      },
+      {
+        "name": "类型检查",
+        "reason": "未配置 typecheck/type-check 任务"
+      }
+    ]
+  },
+  "baseline": {
+    "files": 1172,
+    "intendedExistingChanges": 11,
+    "unchangedOutsideScope": 1161,
+    "unexpectedChanges": []
+  },
+  "documentLinks": {
+    "missing": []
+  },
+  "taskPaths": [
+    ".impeccable/preview/batch-16-18.mjs",
+    ".impeccable/review/batch-16-18/before-preview.png",
+    ".impeccable/review/batch-16-18/before-resources.png",
+    ".impeccable/review/batch-16-18/before-result.png",
+    ".impeccable/review/batch-16-18/block-editor-dark.png",
+    ".impeccable/review/batch-16-18/block-editor-light.png",
+    ".impeccable/review/batch-16-18/blocks-1024.png",
+    ".impeccable/review/batch-16-18/blocks-1440.png",
+    ".impeccable/review/batch-16-18/blocks-1920.png",
+    ".impeccable/review/batch-16-18/blocks-dark.png",
+    ".impeccable/review/batch-16-18/blocks-short.png",
+    ".impeccable/review/batch-16-18/blocks-zoom200.png",
+    ".impeccable/review/batch-16-18/check.mjs",
+    ".impeccable/review/batch-16-18/contrast-report.json",
+    ".impeccable/review/batch-16-18/first-pass-report.json",
+    ".impeccable/review/batch-16-18/preview-1024.png",
+    ".impeccable/review/batch-16-18/preview-1440.png",
+    ".impeccable/review/batch-16-18/preview-1920.png",
+    ".impeccable/review/batch-16-18/preview-dark.png",
+    ".impeccable/review/batch-16-18/preview-short.png",
+    ".impeccable/review/batch-16-18/preview-zoom200.png",
+    ".impeccable/review/batch-16-18/quality-checks.json",
+    ".impeccable/review/batch-16-18/question-editor-dark.png",
+    ".impeccable/review/batch-16-18/question-editor-short.png",
+    ".impeccable/review/batch-16-18/question-editor-zoom200.png",
+    ".impeccable/review/batch-16-18/report.json",
+    ".impeccable/review/batch-16-18/resources-1024.png",
+    ".impeccable/review/batch-16-18/resources-1440.png",
+    ".impeccable/review/batch-16-18/resources-1920.png",
+    ".impeccable/review/batch-16-18/resources-dark.png",
+    ".impeccable/review/batch-16-18/resources-short.png",
+    ".impeccable/review/batch-16-18/resources-zoom200.png",
+    ".impeccable/review/batch-16-18/result-1024.png",
+    ".impeccable/review/batch-16-18/result-1440.png",
+    ".impeccable/review/batch-16-18/result-1920.png",
+    ".impeccable/review/batch-16-18/result-dark.png",
+    ".impeccable/review/batch-16-18/result-short.png",
+    ".impeccable/review/batch-16-18/result-zoom200.png",
+    ".impeccable/review/batch-16-18/second-pass-report.json",
+    ".impeccable/review/batch-16-18/verify-contrast.mjs",
+    "HANDOFF.md",
+    "Stitch设计稿/最新设计稿-完善版本/设计稿索引.md",
+    "docs/CHANGELOG.md",
+    "docs/design/README.md",
+    "docs/design/ui-batch-16-18-acceptance.md",
+    "docs/代码整改方案/第二阶段/导入与数据一致性.md",
+    "frontend/src/layouts/AdminLayout.vue",
+    "frontend/src/tests/导入预览即时保存.spec.ts",
+    "frontend/src/views/import/ImportPreviewView.vue",
+    "frontend/src/views/practice/ResultView.vue",
+    "frontend/src/views/subject/SubjectDetailView.vue",
+    "frontend/src/views/subject/SubjectResourcesView.vue"
+  ]
+}

@@ -1,473 +1,95 @@
-<template>
-  <div class="subject-resources-view">
-    <div class="view-header">
-      <div class="header-titles">
-        <h2 class="view-title">学习资源</h2>
-        <p class="view-desc">浏览和学习本学科的相关资源</p>
-      </div>
-      <div class="header-aside">
-        <dl v-if="subjectInfo" class="subject-stats">
-          <div class="stat">
-            <dt class="stat-label">题目数</dt>
-            <dd class="stat-value">{{ subjectInfo.questionCount }}</dd>
-          </div>
-          <div class="stat">
-            <dt class="stat-label">资源数</dt>
-            <dd class="stat-value">{{ subjectInfo.resourceCount }}</dd>
-          </div>
-        </dl>
-        <el-button
-          type="primary"
-          @click="handleGoToImport"
-        >
-          上传资料
-        </el-button>
-      </div>
-    </div>
-
-    <!-- 加载骨架屏 -->
-    <div v-if="loading" class="resource-list">
-      <el-skeleton
-        v-for="i in 3"
-        :key="i"
-        animated
-        class="resource-skeleton"
-      >
-        <template #template>
-          <div class="skeleton-card">
-            <div class="skeleton-left">
-              <el-skeleton-item variant="image" style="width: 60px; height: 60px" />
-            </div>
-            <div class="skeleton-middle">
-              <el-skeleton-item variant="h3" style="width: 200px" />
-              <el-skeleton-item variant="text" style="width: 100%; margin-top: 12px" />
-              <el-skeleton-item variant="text" style="width: 80%; margin-top: 8px" />
-              <el-skeleton-item variant="text" style="width: 150px; margin-top: 12px" />
-            </div>
-            <div class="skeleton-right">
-              <el-skeleton-item variant="button" style="width: 100px; height: 36px" />
-            </div>
-          </div>
-        </template>
-      </el-skeleton>
-    </div>
-
-    <!-- 资源列表 -->
-    <div v-else-if="resources.length > 0" class="resource-list">
-      <el-card
-        v-for="resource in resources"
-        :key="resource.id"
-        class="resource-card"
-        shadow="never"
-        @mouseenter="hoveredId = resource.id"
-        @mouseleave="hoveredId = null"
-      >
-        <div class="card-content">
-          <!-- 左侧图标 -->
-          <div class="card-icon">
-            <el-icon :size="32">
-              <Document />
-            </el-icon>
-          </div>
-
-          <!-- 中间内容 -->
-          <div class="card-middle">
-            <h3 class="card-title">{{ resource.title }}</h3>
-            <p v-if="resource.summary" class="card-summary">
-              {{ resource.summary }}
-            </p>
-            <div class="card-meta">
-              <span class="meta-item">
-                <el-icon><Clock /></el-icon>
-                {{ formatDate(resource.createdAt) }}
-              </span>
-              <span class="meta-item">
-                <el-icon><Grid /></el-icon>
-                {{ resource.blocks.length }} 个知识板块
-              </span>
-            </div>
-          </div>
-
-          <!-- 右侧按钮 -->
-          <div class="card-action">
-            <el-button
-              type="primary"
-              @click="handleViewDetail(resource.id)"
-            >
-              查看详情
-            </el-button>
-          </div>
-        </div>
-      </el-card>
-    </div>
-
-    <!-- 空状态 -->
-    <el-empty
-      v-else
-      description="暂无学习资源"
-      :image-size="120"
-    >
-      <template #description>
-        <p class="empty-text">该学科下还没有学习资源</p>
-      </template>
-      <el-button
-        type="primary"
-        @click="handleGoToImport"
-      >
-        去上传资料
-      </el-button>
-    </el-empty>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, type Ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Document, Clock, Grid } from '@element-plus/icons-vue'
-import { getResourcesBySubject } from '@/api/resource'
-import type { ResourceVO } from '@/api/resource'
-import type { SubjectVO } from '@/api/subject'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { ArrowRight, Plus, Search } from 'lucide-vue-next'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
+import AppButton from '@/components/AppButton.vue'
+import { getResourcesBySubject, type ResourceVO } from '@/api/resource'
 
 const route = useRoute()
 const router = useRouter()
-
-// 由 SubjectDetailView 下发的学科信息（题目数/资源数），在标题旁展示
-const subjectInfo = inject<Ref<SubjectVO | null>>('subjectInfo', ref<SubjectVO | null>(null))
-
 const subjectId = computed(() => Number(route.params.subjectId))
-
-const loading = ref(false)
+const loading = ref(true)
+const error = ref('')
 const resources = ref<ResourceVO[]>([])
-const hoveredId = ref<number | null>(null)
-
-onMounted(async () => {
-  await loadResources()
+const search = ref('')
+const filteredResources = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return resources.value.filter(resource => !query || `${resource.title} ${resource.summary ?? ''}`.toLocaleLowerCase().includes(query))
 })
-
-const loadResources = async () => {
+let requestId = 0
+async function loadResources() {
+  const current = ++requestId
+  loading.value = true
+  error.value = ''
   try {
-    loading.value = true
-    resources.value = await getResourcesBySubject(subjectId.value)
-  } catch (error) {
-    ElMessage.error('加载资源失败')
-    console.error('Failed to load resources:', error)
+    const data = await getResourcesBySubject(subjectId.value)
+    if (current === requestId) resources.value = data
+  } catch (cause) {
+    if (current === requestId) error.value = cause instanceof Error ? cause.message : '加载资源失败'
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
-
-const handleViewDetail = (id: number) => {
-  router.push(`/subjects/${subjectId.value}/resources/${id}`)
-}
-
-const handleGoToImport = () => {
-  router.push({
-    path: '/import/upload',
-    query: { subjectId: String(subjectId.value), importType: 'LEARNING_RESOURCE' },
-  })
-}
-
-const formatDate = (dateStr: string) => {
-  // 后端日期为 "yyyy-MM-dd HH:mm:ss"，空格分隔符换成 T 保证各浏览器可解析
-  const date = new Date(dateStr.replace(' ', 'T'))
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-
-  if (days === 0) {
-    return '今天'
-  } else if (days === 1) {
-    return '昨天'
-  } else if (days < 7) {
-    return `${days} 天前`
-  } else if (days < 30) {
-    return `${Math.floor(days / 7)} 周前`
-  } else {
-    return date.toLocaleDateString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-  }
+watch(subjectId, () => { search.value = ''; resources.value = []; loadResources() }, { immediate: true })
+function upload() { router.push({ path: '/import/upload', query: { subjectId: String(subjectId.value), importType: 'LEARNING_RESOURCE' } }) }
+function formatDate(value: string) {
+  const date = new Date(value.replace(' ', 'T'))
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 </script>
 
+<template>
+  <div class="subject-resources-view" data-testid="subject-resources-page">
+    <LearningPageHeader title="学科学习资源" />
+    <div class="resource-toolbar">
+      <label class="learning-field resource-search"><Search :size="18" aria-hidden="true" /><input v-model="search" type="search" aria-label="搜索学习资源" placeholder="搜索资源" /></label>
+      <AppButton @click="upload"><Plus :size="17" aria-hidden="true" />上传资料</AppButton>
+    </div>
+    <div v-if="loading" class="resource-loading" role="status" aria-label="加载学习资源"><el-skeleton v-for="i in 3" :key="i" :rows="2" animated /></div>
+    <div v-else-if="error" class="learning-error" role="alert">{{ error }}<AppButton variant="secondary" @click="loadResources">重新加载</AppButton></div>
+    <template v-else>
+      <p class="resource-count" role="status">{{ search.trim() ? `找到 ${filteredResources.length} / ${resources.length} 份资源` : `共 ${resources.length} 份资源` }}</p>
+      <ul v-if="filteredResources.length" class="resource-list">
+        <li v-for="resource in filteredResources" :key="resource.id" class="resource-row">
+          <div class="resource-copy">
+            <h2><RouterLink :to="`/subjects/${subjectId}/resources/${resource.id}`">{{ resource.title }}</RouterLink></h2>
+            <p v-if="resource.summary" class="resource-summary">{{ resource.summary }}</p>
+            <p class="resource-meta"><span>{{ resource.blocks.length }} 个知识板块</span><time :datetime="resource.createdAt.replace(' ', 'T')">{{ formatDate(resource.createdAt) }}</time></p>
+          </div>
+          <RouterLink :to="`/subjects/${subjectId}/resources/${resource.id}`" class="resource-open" :aria-label="`打开 ${resource.title}`">打开<ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+        </li>
+      </ul>
+      <div v-else class="resource-empty">
+        <p>{{ search.trim() ? '未找到匹配资源' : '暂无学习资源' }}</p>
+        <AppButton v-if="search.trim()" variant="secondary" @click="search = ''">清除搜索</AppButton>
+        <AppButton v-else @click="upload">上传资料</AppButton>
+      </div>
+    </template>
+  </div>
+</template>
+
 <style scoped>
-.subject-resources-view {
-  background: transparent;
-  padding: 8px 0 0;
-  min-height: 400px;
-}
-
-.view-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding-bottom: 16px;
-  margin-bottom: 28px;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.header-titles { min-width: 0; }
-
-.view-title {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-900);
-  margin: 0 0 6px 0;
-}
-
-.view-desc {
-  font-size: 14px;
-  color: var(--text-500);
-  margin: 0;
-}
-
-/* 标题旁的学科统计（去卡片：衬线数字 + 细竖线分隔） */
-.header-aside {
-  display: flex;
-  align-items: flex-end;
-  gap: 20px;
-  flex-shrink: 0;
-}
-
-.subject-stats {
-  display: flex;
-  align-items: stretch;
-  gap: 24px;
-  margin: 0;
-}
-
-.subject-stats .stat {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  gap: 2px;
-  padding-left: 24px;
-  border-left: 1px solid var(--border-200);
-}
-
-.subject-stats .stat:first-child {
-  padding-left: 0;
-  border-left: none;
-}
-
-.subject-stats .stat-value {
-  font-family: var(--font-display);
-  font-size: 28px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: var(--text-900);
-  margin: 0;
-}
-
-.subject-stats .stat-label {
-  font-size: 12px;
-  color: var(--text-500);
-}
-
-/* 资源列表 */
-.resource-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.resource-card {
-  border: none;
-  border-bottom: 1px solid var(--border-200);
-  border-radius: 0;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  background: transparent;
-}
-
-.resource-card:last-child {
-  border-bottom: none;
-}
-
-.resource-card:hover {
-  transform: translateY(-2px);
-}
-
-.resource-card :deep(.el-card__body) {
-  padding: 24px;
-}
-
-.card-content {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-/* 左侧图标 */
-.card-icon {
-  flex-shrink: 0;
-  width: 60px;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, var(--primary-500), var(--ink-800));
-  border-radius: 12px;
-}
-
-.card-icon .el-icon {
-  color: white !important;
-}
-
-/* 中间内容 */
-.card-middle {
-  flex: 1;
-  min-width: 0;
-}
-
-.card-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-900);
-  margin: 0 0 8px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-summary {
-  font-size: 14px;
-  color: var(--text-500);
-  line-height: 1.6;
-  margin: 0 0 12px 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-meta {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.meta-item .el-icon {
-  font-size: 14px;
-}
-
-/* 右侧按钮 */
-.card-action {
-  flex-shrink: 0;
-}
-
-.card-action .el-button {
-  min-width: 100px;
-}
-
-/* 骨架屏 */
-.resource-skeleton {
-  padding: 24px 0;
-  border-bottom: 1px solid var(--border-200);
-  background: transparent;
-}
-
-.skeleton-card {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.skeleton-left {
-  flex-shrink: 0;
-}
-
-.skeleton-middle {
-  flex: 1;
-}
-
-.skeleton-right {
-  flex-shrink: 0;
-}
-
-/* 空状态 */
-.empty-text {
-  font-size: 14px;
-  color: var(--text-500);
-  margin: 8px 0 16px 0;
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .view-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  .card-content {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  .card-icon {
-    width: 50px;
-    height: 50px;
-  }
-
-  .card-icon .el-icon {
-    font-size: 24px !important;
-  }
-
-  .card-action {
-    width: 100%;
-  }
-
-  .card-action .el-button {
-    width: 100%;
-  }
-
-  .card-meta {
-    gap: 12px;
-  }
-
-  .skeleton-card {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .skeleton-right {
-    width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  .view-title {
-    font-size: 20px;
-  }
-
-  .card-title {
-    font-size: 16px;
-  }
-
-  .card-summary {
-    font-size: 13px;
-  }
-
-  .resource-card :deep(.el-card__body) {
-    padding: 16px;
-  }
-}
+.subject-resources-view { min-width: 0; }
+.resource-toolbar { display: flex; gap: 12px; align-items: center; }
+.resource-search { flex: 1; max-width: 560px; }
+:global(html.dark .subject-resources-view .resource-toolbar .app-btn.is-primary) { color: var(--ink-900); }
+.resource-search svg { flex-shrink: 0; }
+.resource-toolbar :deep(.app-btn) { margin-left: auto; }
+.resource-count { margin: 24px 0 0; padding-bottom: 12px; font-size: 13px; color: var(--text-500); border-bottom: 1px solid var(--border-200); }
+.resource-list { list-style: none; margin: 0; padding: 0; }
+.resource-row { display: flex; align-items: center; gap: 32px; padding: 24px 0; border-bottom: 1px solid var(--border-200); }
+.resource-copy { flex: 1; min-width: 0; }
+.resource-copy h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.resource-copy h2 a { color: var(--text-900); text-decoration: none; }
+.resource-copy h2 a:hover { color: var(--primary-700); text-decoration: underline; text-underline-offset: 4px; }
+.resource-summary { margin: 0; max-width: 72ch; font-size: 14px; line-height: 1.8; color: var(--text-700); overflow-wrap: anywhere; }
+.resource-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; font-size: 13px; color: var(--text-500); }
+.resource-open { flex-shrink: 0; display: inline-flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 12px; color: var(--primary-700); font-size: 14px; text-decoration: none; }
+.resource-open:hover { background: var(--primary-50); border-radius: 6px; }
+.resource-empty { padding: 60px 16px; text-align: center; color: var(--text-500); }
+.resource-empty p { margin-bottom: 20px; }
+.resource-loading { display: grid; gap: 32px; padding-top: 32px; }
+.learning-error { margin-top: 24px; }
+@media (max-width: 880px) { .resource-row { gap: 12px; } .resource-open { padding-inline: 4px; } }
 </style>

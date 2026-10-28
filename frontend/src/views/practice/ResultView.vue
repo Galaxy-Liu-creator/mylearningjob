@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, BookX, Library, RotateCcw } from 'lucide-vue-next'
-import type { EChartsCoreOption } from 'echarts/core'
+import { BookX, Check, Clock3, Library, Minus, RotateCcw, X } from 'lucide-vue-next'
+import LearningWorkspace from '@/components/LearningWorkspace.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import AppButton from '@/components/AppButton.vue'
-import EChart from '@/components/EChart.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { humanDuration } from '@/utils/format'
-import { cssVar } from '@/utils/theme'
-import { usePreferenceStore } from '@/stores/preference'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
 
 const session = computed(() => practiceStore.session)
 const restarting = ref(false)
+const restartError = ref('')
 
 const gradedCount = computed(() => {
   if (!session.value) return 0
@@ -31,58 +30,28 @@ const score = computed(() => {
   return Math.round((practiceStore.correctCount / session.value.questions.length) * 100)
 })
 
-const preferenceStore = usePreferenceStore()
-
-const ringOption = computed<EChartsCoreOption>(() => (void preferenceStore.effectiveDark, {
-  series: [
-    {
-      type: 'gauge',
-      startAngle: 90,
-      endAngle: -270,
-      radius: '100%',
-      pointer: { show: false },
-      progress: {
-        show: true,
-        overlap: false,
-        roundCap: true,
-        clip: false,
-        itemStyle: { color: cssVar('--primary-600') },
-      },
-      axisLine: { lineStyle: { width: 14, color: [[1, cssVar('--primary-50')]] } },
-      splitLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { show: false },
-      data: [
-        {
-          value: accuracy.value,
-          detail: { valueAnimation: true, offsetCenter: ['0%', '0%'] },
-        },
-      ],
-      detail: {
-        fontSize: 30,
-        fontWeight: 700,
-        fontFamily: '"Noto Serif SC", serif',
-        color: cssVar('--text-900'),
-        formatter: '{value}%',
-      },
-    },
-  ],
-}))
+const answerStates = {
+  correct: { label: '答对', icon: Check },
+  wrong: { label: '答错', icon: X },
+  pending: { label: '待自评', icon: Clock3 },
+  blank: { label: '未作答', icon: Minus },
+} as const
 
 const chips = computed(() => {
   if (!session.value) return []
-  return session.value.answers.map((a, i) => {
-    let tone = 'blank'
-    if (a.submitted && a.correct === true) tone = 'correct'
-    else if (a.submitted && a.correct === false) tone = 'wrong'
-    else if (a.submitted) tone = 'pending'
-    return { index: i, tone }
+  return session.value.answers.map((answer, index) => {
+    let tone: keyof typeof answerStates = 'blank'
+    if (answer.submitted && answer.correct === true) tone = 'correct'
+    else if (answer.submitted && answer.correct === false) tone = 'wrong'
+    else if (answer.submitted) tone = 'pending'
+    return { index, tone, ...answerStates[tone] }
   })
 })
 
 async function restart() {
   const s = session.value
-  if (!s || !s.source) return
+  if (!s || !s.source || restarting.value) return
+  restartError.value = ''
   restarting.value = true
   try {
     if (s.source.setId) {
@@ -111,6 +80,8 @@ async function restart() {
       })
     }
     router.replace('/practice')
+  } catch (error) {
+    restartError.value = error instanceof Error ? error.message : '加载练习失败，请重试'
   } finally {
     restarting.value = false
   }
@@ -134,228 +105,61 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="session" class="result-page">
-    <header class="result-hero">
-      <p class="hero-eyebrow">{{ session.title }}</p>
-      <h1 class="hero-score font-display">
-        {{ score }}<span class="score-unit">分</span>
-      </h1>
-      <p class="hero-caption">
-        共 {{ session.questions.length }} 题 · 用时 {{ humanDuration(session.elapsedSeconds) }}
-      </p>
-    </header>
-
-    <div class="result-body">
-      <section class="result-card ring-card" aria-label="正确率">
-        <h2 class="card-title">已判分正确率</h2>
-        <EChart :option="ringOption" height="220px" />
-        <p class="ring-caption">按已判分题目（含大题自评）计算</p>
-      </section>
-
-      <section class="result-card detail-card" aria-label="答题明细">
-        <h2 class="card-title">答题明细</h2>
-        <dl class="stats-grid">
-          <div class="stat">
-            <dt>答对</dt>
-            <dd class="font-display is-correct">{{ practiceStore.correctCount }}</dd>
-          </div>
-          <div class="stat">
-            <dt>答错</dt>
-            <dd class="font-display is-wrong">{{ practiceStore.wrongCount }}</dd>
-          </div>
-          <div class="stat">
-            <dt>待自评</dt>
-            <dd class="font-display">{{ practiceStore.pendingGradeCount }}</dd>
-          </div>
-          <div class="stat">
-            <dt>未作答</dt>
-            <dd class="font-display">{{ practiceStore.unansweredCount }}</dd>
-          </div>
-        </dl>
-
-        <div class="chips-wrap">
-          <h3 class="chips-title">题目分布</h3>
-          <div class="chips-grid" aria-hidden="true">
-            <span v-for="chip in chips" :key="chip.index" class="chip font-mono" :class="`is-${chip.tone}`">
-              {{ chip.index + 1 }}
-            </span>
-          </div>
-          <ul class="chips-legend">
-            <li><span class="dot is-correct" />答对</li>
-            <li><span class="dot is-wrong" />答错</li>
-            <li><span class="dot is-pending" />待自评</li>
-            <li><span class="dot is-blank" />未答</li>
-          </ul>
+  <LearningWorkspace>
+    <div v-if="session" class="result-page learning-page" data-testid="result-page">
+      <LearningPageHeader :title="`练习结果：${session.title}`" />
+      <div class="result-toolbar">
+        <p class="session-meta">共 {{ session.questions.length }} 题 · 已评 {{ gradedCount }} 题 · 用时 {{ humanDuration(session.elapsedSeconds) }}</p>
+        <div class="result-actions">
+          <AppButton variant="secondary" :disabled="restarting" @click="goWrongBook"><BookX :size="16" aria-hidden="true" />错题本</AppButton>
+          <AppButton variant="secondary" :disabled="restarting" @click="backToBank"><Library :size="16" aria-hidden="true" />回到题库</AppButton>
+          <AppButton v-if="session.source" :loading="restarting" @click="restart"><RotateCcw :size="16" aria-hidden="true" />再练一组</AppButton>
         </div>
+      </div>
+      <p v-if="restartError" role="alert" class="learning-error">{{ restartError }}</p>
+      <dl class="result-summary">
+        <div><dt>得分</dt><dd>{{ score }}<span> / 100</span></dd></div>
+        <div><dt>已评正确率</dt><dd>{{ gradedCount ? accuracy + '%' : '—' }}</dd></div>
+      </dl>
+      <dl class="answer-counts">
+        <div><dt><Check :size="16" aria-hidden="true" />答对</dt><dd>{{ practiceStore.correctCount }}</dd></div>
+        <div><dt><X :size="16" aria-hidden="true" />答错</dt><dd>{{ practiceStore.wrongCount }}</dd></div>
+        <div><dt><Clock3 :size="16" aria-hidden="true" />待自评</dt><dd>{{ practiceStore.pendingGradeCount }}</dd></div>
+        <div><dt><Minus :size="16" aria-hidden="true" />未作答</dt><dd>{{ practiceStore.unansweredCount }}</dd></div>
+      </dl>
+      <section class="answer-distribution" aria-labelledby="distribution-title">
+        <h2 id="distribution-title">答题明细</h2>
+        <ol class="answer-chips">
+          <li v-for="chip in chips" :key="chip.index" class="answer-chip" :class="`is-${chip.tone}`" :aria-label="`第 ${chip.index + 1} 题：${chip.label}`">
+            <span aria-hidden="true">{{ chip.index + 1 }}</span><component :is="chip.icon" :size="14" aria-hidden="true" />
+          </li>
+        </ol>
       </section>
     </div>
-
-    <div class="result-actions">
-      <AppButton variant="secondary" @click="goWrongBook">
-        <BookX :size="16" :stroke-width="1.75" aria-hidden="true" /> 去错题本攻坚
-      </AppButton>
-      <AppButton v-if="session.source" :loading="restarting" @click="restart">
-        <RotateCcw :size="16" :stroke-width="1.75" aria-hidden="true" /> 再练一组
-      </AppButton>
-      <AppButton variant="gold" @click="backToBank">
-        <Library :size="16" :stroke-width="1.75" aria-hidden="true" /> 回到题库
-        <ArrowRight :size="16" :stroke-width="2" aria-hidden="true" />
-      </AppButton>
-    </div>
-  </div>
+  </LearningWorkspace>
 </template>
 
 <style scoped>
-.result-page {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 56px 24px 80px;
-}
-
-/* ============ 分数区 ============ */
-.result-hero {
-  text-align: center;
-  margin-bottom: 40px;
-}
-
-.hero-eyebrow {
-  font-size: 14px;
-  color: var(--text-500);
-  margin-bottom: 12px;
-}
-
-.hero-score {
-  font-size: 88px;
-  line-height: 1;
-  font-weight: 900;
-  color: var(--primary-600);
-}
-
-.score-unit {
-  font-size: 26px;
-  margin-left: 8px;
-  color: var(--text-500);
-  font-weight: 600;
-}
-
-.hero-caption {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--text-500);
-}
-
-/* ============ 两卡 ============ */
-.result-body {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 24px;
-  margin-bottom: 36px;
-}
-
-.result-card {
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-  padding: 24px;
-}
-
-.card-title {
-  font-size: 15px;
-  font-weight: 700;
-  margin-bottom: 16px;
-}
-
-.ring-caption {
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-500);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.stat {
-  text-align: center;
-  padding: 14px 8px;
-  border-radius: var(--radius-md);
-  background: transparent;
-}
-
-.stat dt {
-  font-size: 12px;
-  color: var(--text-500);
-  margin-bottom: 6px;
-}
-
-.stat dd {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-900);
-}
-
-.stat dd.is-correct { color: var(--success-600); }
-.stat dd.is-wrong { color: var(--danger-600); }
-
-.chips-title {
-  font-size: 13px;
-  color: var(--text-500);
-  margin-bottom: 10px;
-}
-
-.chips-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.chip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  border: 1px solid var(--border-200);
-  color: var(--text-700);
-}
-
-.chip.is-correct { background: var(--primary-600); border-color: var(--primary-600); color: #fff; }
-.chip.is-wrong { background: var(--danger-600); border-color: var(--danger-600); color: #fff; }
-.chip.is-pending { background: var(--accent-100); border-color: var(--accent-500); color: var(--accent-700); }
-
-.chips-legend {
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--text-500);
-}
-
-.chips-legend li { display: flex; align-items: center; gap: 6px; }
-
-.dot { width: 10px; height: 10px; border-radius: 3px; }
-.dot.is-correct { background: var(--primary-600); }
-.dot.is-wrong { background: var(--danger-600); }
-.dot.is-pending { background: var(--accent-500); }
-.dot.is-blank { background: var(--bg-surface); border: 1px solid var(--border-200); }
-
-/* ============ 操作 ============ */
-.result-actions {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-  .result-body { grid-template-columns: 1fr; }
-  .hero-score { font-size: 64px; }
-  .stats-grid { grid-template-columns: repeat(2, 1fr); }
-}
+.result-page { max-width: 1120px; }
+.result-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding-bottom: 24px; border-bottom: 1px solid var(--border-200); }
+.session-meta { margin: 0; font-size: 14px; line-height: 1.8; color: var(--text-500); }
+.result-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.result-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; padding: 32px 0; border-bottom: 1px solid var(--border-200); margin: 0; }
+.result-summary dt, .answer-counts dt { font-size: 14px; color: var(--text-500); }
+.result-summary dd { margin: 8px 0 0; font-size: 36px; line-height: 1.3; font-weight: 650; color: var(--text-900); font-variant-numeric: tabular-nums; }
+.result-summary dd span { font-size: 16px; font-weight: 400; color: var(--text-500); }
+.answer-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 28px 0; }
+.answer-counts dt { display: flex; align-items: center; gap: 8px; }
+.answer-counts dd { margin: 8px 0 0; font-size: 24px; line-height: 1.4; color: var(--text-900); font-variant-numeric: tabular-nums; }
+.answer-distribution { border-top: 1px solid var(--border-200); padding-top: 28px; }
+.answer-distribution h2 { font-size: 16px; font-weight: 650; margin: 0 0 20px; color: var(--text-900); }
+.answer-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
+.answer-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border: 1px solid var(--border-200); border-radius: 6px; font-size: 14px; color: var(--text-700); font-variant-numeric: tabular-nums; }
+.answer-chip.is-correct { background: var(--primary-50); color: var(--primary-700); border-color: var(--primary-100); }
+.answer-chip.is-wrong { background: var(--danger-50); color: var(--text-900); border-color: var(--danger-200); }
+.answer-chip.is-wrong svg { color: var(--danger-600); }
+:global(html.dark .result-page .app-btn.is-primary) { color: var(--ink-900); }
+.answer-chip.is-pending { background: var(--bg-page); border-style: dashed; }
+@media (max-width: 880px) { .answer-counts { gap: 16px; } .result-toolbar { gap: 16px; } }
+@media (max-width: 750px) { .answer-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .result-summary { gap: 20px; } .result-actions :deep(.app-btn) { padding-inline: 14px; } }
 </style>

@@ -1,0 +1,987 @@
+{
+  "checks": [
+    {
+      "name": "assistant layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "assistant shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "assistant semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "assistant light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "random shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "random semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "random light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "wrong layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "wrong shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "wrong semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "wrong light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "wrong dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "records layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "records shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "records semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "records light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "records dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dashboard layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "dashboard shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "dashboard semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "dashboard light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dashboard dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "questions layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "questions shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "questions semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "questions light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "questions dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "categories layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "categories shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "categories semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "categories light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "categories dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sets layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "sets shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "sets semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "sets light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sets dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "users layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "users shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "users semantic heading only",
+      "pass": true
+    },
+    {
+      "name": "users light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "users dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "forbidden layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "forbidden shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "forbidden light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "forbidden dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "missing layout 1024",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout 1440",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1440,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout 1920",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1920,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout short",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 1024,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing layout zoom200",
+      "pass": true,
+      "detail": {
+        "scrollWidth": 720,
+        "overflow": []
+      }
+    },
+    {
+      "name": "missing shared sidebar",
+      "pass": true
+    },
+    {
+      "name": "missing light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "missing dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant stream renders answer",
+      "pass": true
+    },
+    {
+      "name": "assistant sources retain resource link",
+      "pass": true
+    },
+    {
+      "name": "assistant history accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "assistant session rename",
+      "pass": true
+    },
+    {
+      "name": "assistant historical conversation loads",
+      "pass": true
+    },
+    {
+      "name": "new chat clears thread",
+      "pass": true
+    },
+    {
+      "name": "assistant attachment upload",
+      "pass": true
+    },
+    {
+      "name": "assistant attachment removal",
+      "pass": true
+    },
+    {
+      "name": "assistant history failure is retryable",
+      "pass": true
+    },
+    {
+      "name": "assistant conversation flows",
+      "pass": false,
+      "detail": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.session-main').first() to be visible\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:49:475\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:39:2"
+    },
+    {
+      "name": "random config light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "random config action reachable",
+      "pass": true
+    },
+    {
+      "name": "random close restores trigger",
+      "pass": true
+    },
+    {
+      "name": "random starts exact count and source",
+      "pass": true
+    },
+    {
+      "name": "wrong route keeps resolved state",
+      "pass": true
+    },
+    {
+      "name": "records search filters actual groups",
+      "pass": true
+    },
+    {
+      "name": "record link keeps subject and set",
+      "pass": true
+    },
+    {
+      "name": "category editor light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "category create updates tree",
+      "pass": true
+    },
+    {
+      "name": "category edit persists",
+      "pass": true
+    },
+    {
+      "name": "category delete cancellation preserves row",
+      "pass": true
+    },
+    {
+      "name": "question editor light accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "question drawer footer reachable",
+      "pass": true
+    },
+    {
+      "name": "question edit saves and refreshes list",
+      "pass": true
+    },
+    {
+      "name": "question export triggers protected download",
+      "pass": true
+    },
+    {
+      "name": "question editor and imports",
+      "pass": false,
+      "detail": "locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('option').first()\u001b[22m\n\u001b[2m    - locator resolved to <option value=\"10\" data-v-66c5f0ce=\"\">10</option>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:72:284\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:67:2"
+    },
+    {
+      "name": "set rename persists",
+      "pass": true
+    },
+    {
+      "name": "set delete questions defaults off",
+      "pass": true
+    },
+    {
+      "name": "set delete confirmation accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "set delete cancellation preserves row",
+      "pass": true
+    },
+    {
+      "name": "user role cancellation preserves role",
+      "pass": true
+    },
+    {
+      "name": "user administration",
+      "pass": false,
+      "detail": "locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('switch', { name: 'student 账号状态' })\u001b[22m\n\u001b[2m    - locator resolved to <input name=\"\" role=\"switch\" true-value=\"1\" type=\"checkbox\" false-value=\"0\" id=\"el-id-4107-15\" aria-checked=\"true\" aria-disabled=\"false\" class=\"el-switch__input\" aria-label=\"student 账号状态\"/>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not visible\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not visible\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:80:56\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:78:2"
+    },
+    {
+      "name": "question editor dark accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark form controls",
+      "pass": false,
+      "detail": "locator.check: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog').getByRole('radio', { name: '简答大题', exact: true })\u001b[22m\n\u001b[2m    - locator resolved to <input type=\"radio\" value=\"ESSAY\" name=\"el-id-1752-42\" class=\"el-radio-button__original-radio\"/>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <span class=\"el-radio-button__inner\">简答大题</span> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <span class=\"el-radio-button__inner\">简答大题</span> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <span class=\"el-radio-button__inner\">简答大题</span> intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at /home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:84:308\n    at async attempt (/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:20:37)\n    at async file:///home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/batch-22-32/check.mjs:83:2"
+    },
+    {
+      "name": "guest error page retains public header",
+      "pass": true
+    },
+    {
+      "name": "guest 404 accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dashboard request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "dashboard retry recovers",
+      "pass": true
+    },
+    {
+      "name": "questions request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "questions retry recovers",
+      "pass": true
+    },
+    {
+      "name": "categories request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "categories retry recovers",
+      "pass": true
+    },
+    {
+      "name": "sets request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "sets retry recovers",
+      "pass": true
+    },
+    {
+      "name": "users request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "users retry recovers",
+      "pass": true
+    },
+    {
+      "name": "wrong request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "wrong retry recovers",
+      "pass": true
+    },
+    {
+      "name": "records request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "records retry recovers",
+      "pass": true
+    },
+    {
+      "name": "random request failure explicit",
+      "pass": true
+    },
+    {
+      "name": "random retry recovers",
+      "pass": true
+    },
+    {
+      "name": "404 subjects action works",
+      "pass": true
+    },
+    {
+      "name": "403 home respects current role",
+      "pass": true
+    },
+    {
+      "name": "no uncaught runtime errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "assistant light",
+      "violations": []
+    },
+    {
+      "name": "assistant dark",
+      "violations": []
+    },
+    {
+      "name": "random light",
+      "violations": []
+    },
+    {
+      "name": "random dark",
+      "violations": []
+    },
+    {
+      "name": "wrong light",
+      "violations": []
+    },
+    {
+      "name": "wrong dark",
+      "violations": []
+    },
+    {
+      "name": "records light",
+      "violations": []
+    },
+    {
+      "name": "records dark",
+      "violations": []
+    },
+    {
+      "name": "dashboard light",
+      "violations": []
+    },
+    {
+      "name": "dashboard dark",
+      "violations": []
+    },
+    {
+      "name": "questions light",
+      "violations": []
+    },
+    {
+      "name": "questions dark",
+      "violations": []
+    },
+    {
+      "name": "categories light",
+      "violations": []
+    },
+    {
+      "name": "categories dark",
+      "violations": []
+    },
+    {
+      "name": "sets light",
+      "violations": []
+    },
+    {
+      "name": "sets dark",
+      "violations": []
+    },
+    {
+      "name": "users light",
+      "violations": []
+    },
+    {
+      "name": "users dark",
+      "violations": []
+    },
+    {
+      "name": "forbidden light",
+      "violations": []
+    },
+    {
+      "name": "forbidden dark",
+      "violations": []
+    },
+    {
+      "name": "missing light",
+      "violations": []
+    },
+    {
+      "name": "missing dark",
+      "violations": []
+    },
+    {
+      "name": "assistant history",
+      "violations": []
+    },
+    {
+      "name": "random config light",
+      "violations": []
+    },
+    {
+      "name": "category editor light",
+      "violations": []
+    },
+    {
+      "name": "question editor light",
+      "violations": []
+    },
+    {
+      "name": "set delete confirmation",
+      "violations": []
+    },
+    {
+      "name": "question editor dark",
+      "violations": []
+    },
+    {
+      "name": "guest 404",
+      "violations": []
+    }
+  ],
+  "errors": [],
+  "passed": 148,
+  "failed": 4
+}

@@ -1,11 +1,7 @@
 <template>
-  <div class="assistant-view">
+  <div class="assistant-view" data-testid="subject-assistant-page">
+    <LearningPageHeader title="AI 助教" />
     <header class="assistant-head">
-      <div class="head-text">
-        <h2 class="assistant-title">AI 助教</h2>
-        <p class="assistant-sub">优先依据本学科的学习资料与题库回答并附引用来源；资料没有的也会回答，但会注明未引用学科资料。</p>
-      </div>
-
       <div ref="headActionsRef" class="head-actions">
         <button type="button" class="new-chat-btn" @click="newChat">
           <MessageSquarePlus :size="15" :stroke-width="1.75" aria-hidden="true" />
@@ -17,20 +13,19 @@
           :class="{ 'is-open': panelOpen }"
           title="历史会话"
           aria-label="历史会话"
+          :aria-expanded="panelOpen"
+          aria-controls="assistant-session-list"
           @click="togglePanel"
         >
-          <History :size="17" :stroke-width="1.75" aria-hidden="true" />
+          <History :size="17" :stroke-width="1.75" aria-hidden="true" /><span>历史会话</span>
         </button>
 
         <!-- 历史会话面板 -->
         <Transition name="panel">
-          <div v-if="panelOpen" class="session-panel" role="menu" aria-label="历史会话列表">
-            <div class="panel-head">
-              <span class="panel-title">历史会话</span>
-              <span v-if="sessions.length" class="panel-count">{{ sessions.length }}</span>
-            </div>
-
-            <div v-if="sessions.length === 0" class="panel-empty">暂无历史会话</div>
+          <div v-if="panelOpen" id="assistant-session-list" class="session-panel" role="region" aria-label="历史会话列表">
+            <p v-if="sessionsLoading" class="panel-empty" role="status">加载会话…</p>
+            <div v-else-if="sessionsError" class="panel-error" role="alert">{{ sessionsError }}<button type="button" class="session-retry" @click="refreshSessions">重新加载</button></div>
+            <div v-else-if="sessions.length === 0" class="panel-empty">暂无历史会话</div>
 
             <div v-else class="session-list">
               <div
@@ -43,6 +38,8 @@
                   <input
                     ref="renameInputRef"
                     v-model="editingTitle"
+                    aria-label="会话名称"
+                    :disabled="renaming"
                     class="rename-input"
                     maxlength="50"
                     @keydown.enter.prevent="confirmRename(s)"
@@ -72,11 +69,8 @@
     </header>
 
     <!-- 对话记录 -->
-    <div ref="threadRef" class="assistant-thread">
-      <div v-if="turns.length === 0 && queue.length === 0 && !loadingSession" class="assistant-empty">
-        <el-empty description="问点什么吧，例如：传输层和网络层的区别是什么？" :image-size="100" />
-      </div>
-
+    <div v-if="conversationError" class="assistant-error" role="alert">{{ conversationError }}<button v-if="failedSession" type="button" @click="openSession(failedSession)">重新加载会话</button></div>
+    <div ref="threadRef" class="assistant-thread" tabindex="0" role="region" aria-label="对话内容">
       <div v-if="loadingSession" class="thread-loading">
         <span class="pending-dot" aria-hidden="true" /> 加载会话…
       </div>
@@ -106,19 +100,20 @@
             >
               <span class="source-no">[{{ idx + 1 }}]</span>
               <span class="source-title">{{ s.title }}</span>
-              <span class="source-type">{{ sourceTypeLabel(s.sourceType) }}</span>
+
             </button>
           </div>
 
-          <div v-if="turn.error && !turn.answer" class="turn-error">{{ turn.error }}</div>
+          <div v-if="turn.error && !turn.answer" class="turn-error" role="alert">{{ turn.error }}</div>
           <div v-else-if="!turn.answer && turn.streaming" class="turn-pending">
             <span class="pending-dot" aria-hidden="true" /> 检索资料并思考中…
           </div>
           <template v-else>
             <MarkdownStream :text="turn.answer" />
             <!-- 中途出错：保留已流出的部分答案，错误提示附在下方 -->
-            <div v-if="turn.error" class="turn-error turn-error-after">回答中断：{{ turn.error }}</div>
+            <div v-if="turn.error" class="turn-error turn-error-after" role="alert">回答中断：{{ turn.error }}</div>
           </template>
+          <button v-if="turn.error && !turn.streaming" type="button" class="session-retry" @click="dispatch({ question: turn.question, attachments: [...turn.attachments] })">重试回答</button>
         </div>
       </div>
 
@@ -144,6 +139,7 @@
     </div>
 
     <!-- 输入区：附件、输入框、发送统一在一个圆角容器内（Google AI Studio 风格） -->
+    <p v-if="attachmentError" class="assistant-error" role="alert">{{ attachmentError }}</p>
     <div class="composer">
       <div v-if="attachments.length || uploadingCount > 0" class="attach-list">
         <span v-for="(a, ai) in attachments" :key="a.url" class="attach-chip">
@@ -162,11 +158,13 @@
       <el-input
         v-model="draft"
         type="textarea"
-        :autosize="{ minRows: 1, maxRows: 8 }"
+        :autosize="{ minRows: 2, maxRows: 5 }"
+        aria-label="向 AI 助教提问"
+        aria-description="Enter 发送，Shift+Enter 换行"
         maxlength="1000"
         resize="none"
         class="composer-input"
-        :placeholder="streaming ? 'AI 正在回答，此时发送的消息会排队等待…' : '输入你的问题…'"
+        :placeholder="streaming ? '继续提问，消息将排队发送' : '输入问题'"
         @keydown.enter.exact="onEnterKey"
       />
 
@@ -188,7 +186,7 @@
           :accept="ACCEPT_TYPES"
           @change="onFilesChosen"
         />
-        <span class="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+
         <button
           type="button"
           class="composer-send"
@@ -204,6 +202,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/operations.css'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -220,6 +219,7 @@ import {
   X,
 } from 'lucide-vue-next'
 import MarkdownStream from '@/components/MarkdownStream.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import { useSseStream } from '@/composables/useSseStream'
 import {
   assistantAskUrl,
@@ -284,17 +284,23 @@ const sessionId = ref<number | null>(null)
 const sessions = ref<QaSessionVO[]>([])
 const panelOpen = ref(false)
 const loadingSession = ref(false)
+const sessionsLoading = ref(false)
+const sessionsError = ref('')
+const conversationError = ref('')
+const attachmentError = ref('')
+const failedSession = ref<QaSessionVO | null>(null)
+const renaming = ref(false)
 const editingId = ref<number | null>(null)
 const editingTitle = ref('')
 const headActionsRef = ref<HTMLElement | null>(null)
 const renameInputRef = ref<HTMLInputElement[] | null>(null)
 
 async function refreshSessions(): Promise<void> {
-  try {
-    sessions.value = await fetchAssistantSessions(subjectId.value)
-  } catch {
-    // 拦截器已提示，不阻塞提问
-  }
+  const id = subjectId.value
+  sessionsLoading.value = true; sessionsError.value = ''
+  try { const data = await fetchAssistantSessions(id); if (id === subjectId.value) sessions.value = data }
+  catch (cause) { if (id === subjectId.value) sessionsError.value = cause instanceof Error ? cause.message : '读取会话失败' }
+  finally { if (id === subjectId.value) sessionsLoading.value = false }
 }
 
 /** 对话区代次：每次重置递增，用于丢弃在途会话加载的过期响应 */
@@ -303,6 +309,8 @@ let conversationSeq = 0
 /** 清空对话区回到初始态（新对话/切换会话/切换学科共用），并使在途加载失效 */
 function resetConversation(): void {
   conversationSeq++
+  conversationError.value = ''
+  failedSession.value = null
   abort()
   queue.splice(0)
   turns.splice(0)
@@ -329,8 +337,8 @@ async function openSession(s: QaSessionVO): Promise<void> {
     if (seq !== conversationSeq) return // 期间已切走（换会话/新对话/切学科）：丢弃过期响应
     turns.push(...items.map(toTurn))
     scrollToBottom(false)
-  } catch {
-    if (seq === conversationSeq) sessionId.value = null
+  } catch (cause) {
+    if (seq === conversationSeq) { sessionId.value = null; failedSession.value = s; conversationError.value = cause instanceof Error ? cause.message : '读取会话失败' }
   } finally {
     if (seq === conversationSeq) loadingSession.value = false
   }
@@ -350,16 +358,14 @@ function startRename(s: QaSessionVO): void {
 }
 
 async function confirmRename(s: QaSessionVO): Promise<void> {
-  if (editingId.value !== s.id) return
-  editingId.value = null
+  if (editingId.value !== s.id || renaming.value) return
   const title = editingTitle.value.trim()
-  if (!title || title === s.title) return
-  try {
-    await renameAssistantSession(subjectId.value, s.id, title)
-    s.title = title
-  } catch {
-    // 拦截器已提示
-  }
+  if (!title) { sessionsError.value = '请输入会话名称'; return }
+  if (title === s.title) { editingId.value = null; return }
+  renaming.value = true
+  try { await renameAssistantSession(subjectId.value, s.id, title); s.title = title; editingId.value = null }
+  catch (cause) { sessionsError.value = cause instanceof Error ? cause.message : '重命名失败，请重试' }
+  finally { renaming.value = false }
 }
 
 async function confirmDelete(s: QaSessionVO): Promise<void> {
@@ -378,8 +384,8 @@ async function confirmDelete(s: QaSessionVO): Promise<void> {
     ElMessage.success('会话已删除')
     // 删的是当前会话：回到新会话空状态
     if (sessionId.value === s.id) newChat()
-  } catch {
-    // 拦截器已提示
+  } catch (cause) {
+    sessionsError.value = cause instanceof Error ? cause.message : '删除失败，请重试'
   }
 }
 
@@ -404,7 +410,7 @@ function formatTime(iso: string): string {
 /** 点击面板外部关闭 */
 function onDocClick(e: MouseEvent): void {
   if (!panelOpen.value) return
-  if (headActionsRef.value && !headActionsRef.value.contains(e.target as Node)) {
+  if (headActionsRef.value && !e.composedPath().includes(headActionsRef.value)) {
     panelOpen.value = false
     editingId.value = null
   }
@@ -414,6 +420,7 @@ function onDocKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape' && panelOpen.value) {
     panelOpen.value = false
     editingId.value = null
+    headActionsRef.value?.querySelector<HTMLButtonElement>('.history-btn')?.focus()
   }
 }
 
@@ -495,13 +502,13 @@ function dispatch(message: PendingMessage): void {
         try {
           sessionId.value = (JSON.parse(data) as { id: number }).id
         } catch {
-          // 会话 id 解析失败不影响本轮回答，下一问会重新建会话
+          turn.error = '会话信息读取失败，请重新开始对话'
         }
       } else if (event === 'sources') {
         try {
           turn.sources = JSON.parse(data) as SnippetVO[]
         } catch {
-          turn.sources = []
+          turn.error = '引用来源读取失败，请重试回答'
         }
       } else if (event === 'delta') {
         turn.answer += data
@@ -536,6 +543,8 @@ function removeQueued(index: number): void {
 // ---- 附件上传 ----
 
 async function onFilesChosen(e: Event): Promise<void> {
+  attachmentError.value = ''
+  const seq = conversationSeq
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = ''
@@ -553,9 +562,10 @@ async function onFilesChosen(e: Event): Promise<void> {
     }
     uploadingCount.value++
     try {
-      attachments.value.push(await uploadAssistantAttachment(file))
-    } catch {
-      // 业务错误已由 axios 拦截器统一提示
+      const attachment = await uploadAssistantAttachment(file)
+      if (seq === conversationSeq) attachments.value.push(attachment)
+    } catch (cause) {
+      attachmentError.value = cause instanceof Error ? cause.message : '附件上传失败，请重新选择文件'
     } finally {
       uploadingCount.value--
     }
@@ -573,12 +583,6 @@ function formatSize(bytes: number): string {
 
 // ---- 其他 ----
 
-function sourceTypeLabel(type: SnippetVO['sourceType']): string {
-  if (type === 'BLOCK') return '知识板块'
-  if (type === 'QUESTION') return '题库题目'
-  return '文档片段'
-}
-
 /** 知识板块可跳转到所属资源详情 */
 function openSource(s: SnippetVO): void {
   if (s.sourceType === 'BLOCK' && s.resourceId) {
@@ -590,621 +594,61 @@ function scrollToBottom(smooth = true): void {
   nextTick(() => {
     threadRef.value?.scrollTo({
       top: threadRef.value.scrollHeight,
-      behavior: smooth ? 'smooth' : 'auto',
+      behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
     })
   })
 }
 </script>
 
 <style scoped>
-/* 视图整体固定在内容区可视高度内：对话在内部滚动，页面不随消息增多被拉长 */
-.assistant-view {
-  display: flex;
-  flex-direction: column;
-  max-width: 860px;
-  margin: 0 auto;
-  height: calc(100vh - 248px);
-  min-height: 480px;
-}
-
-.assistant-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.assistant-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-900);
-}
-
-.assistant-sub {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-/* ---- 头部动作：新对话 + 历史会话 ---- */
-
-.head-actions {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.new-chat-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--border-200);
-  border-radius: 999px;
-  background: var(--bg-surface, #fff);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-700);
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
-}
-
-.new-chat-btn:hover {
-  border-color: var(--primary-500);
-  color: var(--primary-700);
-  background: var(--primary-50);
-}
-
-.history-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--border-200);
-  border-radius: 50%;
-  background: var(--bg-surface, #fff);
-  color: var(--text-700);
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
-}
-
-.history-btn:hover,
-.history-btn.is-open {
-  border-color: var(--primary-500);
-  color: var(--primary-700);
-  background: var(--primary-50);
-}
-
-/* ---- 历史会话面板 ---- */
-
-.session-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 20;
-  width: 320px;
-  max-height: 400px;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-200);
-  border-radius: 14px;
-  background: var(--bg-surface, #fff);
-  box-shadow: var(--shadow-lift, 0 8px 24px rgba(11, 36, 34, 0.12));
-  overflow: hidden;
-}
-
-.panel-enter-active,
-.panel-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.panel-enter-from,
-.panel-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px 10px;
-  border-bottom: 1px solid var(--border-200);
-}
-
-.panel-title {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--text-500);
-}
-
-.panel-count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--primary-50, #eef6f4);
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-  color: var(--primary-700, #1f6f63);
-}
-
-.panel-empty {
-  padding: 28px 16px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.session-list {
-  overflow-y: auto;
-  padding: 6px;
-}
-
-.session-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  border-radius: 8px;
-  transition: background-color 0.15s;
-}
-
-.session-item:hover {
-  background: var(--primary-50, #eef6f4);
-}
-
-.session-item.is-active {
-  background: var(--primary-100, #dcebe8);
-}
-
-.session-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 10px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  text-align: left;
-}
-
-.session-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--text-900);
-}
-
-.session-item.is-active .session-title {
-  font-weight: 700;
-  color: var(--primary-700, #1f6f63);
-}
-
-.session-time {
-  flex-shrink: 0;
-  font-size: 11px;
-  color: var(--text-500);
-}
-
-.session-ops {
-  display: none;
-  align-items: center;
-  gap: 2px;
-  padding-right: 6px;
-}
-
-.session-item:hover .session-ops {
-  display: inline-flex;
-}
-
-.op-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  color: var(--text-500);
-  cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
-}
-
-.op-btn:hover {
-  color: var(--primary-700);
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.op-btn.op-danger:hover {
-  color: var(--danger-600, #c4453b);
-}
-
-.rename-input {
-  flex: 1;
-  height: 34px;
-  margin: 3px 6px;
-  padding: 0 10px;
-  border: 1px solid var(--primary-500, #2a8074);
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--text-900);
-  outline: none;
-  background: var(--bg-surface, #fff);
-}
-
-/* ---- 对话区 ---- */
-
-.assistant-thread {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 20px 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.assistant-empty {
-  padding: 40px 0;
-}
-
-.thread-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px 0;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.turn {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.turn-time {
-  align-self: flex-end;
-  font-size: 11px;
-  color: var(--text-500);
-  opacity: 0.8;
-}
-
-.bubble {
-  border-radius: 12px;
-  padding: 12px 16px;
-  max-width: 92%;
-}
-
-.bubble-user {
-  align-self: flex-end;
-  background: var(--primary-100, #dcebe8);
-  color: var(--text-900);
-  font-size: 14px;
-}
-
-.bubble-text {
-  white-space: pre-wrap;
-}
-
-/* 消息附带的附件 */
-.bubble-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.bubble-file {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 240px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.65);
-  font-size: 12px;
-  color: var(--text-700, #3d5450);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 排队中的消息：置灰 + 排队标识（回答结束后自动发送） */
-.bubble-queued {
-  opacity: 0.72;
-  border: 1px dashed var(--primary-500, #2a8074);
-}
-
-.queued-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.queued-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--primary-700, #1f6f63);
-}
-
-.queued-remove {
-  border: none;
-  background: none;
-  padding: 0;
-  font-size: 12px;
-  color: var(--text-500);
-  cursor: pointer;
-}
-
-.queued-remove:hover {
-  color: var(--danger-600, #c4453b);
-}
-
-.bubble-ai {
-  align-self: flex-start;
-  width: 92%;
-  background: var(--bg-surface, #fff);
-  border: 1px solid var(--border-200);
-}
-
-/* 引用来源卡 */
-.sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--border-200);
-}
-
-.source-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 4px 10px;
-  border: 1px solid var(--border-200);
-  border-radius: 999px;
-  background: var(--primary-50, #eef6f4);
-  font-size: 12px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-
-.source-card:hover {
-  border-color: var(--primary-500);
-}
-
-.source-no {
-  font-weight: 700;
-  color: var(--primary-700);
-}
-
-.source-title {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-900);
-}
-
-.source-type {
-  color: var(--text-500);
-}
-
-.turn-pending {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.pending-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--primary-500);
-  animation: assistant-pulse 1s ease-in-out infinite;
-}
-
-@keyframes assistant-pulse {
-  50% {
-    opacity: 0.25;
-    transform: scale(0.75);
-  }
-}
-
-.turn-error {
-  font-size: 13px;
-  color: var(--danger-600, #c4453b);
-}
-
-/* 部分答案已流出时的中断提示：与正文留出间距 */
-.turn-error-after {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border-200);
-}
-
-/* ---- 输入区（Google AI Studio 风格：统一圆角容器） ---- */
-
-.composer {
-  margin-top: 16px;
-  padding: 10px 12px 8px;
-  border: 1px solid var(--border-200);
-  border-radius: 16px;
-  background: var(--bg-surface, #fff);
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.composer:focus-within {
-  border-color: var(--primary-500, #2a8074);
-  box-shadow: 0 0 0 3px rgba(42, 128, 116, 0.08);
-}
-
-/* 输入框随内容自动伸缩（autosize），外观融入容器 */
-.composer-input :deep(.el-textarea__inner) {
-  border: none;
-  box-shadow: none !important;
-  background: transparent;
-  padding: 6px 4px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-900);
-}
-
-.composer-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.composer-attach {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 50%;
-  background: var(--primary-50, #eef6f4);
-  color: var(--primary-700, #1f6f63);
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.composer-attach:hover {
-  background: var(--primary-100, #dcebe8);
-}
-
-.composer-hint {
-  flex: 1;
-  text-align: right;
-  font-size: 12px;
-  color: var(--text-500);
-  opacity: 0.75;
-  user-select: none;
-}
-
-.composer-send {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 999px;
-  background: var(--accent-500, #c99a4b);
-  color: #2a1d05;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.15s, transform 0.15s, box-shadow 0.15s;
-}
-
-.composer-send:hover:not(:disabled) {
-  background: #b9883a;
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lift, 0 4px 12px rgba(0, 0, 0, 0.12));
-}
-
-.composer-send:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-/* 待发送附件条（容器内展示） */
-.attach-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 2px 2px 8px;
-}
-
-.attach-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 280px;
-  padding: 4px 10px;
-  border: 1px solid var(--border-200);
-  border-radius: 999px;
-  background: var(--primary-50, #eef6f4);
-  font-size: 12px;
-  color: var(--text-900);
-}
-
-.attach-name {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attach-size {
-  color: var(--text-500);
-}
-
-.attach-remove {
-  display: inline-flex;
-  align-items: center;
-  border: none;
-  background: none;
-  padding: 0;
-  color: var(--text-500);
-  cursor: pointer;
-}
-
-.attach-remove:hover {
-  color: var(--danger-600, #c4453b);
-}
-
-.attach-uploading {
-  color: var(--text-500);
-}
-
-.attach-input {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .assistant-view {
-    height: auto;
-    min-height: calc(100vh - 260px);
-  }
-
-  .assistant-head {
-    flex-direction: column;
-  }
-
-  .head-actions {
-    align-self: flex-end;
-  }
-
-  .session-panel {
-    width: min(320px, calc(100vw - 48px));
-  }
-}
+.assistant-view { display:flex; flex-direction:column; max-width:1120px; margin:0 auto; height:calc(100svh - 261px); min-height:400px; }
+.assistant-head { display:flex; justify-content:flex-end; padding-bottom:16px; border-bottom:1px solid var(--border-200); }
+.head-actions { display:flex; align-items:center; gap:10px; position:relative; }
+.new-chat-btn,.history-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:8px 14px; border:1px solid var(--border-200); border-radius:6px; background:var(--bg-surface); color:var(--text-700); font-size:14px; }
+.new-chat-btn:hover,.history-btn:hover,.history-btn.is-open { color:var(--primary-700); background:var(--primary-50); }
+.session-panel { position:absolute; top:calc(100% + 8px); right:0; z-index:15; width:min(400px,calc(100vw - 210px)); max-height: min(440px,60svh); overflow-y:auto; padding:8px; border:1px solid var(--border-200); border-radius:8px; background:var(--bg-surface); box-shadow:0 8px 24px rgba(11,36,34,.12); }
+.panel-empty { margin:0; padding:24px; text-align:center; color:var(--text-500); font-size:14px; }
+.session-item { display:flex; gap:4px; border-bottom:1px solid var(--border-200); }
+.session-item.is-active { background:var(--primary-50); }
+.session-main { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px 8px; background:transparent; text-align:left; }
+.session-title { font-size:14px; color:var(--text-900); overflow-wrap:anywhere; }
+.session-time { font-size:12px; color:var(--text-500); }
+.session-ops { display:flex; align-items:center; }
+.op-btn { display:inline-flex; align-items:center; justify-content:center; width:34px; min-height:40px; background:transparent; color:var(--text-700); }
+.op-btn:hover { background:var(--primary-50); }
+.rename-input { width:100%; margin:8px; min-height:40px; padding:8px; border:1px solid var(--primary-600); border-radius:4px; background:var(--bg-surface); color:var(--text-900); }
+.assistant-thread { flex:1; min-height:160px; overflow-y:auto; padding:24px 4px; scrollbar-color:var(--border-200) var(--bg-surface); overscroll-behavior:contain; }
+.turn + .turn { margin-top:28px; }
+.turn-time { margin-bottom:12px; color:var(--text-500); font-size:12px; }
+.bubble { font-size:15px; line-height:1.8; color:var(--text-700); overflow-wrap:anywhere; }
+.bubble-user { width:fit-content; max-width:85%; margin-left:auto; padding:12px 16px; background:var(--primary-50); border-radius:8px; color:var(--text-900); }
+.bubble-text { white-space:pre-wrap; }
+.bubble-ai { margin-top:20px; max-width:78ch; }
+.bubble-files { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.bubble-file { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-700); }
+.sources { display:flex; flex-wrap:wrap; gap:8px 16px; margin-bottom:16px; }
+.source-card { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:6px 0; background:transparent; color:var(--primary-700); font-size:13px; text-align:left; text-decoration:underline; text-underline-offset:4px; }
+.source-title { overflow-wrap:anywhere; min-width:0; }
+.source-no { flex-shrink:0; }
+.turn-error,.assistant-error,.panel-error { margin-block:12px; padding:12px; border:1px solid var(--danger-200); border-radius:6px; background:var(--danger-50); color:var(--text-900); font-size:14px; }
+.session-retry,.assistant-error button { min-height:36px; padding:6px 10px; background:transparent; color:var(--primary-700); text-decoration:underline; text-underline-offset:3px; }
+.turn-pending,.thread-loading { color:var(--text-500); font-size:14px; }
+.queued-meta { display:flex; align-items:center; gap:16px; margin-top:8px; font-size:12px; }
+.queued-tag { display:inline-flex; align-items:center; gap:6px; }
+.queued-remove { min-height:32px; padding:4px 8px; background:transparent; color:var(--primary-700); }
+.composer { flex-shrink:0; padding:12px; border:1px solid var(--border-200); border-radius:8px; background:var(--bg-surface); }
+.composer:focus-within { outline:2px solid var(--primary-600); outline-offset:2px; }
+.composer-input :deep(.el-textarea__inner) { background:transparent; border:0; box-shadow:none; color:var(--text-900); font:inherit; font-size:15px; line-height:1.8; padding:4px; }
+.composer-input :deep(.el-textarea__inner::placeholder) { color:var(--text-500); }
+.composer-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:8px; }
+.composer-attach { display:inline-flex; align-items:center; justify-content:center; min-width:40px; min-height:40px; border:1px solid var(--border-200); border-radius:6px; background:var(--bg-surface); color:var(--primary-700); }
+.composer-send { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 20px; border-radius:6px; background:var(--primary-600); color:#fff; font-size:14px; }
+:global(html.dark .assistant-view .composer-send) { color:var(--ink-900); }
+.composer-send:disabled { opacity:.55; cursor:not-allowed; }
+.attach-input { display:none; }
+.attach-list { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.attach-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:4px 8px; border:1px solid var(--border-200); border-radius:4px; font-size:12px; color:var(--text-700); }
+.attach-name { overflow-wrap:anywhere; min-width:0; }
+.attach-remove { display:inline-flex; align-items:center; justify-content:center; width:28px; min-height:28px; background:transparent; color:var(--text-700); }
+@media (max-width:880px) { .assistant-view { height:calc(100svh - 305px); } }
 </style>
