@@ -80,7 +80,7 @@ onMounted(load)
 .admin-dash { display:flex; flex-direction:column; gap:28px; }
 .dashboard-toolbar { display:flex; justify-content:flex-end; }
 .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 36px; padding-bottom:28px; border-bottom:1px solid var(--border-200); }
-.metric-chart { min-width:0; margin:0; padding:16px 0 0; }
+.metric-chart { min-width:0; margin:0; padding:20px 24px 12px; border:1px solid color-mix(in srgb,var(--border-200) 72%,var(--text-500)); border-radius:12px; background:var(--bg-page); }
 .metric-chart figcaption { display:flex; flex-direction:column; gap:8px; }
 .metric-chart figcaption > span { font-size:14px; color:var(--text-500); }
 .metric-chart strong { overflow-wrap:anywhere; font-size:28px; line-height:1.4; font-weight:600; color:var(--text-900); font-variant-numeric:tabular-nums; }
