@@ -1,9 +1,6 @@
 <template>
   <div class="upload-page">
-    <header class="page-heading">
-      <div><p class="eyebrow font-mono">KNOWLEDGE INGESTION</p><h1 class="font-display">资料入库</h1><p class="page-intro">让每一份资料，成为知识的起点。上传习题、教案或讲义，交给 AI 整理。</p></div>
-      <div class="subject-count"><span class="font-mono">{{ subjects.length.toString().padStart(2, '0') }}</span><p>个可选学科</p></div>
-    </header>
+    <LearningPageHeader title="资料入库" />
     <div class="upload-grid">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="upload-form" :disabled="busy">
         <section class="form-section">
@@ -59,11 +56,10 @@
         </section>
       </el-form>
       <aside class="upload-guide" aria-label="资料上传指南">
-        <section class="guide-section"><h3 class="font-mono">SPECIFICATIONS</h3><h2 class="font-display">排版与识别建议</h2><ul class="recognition-tips"><li><strong>序号清晰：</strong>保留题号与题型，便于区分题目边界。</li><li><strong>选项独占一行：</strong>尽量让 A / B / C / D 各占一行，减少内容混排。</li><li><strong>答案与解析附注：</strong>保留原文中的答案、解析标记，方便提取后核对。</li></ul><div class="large-file-note"><strong>大文件建议</strong><p>单个文件超过 20 MB 时，请按章节或页码拆分后分别上传。</p></div></section><section class="guide-section"><h3 class="font-mono">UPLOAD SPECIFICATIONS</h3><ul class="spec-list"><li><span>支持格式</span><strong>PDF / DOC / DOCX<br>PPT / PPTX</strong></li><li><span>文件大小</span><strong>≤ 20 MB / 文件</strong></li><li><span>整理方式</span><strong>文档解析 + AI 提取</strong></li></ul></section>
-        <section class="guide-section workflow-guide"><h3>校核与发布闭环</h3><p>AI 整理完成后，前往预览页检查内容。核对题目与答案，或完善知识板块，再按权限发布。</p><span class="guide-note font-mono">UPLOAD → EXTRACT → REVIEW</span></section>
+        <section class="guide-section"><h2 class="font-display">排版与识别建议</h2><ul class="recognition-tips"><li><strong>序号清晰：</strong>保留题号与题型，便于区分题目边界。</li><li><strong>选项独占一行：</strong>尽量让 A / B / C / D 各占一行，减少内容混排。</li><li><strong>答案与解析附注：</strong>保留原文中的答案、解析标记，方便提取后核对。</li></ul><div class="large-file-note"><strong>大文件建议</strong><p>单个文件超过 20 MB 时，请按章节或页码拆分后分别上传。</p></div></section><section class="guide-section"><h2>文件要求</h2><ul class="spec-list"><li><span>支持格式</span><strong>PDF / DOC / DOCX<br>PPT / PPTX</strong></li><li><span>文件大小</span><strong>≤ 20 MB / 文件</strong></li><li><span>整理方式</span><strong>文档解析 + AI 提取</strong></li></ul></section>
+        <section class="guide-section workflow-guide"><h3>校核与发布闭环</h3><p>AI 整理完成后，前往预览页检查内容。核对题目与答案，或完善知识板块，再按权限发布。</p></section>
       </aside>
     </div>
-    <footer class="page-footer"><span>让知识有序，让学习从容。</span><span class="font-mono">ELITE ACADEMY · KNOWLEDGE LIBRARY</span></footer>
   </div>
 </template>
 
@@ -77,8 +73,9 @@ import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/ap
 import type { SubjectVO, CategoryVO } from '@/api/subject'
 import type { ImportTaskVO, ImportType } from '@/api/import'
 import { upload } from '@/utils/request'
-import { ArrowRight, BookOpen, Check, CheckCircle2, CloudUpload, FileText, FolderOpen, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, Check, CheckCircle2, CloudUpload, FileText, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
+import LearningPageHeader from '@/components/LearningPageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -352,19 +349,11 @@ const getStatusText = (status: string) => {
 
 <style scoped>
 .upload-page { max-width: 1600px; margin: 0 auto; padding: 52px clamp(36px, 4.3vw, 82px) 26px; }
-.page-heading { display: flex; justify-content: space-between; gap: 28px; align-items: center; padding-bottom: 34px; border-bottom: 1px solid var(--border-200); }
-.eyebrow { font-size: 11px; letter-spacing: .18em; font-weight: 700; color: var(--primary-600); margin-bottom: 11px; }
-h1 { font-size: 36px; line-height: 1.3; color: var(--text-900); font-weight: 900; }
-.page-intro { margin-top: 14px; font-size: 14px; color: var(--text-500); line-height: 1.8; }
-.subject-count { flex-shrink: 0; text-align: right; padding-left: 25px; border-left: 1px solid var(--border-200); }
-.subject-count span { font-size: 31px; color: var(--primary-700); line-height: 1.2; }
-.subject-count p { font-size: 11px; color: var(--text-500); margin-top: 8px; }
 .upload-grid { display: grid; grid-template-columns: minmax(0, 1fr) 255px; gap: clamp(36px, 4vw, 76px); padding-top: 35px; }
 .upload-form { min-width: 0; }
 .form-section { margin-bottom: 30px; }
 .form-section h2 { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; color: var(--text-900); font-size: 16px; font-weight: 700; }
 .step-number { color: var(--accent-700); font-size: 12px; }
-.section-english { font-size: 9px; letter-spacing: .09em; font-weight: 400; margin-left: auto; color: var(--text-500); }
 .type-options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; border: 0; padding: 0; min-width: 0; }
 .type-option { position: relative; cursor: pointer; display: flex; align-items: center; padding: 21px 16px; gap: 13px; border: 1px solid var(--border-200); border-radius: 9px; color: var(--text-500); transition: border-color 160ms, background-color 160ms; }
 .type-option.selected { background: var(--primary-50); color: var(--primary-700); border-color: var(--primary-600); }
@@ -427,16 +416,12 @@ button:disabled { cursor: default; opacity: .5; }
 .spec-list strong { text-align: right; font-weight: 500; color: var(--text-700); }
 .workflow-guide { background: var(--primary-50); padding: 21px 18px; border-radius: 7px; }
 .workflow-guide h3 { font-size: 13px; color: var(--primary-700); }
-.guide-note { display: block; color: var(--primary-600); font-size: 9px; margin-top: 17px; }
-.page-footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 44px; padding-top: 19px; border-top: 1px solid var(--border-200); color: var(--text-500); font-size: 10px; }
-.page-footer .font-mono { font-size: 9px; letter-spacing: .04em; }
 .is-spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1400px) { .upload-grid { grid-template-columns: minmax(0, 1fr) 210px; gap: 32px; } .upload-page { padding-top: 38px; } .type-option { padding: 17px 12px; gap: 9px; } .type-option small { font-size: 10px; } .type-option > svg { width: 21px; } }
 
 /* 参考稿的完整分栏、编号页签与流水线面板。 */
-.upload-page { max-width: none; padding: 0; }
-.page-heading { padding: 36px clamp(36px, 3.5vw, 68px) 30px; }
+.upload-page { --upload-on-action: #fff; --el-text-color-placeholder: var(--text-500); max-width: none; padding: 0; }
 .upload-grid { padding: 0; gap: 0; grid-template-columns: minmax(0, 1fr) minmax(275px, 28%); align-items: stretch; }
 .upload-form { padding: 35px clamp(32px, 3.5vw, 68px) 40px; }
 .upload-guide { padding: 38px 30px; background: var(--bg-page); border-left: 1px solid var(--border-200); }
@@ -453,7 +438,7 @@ button:disabled { cursor: default; opacity: .5; }
 .change-file { flex-shrink: 0; border: 1px solid var(--border-200); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--text-700); background: var(--bg-surface); }
 .file-caption { font-size: 12px; }.drop-title { font-size: 14px; }
 .file-section { border-bottom: 0; padding-bottom: 0; }
-.pipeline { border: 1px solid var(--border-200); border-top: 3px solid var(--primary-600); border-radius: 9px; padding: 20px; }
+.pipeline { border: 1px solid var(--border-200); border-radius: 9px; padding: 20px; }
 .pipeline-heading { display: flex; align-items: center; gap: 8px; padding-bottom: 18px; color: var(--primary-700); border-bottom: 1px solid var(--border-200); }
 .pipeline-heading h2 { font-size: 14px; font-weight: 700; }.pipeline-heading > span { margin-left: auto; font-size: 11px; }
 .pipeline ol { padding: 20px 0; gap: 14px; }
@@ -464,8 +449,10 @@ button:disabled { cursor: default; opacity: .5; }
 .guide-section { border-bottom: 0; margin-bottom: 32px; padding-bottom: 0; }
 .guide-section h2 { font-size: 19px; }.guide-section h3 { font-size: 12px; }.guide-section > p { font-size: 13px; }
 .recognition-tips { padding-left: 17px; font-size: 13px; line-height: 1.9; color: var(--text-700); }.recognition-tips li { margin-bottom: 15px; }.recognition-tips li::marker { color: var(--primary-600); }
-.large-file-note { padding: 16px; margin-top: 25px; border-left: 2px solid var(--accent-500); background: color-mix(in srgb, var(--accent-100) 45%, var(--bg-surface)); color: var(--accent-700); font-size: 13px; line-height: 1.8; }.large-file-note p { margin-top: 5px; }
+.large-file-note { padding: 16px; margin-top: 25px; border: 1px solid var(--border-200); background: color-mix(in srgb, var(--accent-100) 45%, var(--bg-surface)); color: var(--accent-700); font-size: 13px; line-height: 1.8; }.large-file-note p { margin-top: 5px; }
 .spec-list li { font-size: 12px; }.workflow-guide { padding: 0; border-radius: 0; background: transparent; }.workflow-guide h3 { font-size: 16px; }.guide-note { font-size: 10px; }
-.page-footer { margin: 0; padding: 20px clamp(36px, 3.5vw, 68px); font-size: 11px; }
 @media (max-width: 1400px) { .upload-page { padding: 0; }.upload-grid { grid-template-columns: minmax(0, 1fr) 275px; gap: 0; }.upload-form { padding: 32px; }.upload-guide { padding: 35px 22px; }.type-option { padding: 16px 10px; }.type-option small { font-size: 11px; }.file-zone.has-file { padding: 16px; gap: 12px; }.change-file { font-size: 11px; padding: 7px; } }
+.upload-page :deep(.app-btn.is-primary) { color: var(--upload-on-action); }
+.upload-page :deep(.el-select__placeholder.is-transparent) { color: var(--text-500); }
+:global(html.dark .upload-page) { --upload-on-action: var(--ink-900); }
 </style>

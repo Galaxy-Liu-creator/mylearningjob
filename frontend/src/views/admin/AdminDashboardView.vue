@@ -11,10 +11,34 @@ const preference = usePreferenceStore()
 const loading = ref(true), error = ref('')
 const overview = ref<AdminOverviewVO | null>(null), trend = ref<TrendVO | null>(null), topWrong = ref<TopWrongVO[]>([])
 const metrics = computed(() => [
-  { label:'用户总数', value:overview.value?.userCount }, { label:'题目总数', value:overview.value?.questionCount },
-  { label:'今日活跃', value:overview.value?.todayActiveUsers }, { label:'今日答题', value:overview.value?.todayAnswerCount },
-  { label:'累计答题', value:overview.value?.totalAnswerCount }, { label:'正确率', value:overview.value ? `${overview.value.accuracy}%` : undefined },
+  { label:'用户总数', value:overview.value?.userCount, unit:'人' }, { label:'题目总数', value:overview.value?.questionCount, unit:'题' },
+  { label:'今日活跃', value:overview.value?.todayActiveUsers, unit:'人' }, { label:'今日答题', value:overview.value?.todayAnswerCount, unit:'次' },
+  { label:'累计答题', value:overview.value?.totalAnswerCount, unit:'次' }, { label:'正确率', value:overview.value?.accuracy, unit:'%' },
 ])
+const metricCharts = computed(() => {
+  void preference.effectiveDark
+  const color = cssVar('--primary-600'), text = cssVar('--text-700'), border = cssVar('--border-200')
+  return metrics.value.map(metric => {
+    const value = metric.value ?? 0
+    const option: EChartsCoreOption = metric.unit === '%' ? {
+      animation:false,
+      series:[{
+        type:'gauge', startAngle:180, endAngle:0, center:['50%','88%'], radius:'140%', min:0, max:100,
+        progress:{show:true,width:12,itemStyle:{color}}, pointer:{show:false},
+        axisLine:{lineStyle:{width:12,color:[[1,border]]}}, axisTick:{show:false}, splitLine:{show:false},
+        axisLabel:{show:false}, anchor:{show:false}, title:{show:false}, detail:{show:false}, data:[{value}],
+      }],
+    } : {
+      animation:false, grid:{left:4,right:16,top:20,bottom:24},
+      tooltip:{trigger:'item',renderMode:'richText',valueFormatter:(v:unknown) => `${Number(v).toLocaleString('zh-CN')} ${metric.unit}`},
+      xAxis:{type:'value',min:0,minInterval:1,splitNumber:2,...(value === 0 ? {max:1} : {}),
+        axisLabel:{color:text,fontSize:11,hideOverlap:true},axisLine:{show:false},axisTick:{show:false},splitLine:{show:false}},
+      yAxis:{type:'category',data:[metric.label],show:false},
+      series:[{name:metric.label,type:'bar',barWidth:12,itemStyle:{color,borderRadius:3},data:[value]}],
+    }
+    return {...metric, option}
+  })
+})
 const trendEmpty = computed(() => !trend.value?.dates.length || (trend.value.registrations.every(v => !v) && trend.value.answers.every(v => !v)))
 const trendOption = computed<EChartsCoreOption>(() => {
   void preference.effectiveDark
@@ -41,7 +65,12 @@ onMounted(load)
     <el-skeleton v-if="loading" :rows="8" animated aria-label="加载管理统计" />
     <div v-else-if="error" class="learning-error" role="alert">{{ error }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
     <template v-else>
-      <dl class="metrics"><div v-for="metric in metrics" :key="metric.label"><dt>{{ metric.label }}</dt><dd>{{ metric.value?.toLocaleString('zh-CN') ?? '—' }}</dd></div></dl>
+      <div class="metrics" role="group" aria-label="管理统计">
+        <figure v-for="metric in metricCharts" :key="metric.label" class="metric-chart">
+          <figcaption><span>{{ metric.label }}</span><strong>{{ metric.value?.toLocaleString('zh-CN') ?? '—' }}<small>{{ metric.unit }}</small></strong></figcaption>
+          <EChart :option="metric.option" height="94px" :aria-label="`${metric.label}：${metric.value ?? '暂无数据'}${metric.unit}${metric.unit === '%' ? '，范围 0% 至 100%' : ''}`" />
+        </figure>
+      </div>
       <section class="trend-section" aria-labelledby="admin-trend-title"><h2 id="admin-trend-title">近 30 天注册与答题</h2><p v-if="trendEmpty" class="empty-text">暂无趋势数据</p><EChart v-else :option="trendOption" height="300px" /><details v-if="trend?.dates.length" class="trend-data"><summary>查看逐日数据</summary><div class="stat-table-wrap" tabindex="0"><table><caption class="sr-only">注册与答题逐日数据</caption><thead><tr><th scope="col">日期</th><th scope="col">新增注册</th><th scope="col">答题次数</th></tr></thead><tbody><tr v-for="(date,index) in trend.dates" :key="date"><th scope="row">{{ date }}</th><td>{{ trend.registrations[index] }}</td><td>{{ trend.answers[index] }}</td></tr></tbody></table></div></details></section>
       <section class="wrong-section" aria-labelledby="admin-wrong-title"><h2 id="admin-wrong-title">高频错题</h2><p v-if="!topWrong.length" class="empty-text">暂无错题数据</p><div v-else class="stat-table-wrap" tabindex="0" role="region" aria-label="高频错题数据"><table><thead><tr><th scope="col">题目</th><th scope="col">题型 / 分类</th><th scope="col">错误次数</th><th scope="col">错误率</th></tr></thead><tbody><tr v-for="item in topWrong" :key="item.questionId"><td class="wrong-content">{{ item.content }}</td><td>{{ questionTypeLabel(item.type) }} / {{ item.categoryName }}</td><td>{{ item.wrongCount }}</td><td>{{ item.wrongRate }}%</td></tr></tbody></table></div></section>
     </template>
@@ -50,9 +79,12 @@ onMounted(load)
 <style scoped>
 .admin-dash { display:flex; flex-direction:column; gap:28px; }
 .dashboard-toolbar { display:flex; justify-content:flex-end; }
-.metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; margin:0; padding-bottom:28px; border-bottom:1px solid var(--border-200); }
-.metrics dt { font-size:14px; color:var(--text-500); }
-.metrics dd { margin:8px 0 0; font-size:28px; line-height:1.4; font-weight:600; color:var(--text-900); font-variant-numeric:tabular-nums; }
+.metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px 36px; padding-bottom:28px; border-bottom:1px solid var(--border-200); }
+.metric-chart { min-width:0; margin:0; padding:16px 0 0; }
+.metric-chart figcaption { display:flex; flex-direction:column; gap:8px; }
+.metric-chart figcaption > span { font-size:14px; color:var(--text-500); }
+.metric-chart strong { overflow-wrap:anywhere; font-size:28px; line-height:1.4; font-weight:600; color:var(--text-900); font-variant-numeric:tabular-nums; }
+.metric-chart small { margin-left:6px; font-size:12px; font-weight:400; color:var(--text-500); }
 h2 { margin:0 0 24px; color:var(--text-900); font-size:17px; font-weight:600; }
 .wrong-section { border-top:1px solid var(--border-200); padding-top:28px; }
 .trend-data summary { min-height:40px; padding-block:10px; color:var(--primary-700); font-size:14px; cursor:pointer; }
@@ -65,5 +97,6 @@ td { color:var(--text-700); }
 .wrong-content { min-width:200px; overflow-wrap:anywhere; }
 .empty-text { padding:32px 0; color:var(--text-500); }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-@media(max-width:880px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:1200px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:760px) { .metrics { grid-template-columns:minmax(0,1fr); } }
 </style>

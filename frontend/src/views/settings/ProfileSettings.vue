@@ -116,14 +116,19 @@ onMounted(loadStats)
 
 <template>
   <div class="profile-page">
-    <section class="identity-banner" aria-label="个人身份">
-      <div class="avatar-wrap"><AuthenticatedImage v-if="user?.avatar && !avatarLoadFailed" :src="user.avatar" alt="当前头像" class="avatar-img" @error="avatarLoadFailed = true" /><span v-else class="avatar-fallback font-display" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span><button type="button" class="avatar-edit" :aria-label="avatarUploading ? '头像上传中' : '更换头像'" :disabled="avatarUploading" @click="pickAvatar"><LoaderCircle v-if="avatarUploading" :size="15" class="is-spinning" /><Camera v-else :size="15" /></button><input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" tabindex="-1" aria-label="上传头像文件" @change="onAvatarChange" /></div>
-      <div class="identity-copy"><div class="identity-title"><h1 class="font-display">{{ userStore.displayName }}</h1><span class="role-badge">{{ roleName }}</span></div><p class="identity-username font-mono">@{{ user?.username || '—' }}</p><p class="identity-bio">{{ user?.bio || '写一句自我介绍，记录你的学习方向。' }}</p><span class="avatar-hint">点击相机更换头像 · JPG / PNG / WebP，≤ 2 MB</span></div>
-      <div v-if="joinedDays !== null" class="joined-days"><p class="font-mono">ACADEMY JOURNEY</p><span class="font-display">{{ joinedDays }}<small> 天</small></span><p>与学院相伴的日子</p></div>
-    </section>
-    <section class="learning-rail" aria-label="学习概览" :aria-busy="statsLoading">
-      <template v-if="stats"><div v-for="metric in learningMetrics" :key="metric.label" class="learning-metric"><h3>{{ metric.label }}</h3><p class="font-display">{{ metric.value }}<span>{{ metric.unit }}</span></p></div></template>
-      <p v-else-if="statsLoading" class="stats-message" role="status">正在读取学习概览…</p><p v-else class="stats-message" role="status">{{ statsFailed ? '学习概览加载失败' : '暂无学习概览' }}<button type="button" @click="loadStats">重新加载</button></p>
+    <section class="identity-banner" aria-label="个人资料与学习概览">
+      <div class="identity-person">
+        <div class="avatar-wrap"><AuthenticatedImage v-if="user?.avatar && !avatarLoadFailed" :src="user.avatar" alt="当前头像" class="avatar-img" @error="avatarLoadFailed = true" /><span v-else class="avatar-fallback font-display" aria-hidden="true">{{ userStore.displayName.slice(0, 1) }}</span><button type="button" class="avatar-edit" :aria-label="avatarUploading ? '头像上传中' : '更换头像'" :disabled="avatarUploading" @click="pickAvatar"><LoaderCircle v-if="avatarUploading" :size="15" class="is-spinning" /><Camera v-else :size="15" /></button><input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" tabindex="-1" aria-label="上传头像文件" @change="onAvatarChange" /></div>
+        <div class="identity-copy"><div class="identity-title"><h1 class="font-display">{{ userStore.displayName }}</h1><span class="role-badge">{{ roleName }}</span></div><p class="identity-username font-mono">@{{ user?.username || '—' }}</p><p class="identity-bio">{{ user?.bio || '写一句自我介绍，记录你的学习方向。' }}</p><span class="avatar-hint">点击相机更换头像 · JPG / PNG / WebP，≤ 2 MB</span></div>
+      </div>
+      <section class="learning-rail" aria-label="学习概览" :aria-busy="statsLoading">
+        <dl class="identity-metrics">
+          <div v-if="joinedDays !== null" class="learning-metric joined-days"><dt>加入天数</dt><dd>{{ joinedDays }}<span>天</span></dd></div>
+          <template v-if="stats"><div v-for="metric in learningMetrics" :key="metric.label" class="learning-metric"><dt>{{ metric.label }}</dt><dd>{{ metric.value.toLocaleString('zh-CN') }}<span>{{ metric.unit }}</span></dd></div></template>
+        </dl>
+        <p v-if="!stats && statsLoading" class="stats-message" role="status">正在读取学习概览…</p>
+        <p v-else-if="!stats" class="stats-message" role="status">{{ statsFailed ? '学习概览加载失败' : '暂无学习概览' }}<button type="button" @click="loadStats">重新加载</button></p>
+      </section>
     </section>
     <div class="profile-grid">
       <div class="profile-details">
@@ -154,21 +159,10 @@ h1 { font-size: 34px; color: var(--text-900); font-weight: 900; line-height: 1.4
 .identity-copy { min-width: 0; flex: 1; }
 .identity-title { display: flex; gap: 13px; align-items: center; }
 .identity-title h2 { font-size: 25px; font-weight: 800; color: var(--text-900); overflow-wrap: anywhere; }
-.role-badge { flex-shrink: 0; padding: 2px 9px; border-radius: 4px; background: var(--accent-100); color: var(--accent-700); font-size: 10px; }
+.role-badge { flex-shrink: 0; padding: 2px 9px; border-radius: 4px; background: var(--accent-100); color: var(--text-700); font-size: 10px; }
 .identity-username { color: var(--text-500); font-size: 11px; margin-top: 3px; overflow-wrap: anywhere; }
 .identity-bio { font-size: 12px; color: var(--text-700); margin-top: 8px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
 .avatar-hint { display: block; font-size: 9px; color: var(--text-500); margin-top: 7px; }
-.joined-days { flex-shrink: 0; text-align: right; margin-left: 25px; padding-left: 30px; border-left: 1px solid var(--border-200); }
-.joined-days > p { font-size: 10px; color: var(--text-500); }
-.joined-days > p.font-mono { font-size: 9px; letter-spacing: .08em; }
-.joined-days > span { display: block; font-size: 35px; font-weight: 800; color: var(--primary-700); line-height: 1.8; }
-.joined-days small { font-family: var(--font-body); font-size: 12px; font-weight: 400; }
-.learning-rail { display: grid; grid-template-columns: repeat(5, 1fr); padding: 25px 0; background: var(--bg-page); border: 1px solid var(--border-200); border-radius: 9px; }
-.learning-metric { text-align: center; border-right: 1px solid var(--border-200); padding: 1px 10px; }
-.learning-metric:last-child { border-right: none; }
-.learning-metric p { font-size: 28px; line-height: 1.3; font-weight: 800; color: var(--text-900); }
-.learning-metric p > span { font-family: var(--font-body); font-size: 11px; font-weight: 400; margin-left: 4px; color: var(--text-500); }
-.learning-metric h3 { margin-top: 9px; font-size: 11px; color: var(--text-500); font-weight: 400; }
 .stats-message { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--text-500); padding: 16px; }
 .stats-message button { color: var(--primary-600); text-decoration: underline; margin-left: 10px; }
 .profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: clamp(40px, 5vw, 90px); margin-top: 39px; }
@@ -214,21 +208,24 @@ h1 { font-size: 34px; color: var(--text-900); font-weight: 900; line-height: 1.4
 .profile-footer .font-mono { font-size: 9px; letter-spacing: .04em; }
 .is-spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 1400px) { .profile-page { padding-top: 36px; } .profile-grid { grid-template-columns: minmax(0, 1fr) 235px; gap: 36px; } .continue-panel { padding: 21px; } .joined-days { margin-left: 12px; padding-left: 22px; } }
+@media (max-width: 1400px) { .profile-page { padding-top: 36px; } .profile-grid { grid-template-columns: minmax(0, 1fr) 235px; gap: 36px; } .continue-panel { padding: 21px; } }
 
 /* 参考稿的连续身份横幅、指标带与分栏工作区。 */
-.profile-page { max-width: none; padding: 0; }
-.identity-banner { padding: 42px clamp(36px, 3.5vw, 68px); background: var(--bg-page); border-bottom: 1px solid var(--border-200); min-height: 185px; }
+.profile-page { --profile-on-action: #fff; max-width: none; padding: 0; }
+.identity-banner { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 1.3fr); gap: 40px; padding: 36px clamp(36px, 3.5vw, 68px); background: var(--bg-page); border-bottom: 1px solid var(--border-200); }
+.identity-person { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.learning-rail { min-width: 0; padding-left: 32px; border-left: 1px solid var(--border-200); }
+.identity-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 28px; margin: 0; }
+.learning-metric { min-width: 0; }
+.learning-metric dt { margin-bottom: 6px; color: var(--text-500); font-size: 13px; }
+.learning-metric dd { margin: 0; color: var(--text-900); font-size: 26px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.learning-metric dd > span { margin-left: 4px; font-size: 12px; font-weight: 400; color: var(--text-500); }
+.joined-days dd { color: var(--primary-700); }
 .identity-title h1 { font-size: 28px; line-height: 1.5; font-weight: 800; color: var(--text-900); overflow-wrap: anywhere; }
 .identity-username { font-size: 13px; }
 .identity-bio { font-size: 14px; }
 .avatar-hint { font-size: 11px; }
 .role-badge { font-size: 12px; }
-.joined-days > p { font-size: 12px; }
-.learning-rail { border: 0; border-bottom: 1px solid var(--border-200); border-radius: 0; padding: 0; background: var(--bg-page); }
-.learning-metric { text-align: left; padding: 24px 25px; }
-.learning-metric h3 { margin: 0 0 8px; font-size: 13px; }
-.learning-metric p { font-size: 29px; }
 .profile-grid { margin: 0; grid-template-columns: minmax(0, 1fr) minmax(275px, 29%); gap: 0; }
 .profile-details { padding: 38px clamp(32px, 3.5vw, 68px); min-width: 0; }
 .profile-aside { padding: 38px 28px; background: var(--bg-page); border-left: 1px solid var(--border-200); }
@@ -247,9 +244,13 @@ h1 { font-size: 34px; color: var(--text-900); font-weight: 900; line-height: 1.4
 .wrong-action-body strong { color: var(--danger-600); font-size: 24px; }
 .wrong-action-body small { font-size: 16px; }
 .wrong-action-body p { font-size: 11px; margin-top: 6px; color: var(--text-700); line-height: 1.6; }
-.wrong-action-body a { flex-shrink: 0; display: flex; align-items: center; gap: 5px; background: var(--danger-600); color: white; padding: 9px; border-radius: 5px; font-size: 12px; }
+.wrong-action-body a { flex-shrink: 0; display: flex; align-items: center; gap: 5px; background: var(--danger-600); color: var(--profile-on-action); padding: 9px; border-radius: 5px; font-size: 12px; }
 .security-note { margin-top: 30px; }
 .security-note h3 { font-size: 14px; }.security-note p, .security-note a { font-size: 12px; }
 .profile-footer { margin: 0; padding: 20px clamp(36px, 3.5vw, 68px); font-size: 11px; }
-@media (max-width: 1400px) { .identity-banner { padding: 32px 36px; } .profile-grid { grid-template-columns: minmax(0, 1fr) 280px; gap: 0; } .profile-page { padding: 0; } .profile-aside { padding: 35px 22px; } .learning-metric { padding-inline: 20px; } }
+@media (max-width: 1400px) { .identity-banner { padding: 32px 36px; } .profile-grid { grid-template-columns: minmax(0, 1fr) 280px; gap: 0; } .profile-page { padding: 0; } .profile-aside { padding: 35px 22px; } }
+.profile-page :deep(.app-btn.is-primary) { color: var(--profile-on-action); }
+:global(html.dark .profile-page) { --profile-on-action: var(--ink-900); }
+@media (max-width: 1100px) { .identity-banner { grid-template-columns: minmax(240px, .85fr) minmax(0, 1fr); gap: 24px; padding-inline: 28px; } .identity-person { gap: 16px; } .learning-rail { padding-left: 24px; } .identity-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; } }
+@media (max-width: 800px) { .identity-banner { grid-template-columns: minmax(0, 1fr); } .learning-rail { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--border-200); } .identity-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .profile-grid { grid-template-columns: minmax(0, 1fr); } .profile-aside { border-left: 0; border-top: 1px solid var(--border-200); } }
 </style>
