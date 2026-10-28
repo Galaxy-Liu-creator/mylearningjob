@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 from pathlib import Path
 import stat
 import sys
@@ -42,6 +43,15 @@ class DeploymentConfigurationTest(unittest.TestCase):
             self.assertIn("ADMIN_BOOTSTRAP_PASSWORD=''", env)
             self.run_configuration(root, "next")
             self.assertEqual(env.replace("RELEASE_TAG='first'", "RELEASE_TAG='next'"), (root / ".env").read_text())
+
+    def test_bootstrap_password_obeys_the_application_character_rule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.run_configuration(root)
+            password_line = next(line for line in (root / "initial-admin.txt").read_text().splitlines() if line.startswith("Password: "))
+            password = password_line.removeprefix("Password: ")
+            self.assertIsNotNone(re.fullmatch(r"[A-Za-z0-9#&_]{12,128}", password))
+            self.assertEqual(len(password), 48)
 
     def test_imports_only_ai_configuration_and_removes_transfer_file(self):
         with tempfile.TemporaryDirectory() as directory:

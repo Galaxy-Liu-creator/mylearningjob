@@ -33,7 +33,9 @@ def main():
             raise SystemExit("Cannot finalize an uninitialized deployment")
         ai_path = args.root / ".ai-config.json"
         ai = json.loads(ai_path.read_text()) if ai_path.exists() else {}
-        password = secrets.token_urlsafe(30)
+        # The application permits only letters, digits and #&_; URL-safe tokens
+        # can contain '-' and would be rejected by the administrator policy.
+        password = secrets.token_hex(24)
         values = {
             "PUBLIC_IP": args.ip,
             "DEPLOY_ROOT": str(args.root),
