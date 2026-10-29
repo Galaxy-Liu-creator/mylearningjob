@@ -1,0 +1,85 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "--",
+        "HANDOFF.md",
+        "docs/CHANGELOG.md",
+        "docs/design/upload-history.md",
+        "docs/运维/腾讯云部署记录.md",
+        ".impeccable/review/upload-history/README.md",
+        ".impeccable/review/upload-history/deployment-receipt.json",
+        ".impeccable/review/upload-history/public-checks.json",
+        ".impeccable/review/upload-history/public-check.py"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 8.7,
+      "output": "",
+      "name": "Git 工作区差异"
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--check",
+        "--",
+        "HANDOFF.md",
+        "docs/CHANGELOG.md",
+        "docs/design/upload-history.md",
+        "docs/运维/腾讯云部署记录.md",
+        ".impeccable/review/upload-history/README.md",
+        ".impeccable/review/upload-history/deployment-receipt.json",
+        ".impeccable/review/upload-history/public-checks.json",
+        ".impeccable/review/upload-history/public-check.py"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 4.1,
+      "output": "",
+      "name": "Git 暂存区差异"
+    },
+    {
+      "name": "语法：.impeccable/review/upload-history/deployment-receipt.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：.impeccable/review/upload-history/public-checks.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：.impeccable/review/upload-history/public-check.py",
+      "status": "passed",
+      "output": ""
+    }
+  ],
+  "commit": "e6540eff51011c2ba1fa305599d89f6b16a57276",
+  "publicPassed": 144,
+  "publicTotal": 144,
+  "preservedSnapshotFiles": 1436,
+  "outOfScopeChanged": [],
+  "productionBackendErrors": 0,
+  "migrationSeconds": 2.042,
+  "isolatedTestResourcesCleaned": {
+    "currentVerificationContainers": true,
+    "productionCopyContainersVolumesNetwork": true,
+    "firstRoundAnonymousVolumes": {
+      "count": 2,
+      "verifiedCreationTime": "2026-10-29T10:39:27+08:00",
+      "mysqlDatabases": [
+        "learning_upload_history_test",
+        "learning_upload_history_migration_test"
+      ],
+      "otherVolumeEmpty": true,
+      "removedByExactNames": true
+    }
+  }
+}
