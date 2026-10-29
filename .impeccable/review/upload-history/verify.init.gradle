@@ -1,0 +1,7 @@
+allprojects {
+    tasks.withType(Test).configureEach {
+        maxParallelForks = 1
+        maxHeapSize = '384m'
+        jvmArgs '-XX:MaxMetaspaceSize=192m'
+    }
+}

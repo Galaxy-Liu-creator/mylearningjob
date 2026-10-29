@@ -1,0 +1,22 @@
+{
+  "tests": 63,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "sourceSha256": "ca3290259a3017a1179a74cc65654b6284f33ed34923f8b039b4c0135fbcea46",
+  "testedAt": "2026-10-29T02:56:20.160644+00:00",
+  "isolatedDatabase": "learning_upload_history_test",
+  "isolatedMigrationDatabase": "learning_upload_history_migration_test",
+  "productionDatabaseUsed": false,
+  "suites": [
+    "com.example.learning.document.upload.ImportUploadIntegrationTest",
+    "com.example.learning.document.service.ImportTaskAuditPropagationIntegrationTest",
+    "com.example.learning.document.controller.DocumentUploadControllerTest",
+    "com.example.learning.document.service.DocumentImportServiceChunkTest",
+    "com.example.learning.document.service.DocumentImportParseAdvancesTaskIntegrationTest",
+    "com.example.learning.document.upload.ImportUploadMigrationIntegrationTest",
+    "com.example.learning.document.service.ImportUploadWorkerTest",
+    "com.example.learning.security.http.SecurityHttpContractTest",
+    "com.example.learning.document.service.DocumentImportServiceStateTest"
+  ]
+}

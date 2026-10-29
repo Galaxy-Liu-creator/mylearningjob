@@ -1,7 +1,8 @@
 <template>
-  <div class="upload-page">
+  <div class="upload-page" data-testid="import-upload-page">
     <LearningPageHeader title="资料入库" />
-    <div class="upload-grid">
+    <nav class="upload-tabs" aria-label="资料入库操作"><button type="button" :aria-current="uploads.tab === 'upload' ? 'page' : undefined" @click="uploads.tab = 'upload'">上传资料</button><button type="button" :aria-current="uploads.tab === 'history' ? 'page' : undefined" @click="openHistory">上传历史</button></nav>
+    <div v-if="uploads.tab === 'upload'" class="upload-grid">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="upload-form" :disabled="busy">
         <section class="form-section">
           <h2><span class="step-number font-mono">01</span>选择资料类型</h2>
@@ -31,8 +32,8 @@
         </section>
         <section class="form-section file-section">
           <h2><span class="step-number font-mono">03</span>上传源文件</h2>
-          <el-form-item prop="storedFileId" class="file-form-item">
-            <div class="file-zone" :class="{ 'is-dragging': dragging, 'has-file': selectedFile, 'has-error': uploadError }" @dragover.prevent="dragging = !busy" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
+          <el-form-item prop="fileName" class="file-form-item">
+            <div class="file-zone" :class="{ 'is-dragging': dragging, 'has-file': selectedFile, 'has-error': uploads.error }" @dragover.prevent="dragging = !busy" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
               <input ref="fileInput" type="file" class="visually-hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" :disabled="busy" tabindex="-1" aria-label="选择资料文件" @change="onFileChange" />
               <template v-if="!selectedFile">
                 <CloudUpload :size="32" :stroke-width="1.4" class="upload-cloud" aria-hidden="true" />
@@ -41,310 +42,102 @@
               </template>
               <template v-else>
                 <div class="file-icon"><FileText :size="28" :stroke-width="1.5" aria-hidden="true" /></div>
-                <div class="file-details"><strong>{{ selectedFile.name }}</strong><p class="font-mono">{{ selectedSize }}</p><span class="file-status" :class="{ error: uploadError }" role="status"><LoaderCircle v-if="uploading" :size="13" class="is-spinning" aria-hidden="true" /><CheckCircle2 v-else-if="form.storedFileId" :size="13" aria-hidden="true" />{{ uploading ? '正在上传…' : uploadError || '上传完成，已准备就绪' }}</span></div>
+                <div class="file-details"><strong>{{ selectedFile.name }}</strong><p class="font-mono">{{ selectedSize }}</p><span class="file-status" role="status">已选择，开始入库后会在后台上传</span></div>
                 <button type="button" class="change-file" :disabled="busy" @click="fileInput?.click()">更换文件</button><button type="button" class="remove-file" aria-label="移除文件" :disabled="busy" @click="removeFile"><X :size="18" /></button>
               </template>
             </div>
-            <button v-if="uploadError" type="button" class="retry-upload" :disabled="busy" @click="selectFile(selectedFile ?? undefined)">重新上传</button>
           </el-form-item>
           <p class="field-hint"><ShieldCheck :size="14" aria-hidden="true" />请上传有权使用的资料；清晰的文字与完整的页码有助于准确识别。</p>
         </section>
-        <div class="submit-row"><AppButton :loading="processing" :disabled="uploading" @click="handleSubmit"><Sparkles :size="17" aria-hidden="true" />{{ processing ? '正在整理资料…' : '开始智能入库' }}<ArrowRight v-if="!processing" :size="17" aria-hidden="true" /></AppButton><AppButton variant="secondary" :disabled="busy" @click="handleReset"><RotateCcw :size="15" aria-hidden="true" />重置</AppButton></div>
-        <section class="pipeline" aria-label="入库处理进度" aria-live="polite">
-          <div class="pipeline-heading"><Sparkles :size="18" /><h2>{{ currentTask ? getStatusText(currentTask.status) : '资料入库处理流程' }}</h2><span>{{ processing ? '处理中' : currentTask?.status === 'REVIEWING' ? '等待核对' : '按步骤整理' }}</span></div><ol><li v-for="(step, index) in steps" :key="step" :class="{ complete: index < currentStep, current: index === currentStep && processing }"><span><Check v-if="index < currentStep" :size="12" aria-hidden="true" /><template v-else>{{ index + 1 }}</template></span>{{ step }}</li></ol>
-          <div v-if="currentTask" class="task-result"><p><strong>{{ getStatusText(currentTask.status) }}</strong><span>{{ currentTask.fileName }}</span></p><p v-if="currentTask.errorMessage" class="error" role="alert">{{ currentTask.errorMessage }}</p><AppButton v-if="currentTask.status === 'REVIEWING' || currentTask.status === 'PUBLISHED'" size="sm" @click="goToPreview">查看预览<ArrowRight :size="14" /></AppButton></div>
-        </section>
+        <p v-if="uploads.error" class="upload-error" role="alert">{{ uploads.error }}</p>
+        <div class="submit-row"><AppButton :loading="busy" @click="handleSubmit"><CloudUpload :size="17" aria-hidden="true" />{{ busy ? '正在创建上传记录…' : '开始智能入库' }}<ArrowRight v-if="!busy" :size="17" aria-hidden="true" /></AppButton><AppButton variant="secondary" :disabled="busy" @click="handleReset"><RotateCcw :size="15" aria-hidden="true" />重置</AppButton></div>
       </el-form>
       <aside class="upload-guide" aria-label="资料上传指南">
         <section class="guide-section"><h2 class="font-display">排版与识别建议</h2><ul class="recognition-tips"><li><strong>序号清晰：</strong>保留题号与题型，便于区分题目边界。</li><li><strong>选项独占一行：</strong>尽量让 A / B / C / D 各占一行，减少内容混排。</li><li><strong>答案与解析附注：</strong>保留原文中的答案、解析标记，方便提取后核对。</li></ul><div class="large-file-note"><strong>大文件建议</strong><p>单个文件超过 20 MB 时，请按章节或页码拆分后分别上传。</p></div></section><section class="guide-section"><h2>文件要求</h2><ul class="spec-list"><li><span>支持格式</span><strong>PDF / DOC / DOCX<br>PPT / PPTX</strong></li><li><span>文件大小</span><strong>≤ 20 MB / 文件</strong></li><li><span>整理方式</span><strong>文档解析 + AI 提取</strong></li></ul></section>
         <section class="guide-section workflow-guide"><h3>校核与发布闭环</h3><p>AI 整理完成后，前往预览页检查内容。核对题目与答案，或完善知识板块，再按权限发布。</p></section>
       </aside>
     </div>
+    <section v-else class="history-panel" aria-label="上传历史">
+      <form class="history-controls" @submit.prevent="searchHistory">
+        <label class="history-search"><span class="visually-hidden">搜索上传文件</span><input v-model="uploads.params.keyword" maxlength="200" placeholder="搜索文件名" /></label>
+        <el-select v-model="uploads.params.subjectId" clearable placeholder="全部学科" aria-label="筛选上传学科" @change="searchHistory"><el-option v-for="subject in subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></el-select>
+        <el-select v-model="uploads.params.group" aria-label="筛选上传状态" @change="searchHistory"><el-option label="全部状态" value="ALL" /><el-option label="处理中" value="ACTIVE" /><el-option label="已完成" value="DONE" /><el-option label="失败" value="FAILED" /></el-select>
+        <button type="submit" class="learning-button is-outline">搜索</button>
+      </form>
+      <p v-if="uploads.historyError" class="learning-error" role="alert">{{ uploads.historyError }}<button type="button" class="learning-button is-outline" @click="uploads.refreshHistory()">重新加载</button></p>
+      <el-skeleton v-if="uploads.historyLoading && !uploads.records.length" :rows="5" aria-label="读取上传历史" />
+      <p v-else-if="!uploads.records.length" class="history-empty">暂无上传记录</p>
+      <div v-else class="history-table-wrap" tabindex="0" role="region" aria-label="上传历史记录"><table class="history-table"><thead><tr><th scope="col">文件</th><th scope="col">学科</th><th scope="col">状态</th><th scope="col">上传时间</th><th scope="col">操作</th></tr></thead><tbody><tr v-for="record in uploads.records" :key="record.id">
+        <td class="history-file"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><small>{{ record.importType === 'QUESTION_BANK' ? '题库资料' : '学习资源' }}<template v-if="record.sizeBytes"> · {{ fileSize(record.sizeBytes) }}</template></small><p v-if="record.errorMessage" class="history-failure">{{ record.failureStage ? `${failureStage(record.failureStage)}：` : '' }}{{ record.errorMessage }}</p></td>
+        <td>{{ record.subjectName }}</td><td><span :class="{ 'is-failed': record.status === 'FAILED' }">{{ statusText(record.status) }}</span><progress v-if="record.status === 'UPLOADING' && uploads.progress[record.id] !== undefined" :value="uploads.progress[record.id]" max="100" :aria-label="`${record.fileName} 上传进度`" /><small v-if="record.phase === 'LEGACY'">历史任务</small></td>
+        <td class="history-time">{{ dateTime(record.createdAt) }}<small v-if="record.status === 'FAILED'">{{ dateTime(record.updatedAt) }}</small></td><td class="history-actions"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">查看预览</RouterLink><button v-if="record.status === 'FAILED'" type="button" :disabled="busy" @click="uploads.prepareRetry(record)">重新上传</button></td>
+      </tr></tbody></table></div>
+      <LearningPagination :page="uploads.params.page" :total="uploads.total" :size="uploads.params.size" @update:page="changePage" />
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ArrowRight, BookOpen, CloudUpload, FileText, RotateCcw, ShieldCheck, X } from 'lucide-vue-next'
 import { getSubjects } from '@/api/subject'
-import { getCategories, createCategory } from '@/api/question'
-import { createImportTask, parseDocument, aiExtract, getTaskPreview } from '@/api/import'
-import type { SubjectVO, CategoryVO } from '@/api/subject'
-import type { ImportTaskVO, ImportType } from '@/api/import'
-import { upload } from '@/utils/request'
-import { ArrowRight, BookOpen, Check, CheckCircle2, CloudUpload, FileText, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-vue-next'
+import { getCategories } from '@/api/question'
+import type { SubjectVO } from '@/api/subject'
+import type { CategoryVO } from '@/types/api'
+import { useImportUploadsStore } from '@/stores/importUploads'
 import AppButton from '@/components/AppButton.vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
+import LearningPagination from '@/components/LearningPagination.vue'
 
-const route = useRoute()
-const router = useRouter()
-
-const formRef = ref<FormInstance>()
-const fileInput = ref<HTMLInputElement>()
-const selectedFile = ref<File | null>(null)
-const uploading = ref(false)
-const uploadError = ref('')
-const dragging = ref(false)
-const busy = computed(() => uploading.value || processing.value)
-const steps = ['文件上传', '文档解析', 'AI 提取', '预览审核']
-const selectedSize = computed(() => selectedFile.value ? `${(selectedFile.value.size / 1024 / 1024).toFixed(2)} MB` : '')
-const subjects = ref<SubjectVO[]>([])
-const categories = ref<CategoryVO[]>([])
-const processing = ref(false)
-const currentTask = ref<ImportTaskVO | null>(null)
-
-const form = reactive({
-  subjectId: undefined as number | undefined,
-  categoryId: undefined as number | string | undefined,
-  importType: 'QUESTION_BANK' as ImportType,
-  fileName: '',
-  storedFileId: undefined as number | undefined,
-})
-
-/** 分类树拍平为「父 / 子」下拉选项，供 allow-create 下拉选择 */
-const flatCategories = computed(() => {
-  const out: { id: number; label: string }[] = []
-  for (const top of categories.value) {
-    out.push({ id: top.id, label: top.name })
-    for (const child of top.children ?? []) {
-      out.push({ id: child.id, label: `${top.name} / ${child.name}` })
-    }
+const route = useRoute(), uploads = useImportUploadsStore()
+const { selectedFile } = storeToRefs(uploads)
+const form = uploads.draft, formRef = ref<FormInstance>(), fileInput = ref<HTMLInputElement>()
+const subjects = ref<SubjectVO[]>([]), categories = ref<CategoryVO[]>([]), dragging = ref(false)
+const busy = computed(() => uploads.starting)
+const flatCategories = computed(() => categories.value.flatMap(top => [{ id: top.id, label: top.name }, ...(top.children ?? []).map(child => ({ id: child.id, label: `${top.name} / ${child.name}` }))]))
+const selectedSize = computed(() => selectedFile.value ? fileSize(selectedFile.value.size) : '')
+const rules: FormRules = { subjectId: [{ required: true, message: '请选择学科', trigger: 'change' }], fileName: [{ required: true, message: '请选择资料文件', trigger: 'change' }] }
+function fileSize(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB` }
+function dateTime(value: string) { return value?.slice(0, 19).replace('T', ' ') || '—' }
+function statusText(value: string) { return ({ UPLOADING: '上传中', VERIFYING: '安全检查中', QUEUED: '等待处理', RUNNING: '处理中', UPLOADED: '已上传', PARSING: '文档解析中', AI_EXTRACTING: 'AI 整理中', REVIEWING: '待核对', PUBLISHED: '已发布', ARCHIVED: '已归档', DONE: '已完成', FAILED: '失败' } as Record<string, string>)[value] ?? value }
+function failureStage(value: string) { return ({ UPLOAD: '文件上传', PARSE: '文档解析', AI_EXTRACT: 'AI 整理', PROCESS: '后台处理' } as Record<string, string>)[value] ?? '处理' }
+function selectFile(file?: File) {
+  if (!file || busy.value) return
+  if (!/\.(pdf|docx?|pptx?)$/i.test(file.name)) return void ElMessage.error('请选择 PDF、Word 或 PPT 格式的文件')
+  if (!file.size || file.size > 20 * 1024 * 1024) return void ElMessage.error('请选择非空且不超过 20 MB 的文件，超大资料请按章节拆分')
+  uploads.selectFile(file); formRef.value?.clearValidate('fileName')
+}
+function onFileChange(event: Event) { const input = event.target as HTMLInputElement; selectFile(input.files?.[0]); input.value = '' }
+function onDrop(event: DragEvent) { dragging.value = false; selectFile(event.dataTransfer?.files[0]) }
+function removeFile() { uploads.selectFile(null) }
+async function handleSubmit() {
+  if (busy.value || !formRef.value) return
+  try { await formRef.value.validate() } catch { return }
+  if (typeof form.categoryId === 'string') {
+    const found = flatCategories.value.find(category => category.label === form.categoryId?.toString().trim())
+    if (found) form.categoryId = found.id
   }
-  return out
-})
-
-const rules: FormRules = {
-  subjectId: [{ required: true, message: '请选择学科', trigger: 'change' }],
-  importType: [{ required: true, message: '请选择导入类型', trigger: 'change' }],
-  storedFileId: [{ required: true, message: '请上传文件', trigger: 'change' }],
+  await uploads.start()
 }
-
-// 保留 axios 的鉴权与刷新重试，文件状态由页面统一管理。
-const selectFile = async (file?: File) => {
-  if (!file || busy.value || !beforeUpload(file)) return
-  selectedFile.value = file
-  form.storedFileId = undefined
-  currentTask.value = null
-  uploadError.value = ''
-  uploading.value = true
-  try {
-    const data = new FormData()
-    data.append('file', file)
-    const result = await upload<{ id: number; url: string }>('/api/upload', data)
-    form.storedFileId = result.id
-    formRef.value?.clearValidate('storedFileId')
-    ElMessage.success('文件上传成功')
-  } catch {
-    uploadError.value = '文件上传失败，请重试或重新选择文件。'
-  } finally {
-    uploading.value = false
-  }
+function handleReset() { uploads.reset(); applyQueryPrefill(); formRef.value?.clearValidate() }
+function applyQueryPrefill() {
+  if (selectedFile.value || form.subjectId) return
+  const id = Number(route.query.subjectId)
+  if (Number.isInteger(id) && id > 0) form.subjectId = id
+  if (route.query.importType === 'QUESTION_BANK' || route.query.importType === 'LEARNING_RESOURCE') form.importType = route.query.importType
 }
-const onFileChange = (event: Event) => {
-  const input = event.target as HTMLInputElement
-  void selectFile(input.files?.[0])
-  input.value = ''
-}
-const onDrop = (event: DragEvent) => {
-  dragging.value = false
-  void selectFile(event.dataTransfer?.files[0])
-}
-const removeFile = () => {
-  if (busy.value) return
-  selectedFile.value = null
-  form.fileName = ''
-  form.storedFileId = undefined
-  uploadError.value = ''
-  currentTask.value = null
-}
-
-const currentStep = computed(() => {
-  if (!currentTask.value) return form.storedFileId ? 1 : 0
-  const statusMap: Record<string, number> = {
-    UPLOADED: 1,
-    PARSING: 1,
-    AI_EXTRACTING: 2,
-    REVIEWING: 3,
-    PUBLISHED: 4,
-    FAILED: 0,
-  }
-  return statusMap[currentTask.value.status] || 0
-})
-
+function openHistory() { uploads.tab = 'history'; void uploads.refreshHistory() }
+function searchHistory() { uploads.params.page = 1; void uploads.refreshHistory() }
+function changePage(page: number) { uploads.params.page = page; void uploads.refreshHistory() }
 onMounted(async () => {
-  await loadSubjects()
-  await loadCategories()
+  try { subjects.value = await getSubjects() } catch { ElMessage.error('加载学科列表失败') }
+  try { categories.value = await getCategories() } catch { ElMessage.error('加载分类列表失败') }
   applyQueryPrefill()
+  if (uploads.tab === 'history') void uploads.refreshHistory()
 })
-
-// 从学科中心「上传题库/资料」入口跳转时，预填学科与导入类型
-const applyQueryPrefill = () => {
-  const { subjectId, importType } = route.query
-  if (subjectId && !isNaN(Number(subjectId))) {
-    form.subjectId = Number(subjectId)
-  }
-  if (importType === 'QUESTION_BANK' || importType === 'LEARNING_RESOURCE') {
-    form.importType = importType
-  }
-}
-
-const loadSubjects = async () => {
-  try {
-    const res = await getSubjects()
-    subjects.value = res
-  } catch (error) {
-    ElMessage.error('加载学科列表失败')
-  }
-}
-
-const loadCategories = async () => {
-  try {
-    categories.value = await getCategories()
-  } catch (error) {
-    ElMessage.error('加载分类列表失败')
-  }
-}
-
-// 与后端 app.upload.max-import-bytes 保持一致。本项目不做分片上传，
-// 超限时引导用户按章节拆分，而不是静默失败。
-const MAX_IMPORT_SIZE_MB = 20
-
-const beforeUpload = (file: File) => {
-  if (!/\.(pdf|docx?|pptx?)$/i.test(file.name)) {
-    ElMessage.error('请选择 PDF、Word 或 PPT 格式的文件')
-    return false
-  }
-  const sizeMb = file.size / 1024 / 1024
-  if (sizeMb > MAX_IMPORT_SIZE_MB) {
-    ElMessage.error(
-      `文件大小 ${sizeMb.toFixed(1)}MB 超过上限 ${MAX_IMPORT_SIZE_MB}MB，请按章节或页码拆分为多个文件后分别上传`,
-    )
-    return false
-  }
-  form.fileName = file.name
-  return true
-}
-
-const handleSubmit = async () => {
-  if (!formRef.value || busy.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-
-    processing.value = true
-
-    try {
-      // 0. 学科只能来自已维护的选项。
-      const subjectId = form.subjectId!
-      const categoryId = await resolveCategoryId(form.categoryId)
-
-      // 1. 创建导入任务
-      const taskRes = await createImportTask({
-        fileName: form.fileName,
-        storedFileId: form.storedFileId!,
-        importType: form.importType,
-        subjectId,
-        categoryId,
-      })
-      currentTask.value = taskRes
-
-      // 2. 解析文档
-      const parseRes = await parseDocument(currentTask.value.id)
-      currentTask.value = parseRes
-
-      // 3. AI抽取：后端立即返回并在后台执行，前端轮询任务状态直到完成
-      const extractRes = await aiExtract(currentTask.value.id)
-      currentTask.value = extractRes
-      await waitForExtraction(currentTask.value.id)
-
-      ElMessage.success('导入处理完成，请查看预览结果')
-    } catch (error: any) {
-      ElMessage.error(error.message || '导入失败')
-    } finally {
-      processing.value = false
-    }
-  })
-}
-
-// ---- AI 抽取状态轮询（长文档可达数分钟，后端已异步化） ----
-
-const POLL_INTERVAL = 3000
-const POLL_TIMEOUT = 15 * 60 * 1000
-
-let pollTimer: number | null = null
-
-const stopPolling = () => {
-  if (pollTimer !== null) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-onBeforeUnmount(stopPolling)
-
-const waitForExtraction = (taskId: number) =>
-  new Promise<void>((resolve, reject) => {
-    const startedAt = Date.now()
-    stopPolling()
-    pollTimer = window.setInterval(async () => {
-      try {
-        const task = await getTaskPreview(taskId)
-        currentTask.value = task
-        if (task.status === 'REVIEWING' || task.status === 'PUBLISHED') {
-          stopPolling()
-          resolve()
-        } else if (task.status === 'FAILED') {
-          stopPolling()
-          reject(new Error(task.errorMessage || 'AI 抽取失败'))
-        } else if (Date.now() - startedAt > POLL_TIMEOUT) {
-          stopPolling()
-          reject(new Error('AI 抽取耗时过长，可稍后在学科资源页查看任务状态'))
-        }
-      } catch {
-        // 单次轮询失败忽略，等待下一轮重试
-      }
-    }, POLL_INTERVAL)
-  })
-
-const resolveCategoryId = async (
-  value: number | string | undefined,
-): Promise<number | undefined> => {
-  if (value === undefined || value === '' || typeof value === 'number') {
-    return value === '' ? undefined : value
-  }
-  const name = value.trim()
-  const existing = flatCategories.value.find((c) => c.label === name)
-  if (existing) return existing.id
-  const created = await createCategory(name)
-  await loadCategories()
-  form.categoryId = created.id
-  return created.id
-}
-
-const handleReset = () => {
-  formRef.value?.resetFields()
-  removeFile()
-  applyQueryPrefill()
-}
-
-const goToPreview = () => {
-  if (currentTask.value) {
-    router.push(`/import/${currentTask.value.id}/preview`)
-  }
-}
-
-const getStatusText = (status: string) => {
-  const statusMap: Record<string, string> = {
-    UPLOADED: '已上传',
-    PARSING: '解析中',
-    AI_EXTRACTING: 'AI抽取中',
-    REVIEWING: '待审核',
-    PUBLISHED: '已发布',
-    FAILED: '失败',
-  }
-  return statusMap[status] || status
-}
 </script>
 
 <style scoped>
@@ -370,8 +163,8 @@ const getStatusText = (status: string) => {
 .field-pair :deep(.el-form-item) { margin-bottom: 0; }
 .upload-form :deep(.el-form-item__label) { color: var(--text-700); font-size: 12px; margin-bottom: 8px; }
 .upload-form :deep(.el-select) { width: 100%; }
-.upload-form :deep(.el-select__wrapper) { min-height: 44px; border-radius: 7px; background: var(--bg-page); box-shadow: 0 0 0 1px var(--border-200) inset; }
-.upload-form :deep(.el-select__wrapper.is-focused) { box-shadow: 0 0 0 1px var(--primary-600) inset; }
+.upload-form :deep(.el-select__wrapper) { min-height: 44px; border-radius: 7px; background: var(--bg-page); border: 1px solid var(--border-200); box-shadow: none; }
+.upload-form :deep(.el-select__wrapper.is-focused) { border-color: var(--primary-600); box-shadow: none; }
 .file-zone { display: flex; width: 100%; min-height: 155px; padding: 27px; border: 1px dashed var(--border-200); border-radius: 9px; background: var(--bg-page); align-items: center; flex-direction: column; justify-content: center; text-align: center; }
 .file-zone.is-dragging { border-color: var(--primary-600); background: var(--primary-50); }
 .file-zone.has-file { flex-direction: row; text-align: left; gap: 17px; min-height: 125px; }
@@ -455,4 +248,33 @@ button:disabled { cursor: default; opacity: .5; }
 .upload-page :deep(.app-btn.is-primary) { color: var(--upload-on-action); }
 .upload-page :deep(.el-select__placeholder.is-transparent) { color: var(--text-500); }
 :global(html.dark .upload-page) { --upload-on-action: var(--ink-900); }
+.upload-tabs { display:flex; gap:28px; padding:0 clamp(32px,3.5vw,68px); border-bottom:1px solid var(--border-200); }
+.upload-tabs button { padding:20px 0 16px; border-bottom:2px solid transparent; color:var(--text-500); font-size:15px; }
+.upload-tabs button[aria-current] { border-bottom-color:var(--primary-600); color:var(--primary-700); font-weight:600; }
+.upload-error,.history-failure,.is-failed { color:var(--danger-600); }
+.upload-error { margin:0 0 20px; font-size:14px; line-height:1.8; }
+.history-panel { padding:32px clamp(24px,3.5vw,68px) 48px; }
+.history-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:24px; }
+.history-controls :deep(.el-select) { width:180px; }
+.history-controls :deep(.el-select__wrapper) { min-height:42px; box-shadow:none; border:1px solid var(--border-200); background:var(--bg-page); }
+.history-controls :deep(.el-select__wrapper.is-focused) { box-shadow:none; border-color:var(--primary-600); }
+.history-search { display:flex; min-width:200px; flex:1; max-width:400px; }
+.history-search input { width:100%; height:42px; padding:0 14px; border:1px solid var(--border-200); border-radius:6px; color:var(--text-900); background:var(--bg-page); }
+.history-search input::placeholder { color:var(--text-500); }
+.history-search input:focus-visible { outline:none; border-color:var(--primary-600); box-shadow:none; }
+.history-table-wrap { max-width:100%; overflow-x:auto; }
+.history-table { width:100%; border-collapse:collapse; text-align:left; font-size:14px; line-height:1.8; }
+.history-table th { padding:12px 16px; border-bottom:1px solid var(--border-200); color:var(--text-500); font-weight:500; white-space:nowrap; }
+.history-table td { padding:18px 16px; border-bottom:1px solid var(--border-200); vertical-align:top; color:var(--text-700); }
+.history-file { min-width:220px; max-width:480px; overflow-wrap:anywhere; }
+.history-file strong { display:block; font-weight:500; color:var(--text-900); }
+.history-table small { display:block; margin-top:5px; color:var(--text-500); font-size:12px; }
+.history-table a,.history-actions button { color:var(--primary-700); text-decoration:none; }
+.history-table a:hover,.history-actions button:hover { text-decoration:underline; text-underline-offset:4px; }
+.history-failure { margin:10px 0 0; font-size:13px; line-height:1.8; }
+.history-actions { white-space:nowrap; }
+.history-actions button { min-height:32px; }
+.history-time { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:13px; }
+.history-table progress { display:block; width:110px; max-width:100%; height:8px; margin-top:10px; accent-color:var(--primary-600); }
+.history-empty { padding:64px 0; text-align:center; color:var(--text-500); }
 </style>

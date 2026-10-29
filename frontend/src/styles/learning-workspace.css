@@ -49,3 +49,9 @@ html.dark .learning-button:not(.is-outline) { color: var(--ink-900); }
 @media (prefers-reduced-motion: reduce) {
   .learning-workspace *, .learning-workspace *::before, .learning-workspace *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Composite controls keep their outer border as focus indicator; no duplicate inner halo. */
+.learning-workspace input.el-select__input:focus-visible,
+.learning-workspace input.el-input__inner:focus-visible { outline:none; box-shadow:none; }
+.learning-workspace .ea-input:focus,
+.learning-workspace .ea-textarea:focus { box-shadow:none; }

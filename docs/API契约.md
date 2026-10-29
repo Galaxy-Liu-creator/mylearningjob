@@ -192,3 +192,35 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 - 后端允许来源：`http://localhost:5173`（dev），允许头 `Authorization, Content-Type`，方法 GET/POST/PUT/DELETE/OPTIONS。
 - 前端 Vite 代理：`/api` → `http://localhost:8080`；不再代理或公开映射上传目录。
 - 开发种子数据只在 `dev + DEMO_DATA_ENABLED=true` 且本地显式提供 `DEMO_ADMIN_PASSWORD`、`DEMO_STUDENT_PASSWORD` 时注入。仓库不提供任何可用演示凭据或 JWT 默认值。
+
+
+## 8. 上传记录与后台入库 `/api/import-uploads`
+
+全部需要登录，仅当前用户可读写自己的记录；包括管理员在内，访问他人记录返回 404。预览与发布继续使用原 `/api/import-tasks` 的权限和能力字段。
+
+| 方法 | 路径 | 请求 | 返回 data / 行为 |
+| --- | --- | --- | --- |
+| POST | `/` | `{ requestId, fileName, sizeBytes, importType, subjectId, categoryId? }` | `ImportUploadRecord`；先创建持久化上传记录，再发送文件 |
+| POST | `/{id}/file` | multipart `file` | `ImportUploadRecord`；安全检查、存储和任务关联成功后进入后台队列 |
+| POST | `/{id}/interrupted` | 无 | `ImportUploadRecord`；只将尚未被服务端接收的 `UPLOADING` 标为失败，已经接收的工作继续 |
+| GET | `/{id}` | 无 | `ImportUploadRecord` |
+| GET | `/` | `page=1&size=10&keyword=&subjectId=&group=ALL` | `Page<ImportUploadRecord>`；按创建时间、ID 倒序 |
+
+- `requestId` 为客户端 UUID；同用户、同 UUID、同元数据返回原记录，元数据变化返回 409。数据库唯一约束提供最终保障。文件关联成功后重复提交返回同一任务。
+- `fileName` 1–255 字符；`sizeBytes` 为正数、当前上限 20 MB；允许 PDF/DOC/DOCX/PPT/PPTX。`subjectId` 必须为启用的学科，`categoryId` 若提供必须存在。文件实际类型、扫描与授权沿用安全文件服务。
+- `page` 1–1000；`size` 1–50；`keyword` 最长 200 字符，按文件名字面匹配；`group` 为 `ALL` / `ACTIVE` / `DONE` / `FAILED`。非法筛选返回 400。
+
+```ts
+ImportUploadRecord = {
+  id: number, requestId: string, fileName: string, sizeBytes: number,
+  importType: 'QUESTION_BANK' | 'LEARNING_RESOURCE',
+  subjectId: number | null, subjectName: string, categoryId: number | null,
+  status: string, phase: string, taskId: number | null, canPreview: boolean,
+  errorMessage: string | null, failureStage: string | null,
+  createdAt: string, updatedAt: string
+}
+```
+
+`phase` 为持久化上传阶段：`UPLOADING` → `VERIFYING` → `QUEUED` → `RUNNING` → `DONE`，失败为 `FAILED`；迁移回填的旧记录为 `LEGACY`。`status` 在处理、完成或旧记录中跟随原导入任务，可返回 `UPLOADED/PARSING/AI_EXTRACTING/REVIEWING/PUBLISHED/ARCHIVED/FAILED`。只有 `canPreview=true` 时显示预览入口。`failureStage` 为 `UPLOAD/PARSE/AI_EXTRACT/PROCESS` 或 null，错误原因随历史保留。
+
+服务端每 5 秒从数据库领取新任务并续租；记录和队列跨路由、浏览器刷新持久化。前端传输保存在 Pinia 中，切换站内页面继续，处理中历史每 4 秒原位更新。新文件重传创建新记录，原失败记录保留。文件尚未送达时关闭浏览器会终止当前传输，10 分钟后记为中断；已送达的任务由服务端继续解析和 AI 整理。更多实现、迁移与回滚见 [上传历史方案](design/upload-history.md)。
