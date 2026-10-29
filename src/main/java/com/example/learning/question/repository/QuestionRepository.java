@@ -59,5 +59,16 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     @Query("update Question q set q.status = 0 where q.sourceStoredFileId = :storedFileId and q.status = 1")
     int softDeleteBySourceStoredFileId(@Param("storedFileId") Long storedFileId);
 
+    /** 学科卡片与套题列表共用发布归属，不受自选分类或学科改名影响。 */
+    @Query(value = """
+            select count(*) from question q
+            where q.status = 1 and exists (
+                select 1 from document_import_task t
+                where t.subject_id = :subjectId and t.import_type = 'QUESTION_BANK'
+                  and t.status = 'PUBLISHED' and t.stored_file_id = q.source_stored_file_id
+            )
+            """, nativeQuery = true)
+    long countPublishedBySubjectId(@Param("subjectId") Long subjectId);
+
     boolean existsBySourceStoredFileId(Long storedFileId);
 }

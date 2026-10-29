@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "--",
+        "src/main/java/com/example/learning/subject/service/SubjectService.java",
+        "src/main/java/com/example/learning/question/repository/QuestionRepository.java",
+        "src/test/java/com/example/learning/subject/service/SubjectServiceCoverTest.java",
+        "src/test/java/com/example/learning/subject/service/SubjectQuestionCountIntegrationTest.java",
+        "docs/API契约.md",
+        "docs/CHANGELOG.md",
+        ".impeccable/review/subject-counts/verify.init.gradle",
+        ".impeccable/review/subject-counts/Dockerfile.verify",
+        ".impeccable/review/subject-counts/compose.verify.yml",
+        ".impeccable/review/subject-counts/README.md"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "failed",
+      "exit_code": 2,
+      "duration_ms": 8.4,
+      "output": "src/main/java/com/example/learning/question/repository/QuestionRepository.java:1: trailing whitespace.\n+package com.example.learning.question.repository;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:2: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:3: trailing whitespace.\n+import com.example.learning.question.entity.Question;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:4: trailing whitespace.\n+import com.example.learning.question.entity.QuestionType;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:5: trailing whitespace.\n+import org.springframework.data.jpa.repository.JpaRepository;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:6: trailing whitespace.\n+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:7: trailing whitespace.\n+import org.springframework.data.jpa.repository.Modifying;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:8: trailing whitespace.\n+import org.springframework.data.jpa.repository.Query;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:9: trailing whitespace.\n+import org.springframework.data.repository.query.Param;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:10: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:11: trailing whitespace.\n+import java.util.Collection;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:12: trailing whitespace.\n+import java.util.List;\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:13: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:14: trailing whitespace.\n+public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSpecificationExecutor<Question> {\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:15: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:16: trailing whitespace.\n+    /** 随机抽题：只查 id 列表（无分类条件） */\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:17: trailing whitespace.\n+    @Query(\"select q.id from Question q where q.status = 1 and q.type in :types\")\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:18: trailing whitespace.\n+    List<Long> findIdsByTypes(@Param(\"types\") Collection<QuestionType> types);\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:19: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:20: trailing whitespace.\n+    /** 随机抽题：只查 id 列表（按分类集合过滤） */\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:21: trailing whitespace.\n+    @Query(\"select q.id from Question q where q.status = 1 and q.type in :types and q.categoryId in :categoryIds\")\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:22: trailing whitespace.\n+    List<Long> findIdsByTypesAndCategories(@Param(\"types\") Collection<QuestionType> types,\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:23: trailing whitespace.\n+                                           @Param(\"categoryIds\") Collection<Long> categoryIds);\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:24: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:25: trailing whitespace.\n+    /** 分类树题数：按分类聚合启用题目数 */\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:26: trailing whitespace.\n+    @Query(\"select q.categoryId, count(q) from Question q where q.status = 1 group by q.categoryId\")\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:27: trailing whitespace.\n+    List<Object[]> countGroupByCategory();\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:28: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:29: trailing whitespace.\n+    long countByCategoryId(Long categoryId);\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:30: trailing whitespace.\n+\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:31: trailing whitespace.\n+    /** 学科题库：按分类集合查启用题目（自身 + 子分类），按 id 升序保证展示稳定 */\r\nsrc/main/java/com/example/learning/question/repository/QuestionRepository.java:32: trailing whitespace.\n+    List<Question> f",
+      "name": "Git 工作区差异"
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--check",
+        "--",
+        "src/main/java/com/example/learning/subject/service/SubjectService.java",
+        "src/main/java/com/example/learning/question/repository/QuestionRepository.java",
+        "src/test/java/com/example/learning/subject/service/SubjectServiceCoverTest.java",
+        "src/test/java/com/example/learning/subject/service/SubjectQuestionCountIntegrationTest.java",
+        "docs/API契约.md",
+        "docs/CHANGELOG.md",
+        ".impeccable/review/subject-counts/verify.init.gradle",
+        ".impeccable/review/subject-counts/Dockerfile.verify",
+        ".impeccable/review/subject-counts/compose.verify.yml",
+        ".impeccable/review/subject-counts/README.md"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 4.1,
+      "output": "",
+      "name": "Git 暂存区差异"
+    },
+    {
+      "name": "Java 检查",
+      "status": "skipped",
+      "output": "Wrapper 尚无离线缓存，系统构建工具不可用；不自动下载"
+    }
+  ],
+  "lineEndingAwareDiffCheck": {
+    "status": "passed",
+    "output": "",
+    "reason": "Two edited backend files already had mixed CRLF/LF in the preserved user working copy; accept CR as part of CRLF while retaining all trailing-space checks. Only normalized semantic changes will be staged."
+  },
+  "outOfScopeChanged": [],
+  "preservationFiles": 1443,
+  "backend": {
+    "tests": 41,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "sourceSha256": "6b0e4fb044db1fdfe7722f7bf05e7cf4c4fa8689ac9f6be711500ef0c6e4f42c",
+    "testedAt": "2026-10-29T03:23:12.071492+00:00",
+    "isolatedDatabase": "learning_subject_counts_test",
+    "isolatedMigrationDatabase": "learning_subject_counts_migration_test",
+    "productionDatabaseUsed": false,
+    "suites": [
+      "com.example.learning.subject.service.SubjectServiceCoverTest",
+      "com.example.learning.document.upload.ImportUploadIntegrationTest",
+      "com.example.learning.questionset.service.QuestionSetServiceTest",
+      "com.example.learning.subject.service.SubjectQuestionCountIntegrationTest",
+      "com.example.learning.document.service.PublishImportServiceTest"
+    ]
+  },
+  "testedSourceMatches": true
+}

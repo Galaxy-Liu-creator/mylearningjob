@@ -52,7 +52,6 @@ class SubjectServiceCoverTest {
     void legacyOrExternalCoverIsNeverReturnedToClient() {
         Subject subject = subject("https://cdn.example.test/course.png");
         when(subjectRepository.findById(SUBJECT_ID)).thenReturn(Optional.of(subject));
-        when(categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName())).thenReturn(Optional.empty());
 
         SubjectVO result = service.getSubjectDetail(SUBJECT_ID);
 
@@ -69,7 +68,6 @@ class SubjectServiceCoverTest {
                 .thenReturn(new StoredFileService.PublicationResult(42L, StoredFile.Visibility.PUBLISHED_PUBLIC,
                         "/api/public/files/42"));
         when(subjectRepository.save(any(Subject.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName())).thenReturn(Optional.empty());
 
         SubjectVO result = service.updateCover(SUBJECT_ID, 42L, "课程负责人确认", ADMIN);
 
@@ -102,7 +100,6 @@ class SubjectServiceCoverTest {
         when(storedFileService.updatePublication(42L, false, "SUBJECT_COVER", SUBJECT_ID, "课程下线", ADMIN))
                 .thenReturn(new StoredFileService.PublicationResult(42L, StoredFile.Visibility.PRIVATE, null));
         when(subjectRepository.save(any(Subject.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(categoryRepository.findFirstByNameAndParentIdIsNull(subject.getName())).thenReturn(Optional.empty());
 
         SubjectVO result = service.updateCover(SUBJECT_ID, null, "课程下线", ADMIN);
 

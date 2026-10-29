@@ -224,3 +224,10 @@ ImportUploadRecord = {
 `phase` 为持久化上传阶段：`UPLOADING` → `VERIFYING` → `QUEUED` → `RUNNING` → `DONE`，失败为 `FAILED`；迁移回填的旧记录为 `LEGACY`。`status` 在处理、完成或旧记录中跟随原导入任务，可返回 `UPLOADED/PARSING/AI_EXTRACTING/REVIEWING/PUBLISHED/ARCHIVED/FAILED`。只有 `canPreview=true` 时显示预览入口。`failureStage` 为 `UPLOAD/PARSE/AI_EXTRACT/PROCESS` 或 null，错误原因随历史保留。
 
 服务端每 5 秒从数据库领取新任务并续租；记录和队列跨路由、浏览器刷新持久化。前端传输保存在 Pinia 中，切换站内页面继续，处理中历史每 4 秒原位更新。新文件重传创建新记录，原失败记录保留。文件尚未送达时关闭浏览器会终止当前传输，10 分钟后记为中断；已送达的任务由服务端继续解析和 AI 整理。更多实现、迁移与回滚见 [上传历史方案](design/upload-history.md)。
+
+
+## 9. 学科统计 `/api/subjects`
+
+`GET /api/subjects` 与 `GET /api/subjects/{id}` 返回的 `SubjectVO.questionCount` 按学科 ID 关联已发布的 `QUESTION_BANK` 导入任务，再通过 `stored_file_id = question.source_stored_file_id` 统计 `status=1` 的题目，与学科内套题列表口径一致。自选分类、共享分类或学科改名均不改变归属；未发布、归档任务与软删题目不计入。
+
+每次查询读取当前数据，发布和题目软删除后的下一次读取即反映变化。`resourceCount` 继续统计该学科 `PUBLISHED` 学习资源。前端“有练习题库 / 有学习资源”的学科数量根据这些计数判断。删除学科同时检查已发布的稳定来源题目及原分类关联，避免自选分类使关联题目漏检。

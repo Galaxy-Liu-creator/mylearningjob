@@ -1,0 +1,18 @@
+{
+  "tests": 41,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "sourceSha256": "6b0e4fb044db1fdfe7722f7bf05e7cf4c4fa8689ac9f6be711500ef0c6e4f42c",
+  "testedAt": "2026-10-29T03:23:12.071492+00:00",
+  "isolatedDatabase": "learning_subject_counts_test",
+  "isolatedMigrationDatabase": "learning_subject_counts_migration_test",
+  "productionDatabaseUsed": false,
+  "suites": [
+    "com.example.learning.subject.service.SubjectServiceCoverTest",
+    "com.example.learning.document.upload.ImportUploadIntegrationTest",
+    "com.example.learning.questionset.service.QuestionSetServiceTest",
+    "com.example.learning.subject.service.SubjectQuestionCountIntegrationTest",
+    "com.example.learning.document.service.PublishImportServiceTest"
+  ]
+}

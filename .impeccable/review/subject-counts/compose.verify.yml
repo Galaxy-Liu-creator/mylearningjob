@@ -1,0 +1,12 @@
+services:
+  verify:
+    image: learning-subject-count-verify:${VERIFY_TAG:?required}
+    build:
+      context: ../../..
+      dockerfile: .impeccable/review/subject-counts/Dockerfile.verify
+      network: host
+      secrets:
+        - verify_env
+secrets:
+  verify_env:
+    file: ${VERIFY_ENV_FILE:?required}

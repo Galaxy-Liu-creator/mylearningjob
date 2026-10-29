@@ -146,7 +146,7 @@ public class SubjectService {
                 : questionRepository.countByStatusAndCategoryIdIn(1, categoryIds);
         long resourceCount = resourceRepository.countBySubjectIdAndStatus(id, ResourceStatus.PUBLISHED);
 
-        if (questionCount > 0 || resourceCount > 0) {
+        if (questionCount > 0 || questionRepository.countPublishedBySubjectId(id) > 0 || resourceCount > 0) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "该学科下存在题目或学习资源，无法删除");
         }
         if (publicCoverUrl(subject.getCoverUrl()) != null) {
@@ -169,12 +169,8 @@ public class SubjectService {
     }
 
     private SubjectVO toVO(Subject subject) {
-        // 统计题目数和资源数
-        // 题目数：学科与题库（category）按名称关联——学科名对应顶级分类，统计其自身 + 子分类下的启用题目。
-        // 与导入发布（PublishImportService 按学科名 find-or-create 顶级分类）保持一致。
-        Set<Long> categoryIds = resolveSubjectCategoryIds(subject);
-        long questionCount = categoryIds.isEmpty() ? 0
-                : questionRepository.countByStatusAndCategoryIdIn(1, categoryIds);
+        // 与学科套题列表一致：已发布题库任务 → 稳定来源文件 ID → 启用题目。
+        long questionCount = questionRepository.countPublishedBySubjectId(subject.getId());
         long resourceCount = resourceRepository.countBySubjectIdAndStatus(
                 subject.getId(), ResourceStatus.PUBLISHED);
 
