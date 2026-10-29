@@ -70,5 +70,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
             """, nativeQuery = true)
     long countPublishedBySubjectId(@Param("subjectId") Long subjectId);
 
+    /** 与学习者套题列表一致，空套题不计入学科卡片。 */
+    @Query(value = """
+            select count(*) from document_import_task t
+            where t.subject_id = :subjectId and t.import_type = 'QUESTION_BANK' and t.status = 'PUBLISHED'
+              and exists (select 1 from question q where q.status = 1 and q.source_stored_file_id = t.stored_file_id)
+            """, nativeQuery = true)
+    long countPublishedSetsBySubjectId(@Param("subjectId") Long subjectId);
+
     boolean existsBySourceStoredFileId(Long storedFileId);
 }

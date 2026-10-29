@@ -73,10 +73,26 @@ class SubjectQuestionCountIntegrationTest extends AbstractMySqlRedisIntegrationT
         assertEquals(0,service.getSubjectDetail(subject.getId()).questionCount());
         publisher.publishTask(task.getId(),owner.getId(),true);questions.flush();
         assertEquals(2,service.getSubjectDetail(subject.getId()).questionCount());
+        assertEquals(1,service.getSubjectDetail(subject.getId()).questionSetCount());
         assertEquals(2,service.getAllSubjects().stream().filter(s->s.id().equals(subject.getId())).findFirst().orElseThrow().questionCount());
         assertEquals(2,sets.listBySubject(subject.getId()).getFirst().questionCount());
-        mvc.perform(get("/api/subjects/"+subject.getId()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(TestPrincipals.authentication(TestPrincipals.user(owner.getId(),owner.getUsername(),"ROLE_ADMIN"))))).andExpect(status().isOk()).andExpect(jsonPath("$.data.questionCount").value(2));
+        mvc.perform(get("/api/subjects/"+subject.getId()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(TestPrincipals.authentication(TestPrincipals.user(owner.getId(),owner.getUsername(),"ROLE_ADMIN"))))).andExpect(status().isOk()).andExpect(jsonPath("$.data.questionCount").value(2)).andExpect(jsonPath("$.data.questionSetCount").value(1));
         mvc.perform(get("/api/subjects")).andExpect(status().isOk()).andExpect(jsonPath("$.data[?(@.id == "+subject.getId()+")].questionCount").value(contains(2)));
+    }
+    @Test void setCountTracksNonemptyPublishedSetsAndHidesEmptyOrDeletedSets() {
+        var first=task(subject,TaskStatus.PUBLISHED,ImportType.QUESTION_BANK);question(first,1);question(first,1);
+        var second=task(subject,TaskStatus.PUBLISHED,ImportType.QUESTION_BANK);Question only=question(second,1);
+        task(subject,TaskStatus.PUBLISHED,ImportType.QUESTION_BANK); // Empty published set is hidden from the learner list.
+        question(task(subject,TaskStatus.REVIEWING,ImportType.QUESTION_BANK),1);
+        question(task(subject,TaskStatus.PUBLISHED,ImportType.LEARNING_RESOURCE),1);
+        assertEquals(2,service.getSubjectDetail(subject.getId()).questionSetCount());
+        assertEquals(3,service.getSubjectDetail(subject.getId()).questionCount());
+        assertEquals(2,sets.listBySubject(subject.getId()).size());
+        only.setStatus(0);questions.saveAndFlush(only);
+        assertEquals(1,service.getSubjectDetail(subject.getId()).questionSetCount());
+        assertEquals(2,service.getSubjectDetail(subject.getId()).questionCount());
+        first.setStatus(TaskStatus.ARCHIVED);tasks.saveAndFlush(first);
+        assertEquals(0,service.getSubjectDetail(subject.getId()).questionSetCount());
     }
     @Test void sharedCategoryAndSubjectRenameDoNotMisattributeQuestions() {
         var own=task(subject,TaskStatus.PUBLISHED,ImportType.QUESTION_BANK);question(own,1);question(own,1);

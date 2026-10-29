@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Grid2X2 } from 'lucide-vue-next'
+import { Flag, Grid2X2 } from 'lucide-vue-next'
 
 const props = defineProps<{
   total: number
@@ -24,9 +24,9 @@ function cellClass(index: number): string[] {
   else if (props.answerReview) {
     if (props.viewed?.[index]) classes.push('is-review')
   }
-  else if (props.marked[index]) classes.push('is-marked')
   else if (props.answered[index]) classes.push('is-answered')
   else if (props.drafted?.[index]) classes.push('is-drafted')
+  if (!props.answerReview && props.marked[index]) classes.push('is-marked')
   return classes
 }
 
@@ -89,6 +89,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
         @click="emit('jump', i)"
         @keydown="onKeydown($event, i)"
       >
+        <Flag v-if="!answerReview && marked[i]" class="palette-mark" :size="9" aria-hidden="true" />
         {{ i + 1 }}
       </button>
     </div>
@@ -97,8 +98,8 @@ function onKeydown(event: KeyboardEvent, index: number) {
 </template>
 
 <style scoped>
-.palette { --palette-gold: #7a5516; min-width: 0; }
-html.dark .palette { --palette-gold: var(--accent-700); }
+.palette { --palette-gold: #7a5516; --palette-red: #b13c34; min-width: 0; }
+html.dark .palette { --palette-gold: var(--accent-700); --palette-red: var(--danger-600); }
 .palette-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
 .palette-heading > span { color: var(--text-500); font-size: 12px; }
 .palette-title { display: flex; align-items: center; gap: 9px; color: var(--text-900); font-size: 16px; font-weight: 700; }
@@ -110,14 +111,17 @@ html.dark .palette { --palette-gold: var(--accent-700); }
 .dot.is-drafted { background: var(--accent-100); border: 1px solid var(--palette-gold); }
 .dot.is-blank { background: var(--bg-surface); border: 1px solid var(--text-500); }
 .dot.is-current { background: var(--primary-600); }
-.dot.is-marked { background: var(--accent-500); }
+.dot.is-marked { background: var(--palette-red); }
 .palette-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-height: max(160px, calc(100svh - 320px)); overflow-y: auto; padding: 4px; margin: -4px; scrollbar-color: var(--border-200) var(--bg-page); }
 .palette-cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 36px; border: 1px solid var(--border-200); border-radius: 5px; background: var(--bg-surface); color: var(--text-700); font-size: 13px; font-variant-numeric: tabular-nums; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
 .palette-cell:hover { border-color: var(--primary-600); color: var(--primary-700); }
 .palette-cell.is-answered, .palette-cell.is-review { background: var(--primary-100); border-color: var(--primary-100); color: var(--primary-700); }
-.palette-cell.is-drafted, .palette-cell.is-marked { border-color: var(--palette-gold); background: var(--accent-100); color: var(--palette-gold); }
+.palette-cell.is-drafted { border-color: var(--palette-gold); background: var(--accent-100); color: var(--palette-gold); }
+.palette-cell.is-marked { border-color: var(--palette-red); background: var(--danger-50); color: var(--palette-red); }
+.palette-mark { position: absolute; top: 3px; right: 3px; color: var(--palette-red); fill: var(--palette-red); }
 .palette-cell.is-current { background: var(--primary-600); border-color: var(--primary-600); color: #fff; font-weight: 700; }
 html.dark .palette-cell.is-current { color: var(--ink-900); }
+.palette-cell.is-current.is-marked, html.dark .palette-cell.is-current.is-marked { color: var(--palette-red); background: var(--danger-50); border-color: var(--palette-red); outline: 2px solid var(--primary-600); outline-offset: 2px; }
 .palette-cell:disabled { cursor: wait; opacity: .65; }
 @media (max-width: 950px) { .palette-grid { max-height: 240px; } }
 </style>

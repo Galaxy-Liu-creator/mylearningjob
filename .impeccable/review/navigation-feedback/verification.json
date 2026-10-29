@@ -1,0 +1,270 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check",
+        "--",
+        "frontend/src/components/QuestionPalette.vue",
+        "frontend/src/views/practice/PracticeView.vue",
+        "frontend/src/views/subject/SubjectDetailView.vue",
+        "frontend/src/views/subject/SubjectHomeView.vue",
+        "frontend/src/views/subject/SubjectQuestionsView.vue",
+        "frontend/src/api/subject.ts",
+        "frontend/src/tests/返回退出与标记.spec.ts",
+        "src/main/java/com/example/learning/question/repository/QuestionRepository.java",
+        "src/main/java/com/example/learning/subject/service/SubjectService.java",
+        "src/main/java/com/example/learning/subject/dto/SubjectVO.java",
+        "src/test/java/com/example/learning/subject/service/SubjectQuestionCountIntegrationTest.java",
+        "docs/API契约.md",
+        "docs/CHANGELOG.md",
+        ".impeccable/preview/navigation-feedback.mjs",
+        ".impeccable/review/navigation-feedback/practice-dark.png",
+        ".impeccable/review/navigation-feedback/verify.init.gradle",
+        ".impeccable/review/navigation-feedback/design-detection.json",
+        ".impeccable/review/navigation-feedback/markers-light.png",
+        ".impeccable/review/navigation-feedback/catalog-dark.png",
+        ".impeccable/review/navigation-feedback/subject-light.png",
+        ".impeccable/review/navigation-feedback/report-initial.json",
+        ".impeccable/review/navigation-feedback/questions-dark.png",
+        ".impeccable/review/navigation-feedback/Dockerfile.verify",
+        ".impeccable/review/navigation-feedback/markers-dark.png",
+        ".impeccable/review/navigation-feedback/check.mjs",
+        ".impeccable/review/navigation-feedback/practice-light.png",
+        ".impeccable/review/navigation-feedback/backend-tests.json",
+        ".impeccable/review/navigation-feedback/subject-dark.png",
+        ".impeccable/review/navigation-feedback/catalog-light.png",
+        ".impeccable/review/navigation-feedback/compose.verify.yml",
+        ".impeccable/review/navigation-feedback/verify-marked-contrast.mjs",
+        ".impeccable/review/navigation-feedback/answers-dark.png",
+        ".impeccable/review/navigation-feedback/marked-contrast.json",
+        ".impeccable/review/navigation-feedback/answers-light.png",
+        ".impeccable/review/navigation-feedback/questions-light.png",
+        ".impeccable/review/navigation-feedback/report.json",
+        ".impeccable/review/navigation-feedback/README.md"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "failed",
+      "exit_code": 2,
+      "duration_ms": 8.7,
+      "output": "frontend/src/api/subject.ts:1: trailing whitespace.\n+import { get, post, put, del } from '@/utils/request'\r\nfrontend/src/api/subject.ts:2: trailing whitespace.\n+import type { CategoryVO, QuestionDetailVO, QuestionSetVO } from '@/types/api'\r\nfrontend/src/api/subject.ts:3: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:4: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:5: trailing whitespace.\n+ * 学科相关接口\r\nfrontend/src/api/subject.ts:6: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:7: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:8: trailing whitespace.\n+export interface SubjectVO {\r\nfrontend/src/api/subject.ts:9: trailing whitespace.\n+  id: number\r\nfrontend/src/api/subject.ts:10: trailing whitespace.\n+  name: string\r\nfrontend/src/api/subject.ts:11: trailing whitespace.\n+  description?: string\r\nfrontend/src/api/subject.ts:12: trailing whitespace.\n+  coverUrl?: string\r\nfrontend/src/api/subject.ts:13: trailing whitespace.\n+  sort: number\r\nfrontend/src/api/subject.ts:14: trailing whitespace.\n+  status: number\r\nfrontend/src/api/subject.ts:15: trailing whitespace.\n+  questionCount: number\r\nfrontend/src/api/subject.ts:16: trailing whitespace.\n+  questionSetCount: number\r\nfrontend/src/api/subject.ts:17: trailing whitespace.\n+  resourceCount: number\r\nfrontend/src/api/subject.ts:18: trailing whitespace.\n+  createdAt: string\r\nfrontend/src/api/subject.ts:19: trailing whitespace.\n+  updatedAt: string\r\nfrontend/src/api/subject.ts:20: trailing whitespace.\n+}\r\nfrontend/src/api/subject.ts:21: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:32: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:33: trailing whitespace.\n+// 导出 CategoryVO 以供其他模块使用\r\nfrontend/src/api/subject.ts:34: trailing whitespace.\n+export type { CategoryVO }\r\nfrontend/src/api/subject.ts:35: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:36: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:37: trailing whitespace.\n+ * 查询所有学科\r\nfrontend/src/api/subject.ts:38: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:39: trailing whitespace.\n+export const getSubjects = () =>\r\nfrontend/src/api/subject.ts:40: trailing whitespace.\n+  get<SubjectVO[]>('/api/subjects')\r\nfrontend/src/api/subject.ts:41: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:42: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:43: trailing whitespace.\n+ * 查询学科详情\r\nfrontend/src/api/subject.ts:44: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:45: trailing whitespace.\n+export const getSubjectDetail = (id: number) =>\r\nfrontend/src/api/subject.ts:46: trailing whitespace.\n+  get<SubjectVO>(`/api/subjects/${id}`)\r\nfrontend/src/api/subject.ts:47: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:48: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:49: trailing whitespace.\n+ * 查询学科题库：该学科下全部题目（含答案/解析），供「学科中心 → 题库」整页展示\r\nfrontend/src/api/subject.ts:50: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:51: trailing whitespace.\n+export const getSubjectQuestions = (id: number) =>\r\nfrontend/src/api/subject.ts:52: trailing whitespace.\n+  get<QuestionDetailVO[]>(`/api/subjects/${id}/questions`)\r\nfrontend/src/api/subject.ts:53: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:54: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:55: trailing whitespace.\n+ * 创建学科\r\nfrontend/src/api/subject.ts:56: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:57: trailing whitespace.\n+export const createSubject = (data: CreateSubjectRequest) =>\r\nfrontend/src/api/subject.ts:58: trailing whitespace.\n+  post<SubjectVO>('/api/subjects', data)\r\nfrontend/src/api/subject.ts:59: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:60: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:61: trailing whitespace.\n+ * 更新学科\r\nfrontend/src/api/subject.ts:62: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:63: trailing whitespace.\n+export const updateSubject = (id: number, data: CreateSubjectRequest) =>\r\nfrontend/src/api/subject.ts:64: trailing whitespace.\n+  put<SubjectVO>(`/api/subjects/${id}`, data)\r\nfrontend/src/api/subject.ts:65: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:66: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:67: trailing whitespace.\n+ * 删除学科\r\nfrontend/src/api/subject.ts:68: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:69: trailing whitespace.\n+export const deleteSubject = (id: number) =>\r\nfrontend/src/api/subject.ts:70: trailing whitespace.\n+  del<void>(`/api/subjects/${id}`)\r\nfrontend/src/api/subject.ts:71: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:72: trailing whitespace.\n+/**\r\nfrontend/src/api/subject.ts:73: trailing whitespace.\n+ * 启用/禁用学科\r\nfrontend/src/api/subject.ts:74: trailing whitespace.\n+ */\r\nfrontend/src/api/subject.ts:81: trailing whitespace.\n+\r\nfrontend/src/api/subject.ts:82: trailing whitespace.\n+/**\r\nfrontend/src/api/subj",
+      "name": "Git 工作区差异"
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--cached",
+        "--check",
+        "--",
+        "frontend/src/components/QuestionPalette.vue",
+        "frontend/src/views/practice/PracticeView.vue",
+        "frontend/src/views/subject/SubjectDetailView.vue",
+        "frontend/src/views/subject/SubjectHomeView.vue",
+        "frontend/src/views/subject/SubjectQuestionsView.vue",
+        "frontend/src/api/subject.ts",
+        "frontend/src/tests/返回退出与标记.spec.ts",
+        "src/main/java/com/example/learning/question/repository/QuestionRepository.java",
+        "src/main/java/com/example/learning/subject/service/SubjectService.java",
+        "src/main/java/com/example/learning/subject/dto/SubjectVO.java",
+        "src/test/java/com/example/learning/subject/service/SubjectQuestionCountIntegrationTest.java",
+        "docs/API契约.md",
+        "docs/CHANGELOG.md",
+        ".impeccable/preview/navigation-feedback.mjs",
+        ".impeccable/review/navigation-feedback/practice-dark.png",
+        ".impeccable/review/navigation-feedback/verify.init.gradle",
+        ".impeccable/review/navigation-feedback/design-detection.json",
+        ".impeccable/review/navigation-feedback/markers-light.png",
+        ".impeccable/review/navigation-feedback/catalog-dark.png",
+        ".impeccable/review/navigation-feedback/subject-light.png",
+        ".impeccable/review/navigation-feedback/report-initial.json",
+        ".impeccable/review/navigation-feedback/questions-dark.png",
+        ".impeccable/review/navigation-feedback/Dockerfile.verify",
+        ".impeccable/review/navigation-feedback/markers-dark.png",
+        ".impeccable/review/navigation-feedback/check.mjs",
+        ".impeccable/review/navigation-feedback/practice-light.png",
+        ".impeccable/review/navigation-feedback/backend-tests.json",
+        ".impeccable/review/navigation-feedback/subject-dark.png",
+        ".impeccable/review/navigation-feedback/catalog-light.png",
+        ".impeccable/review/navigation-feedback/compose.verify.yml",
+        ".impeccable/review/navigation-feedback/verify-marked-contrast.mjs",
+        ".impeccable/review/navigation-feedback/answers-dark.png",
+        ".impeccable/review/navigation-feedback/marked-contrast.json",
+        ".impeccable/review/navigation-feedback/answers-light.png",
+        ".impeccable/review/navigation-feedback/questions-light.png",
+        ".impeccable/review/navigation-feedback/report.json",
+        ".impeccable/review/navigation-feedback/README.md"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 4.2,
+      "output": "",
+      "name": "Git 暂存区差异"
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/preview/navigation-feedback.mjs"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 32.7,
+      "output": "",
+      "name": "JavaScript 语法：.impeccable/preview/navigation-feedback.mjs"
+    },
+    {
+      "name": "语法：.impeccable/review/navigation-feedback/design-detection.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：.impeccable/review/navigation-feedback/report-initial.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/navigation-feedback/check.mjs"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 33.1,
+      "output": "",
+      "name": "JavaScript 语法：.impeccable/review/navigation-feedback/check.mjs"
+    },
+    {
+      "name": "语法：.impeccable/review/navigation-feedback/backend-tests.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "argv": [
+        "node",
+        "--check",
+        "/home/liuhan/StudyDir/MyLearningProgram/Learning/.impeccable/review/navigation-feedback/verify-marked-contrast.mjs"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 32.6,
+      "output": "",
+      "name": "JavaScript 语法：.impeccable/review/navigation-feedback/verify-marked-contrast.mjs"
+    },
+    {
+      "name": "语法：.impeccable/review/navigation-feedback/marked-contrast.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：.impeccable/review/navigation-feedback/report.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "lint",
+      "status": "skipped",
+      "output": "未配置 lint 任务"
+    },
+    {
+      "name": "类型检查",
+      "status": "skipped",
+      "output": "未配置 typecheck/type-check 任务"
+    },
+    {
+      "argv": [
+        "/home/liuhan/StudyDir/MyLearningProgram/Learning/frontend/node_modules/.bin/vitest",
+        "run",
+        "--maxWorkers=1",
+        "src/tests/返回退出与标记.spec.ts"
+      ],
+      "cwd": "/home/liuhan/StudyDir/MyLearningProgram/Learning/frontend",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_ms": 2911.5,
+      "output": "\n RUN  v4.1.10 /home/liuhan/StudyDir/MyLearningProgram/Learning/frontend\n\n\n Test Files  1 passed (1)\n      Tests  5 passed (5)\n   Start at  11:57:09\n   Duration  2.48s (transform 701ms, setup 0ms, import 1.64s, tests 121ms, environment 593ms)\n\n",
+      "name": "局部单元测试"
+    },
+    {
+      "name": "Java 检查",
+      "status": "skipped",
+      "output": "Wrapper 尚无离线缓存，系统构建工具不可用；不自动下载"
+    }
+  ],
+  "backend": {
+    "tests": 42,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "sourceSha256": "54c501ee1261e7ff1457556e8227b79b9e459b892a9447a8c04e9835a6cf59ef",
+    "testedAt": "2026-10-29T03:48:35.059053+00:00",
+    "isolatedDatabase": "learning_navigation_test",
+    "isolatedMigrationDatabase": "learning_navigation_migration_test",
+    "productionDatabaseUsed": false,
+    "suites": [
+      "com.example.learning.subject.service.SubjectServiceCoverTest",
+      "com.example.learning.document.upload.ImportUploadIntegrationTest",
+      "com.example.learning.questionset.service.QuestionSetServiceTest",
+      "com.example.learning.subject.service.SubjectQuestionCountIntegrationTest",
+      "com.example.learning.document.service.PublishImportServiceTest"
+    ]
+  },
+  "frontend": {
+    "tests": 112,
+    "files": 16,
+    "typecheckAndBuild": "passed"
+  },
+  "browser": {
+    "passed": 115,
+    "total": 115,
+    "accessibilityGroups": 12,
+    "violations": 0
+  },
+  "markedContrast": {
+    "checks": [
+      {
+        "name": "light current marked text uses red",
+        "pass": true,
+        "style": {
+          "color": "rgb(177, 60, 52)",
+          "background": "rgb(251, 240, 239)",
+          "flag": "rgb(177, 60, 52)",
+          "outline": "rgb(25, 104, 95)"
+        }
+      },
+      {
+        "name": "light marked text contrast",
+        "pass": true,
+        "contrast": 5.276415296932169
+      },
+      {
+        "name": "dark current marked text uses red",
+        "pass": true,
+        "style": {
+          "color": "rgb(224, 123, 114)",
+          "background": "rgb(58, 35, 33)",
+          "flag": "rgb(224, 123, 114)",
+          "outline": "rgb(59, 174, 156)"
+        }
+      },
+      {
+        "name": "dark marked text contrast",
+        "pass": true,
+        "contrast": 5.023721910174279
+      }
+    ]
+  },
+  "lineEndingAwareDiffCheck": {
+    "status": "passed",
+    "note": "Preserved pre-existing CRLF working files; CR is treated as part of CRLF and other trailing-space rules remain enabled. Only normalized semantic changes staged."
+  },
+  "outOfScopeChanged": [],
+  "preservedFiles": 1454,
+  "testedBackendSourceMatches": true
+}

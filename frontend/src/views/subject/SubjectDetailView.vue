@@ -2,9 +2,12 @@
   <LearningWorkspace :header="false" flush>
   <div class="subject-detail-view">
     <div class="detail-container">
+      <div class="subject-context-row">
+      <RouterLink to="/subjects" class="subject-back"><ArrowLeft :size="16" aria-hidden="true" />返回学科中心</RouterLink>
       <p v-if="subject" class="subject-context">{{ subject.name }}</p>
       <p v-else-if="loading" class="subject-context" role="status">加载学科…</p>
       <div v-else class="learning-error" role="alert">{{ subjectError }}<button type="button" class="learning-button is-outline" @click="fetchSubjectDetail">重新加载</button></div>
+      </div>
       <nav class="subject-section-nav" aria-label="当前学科功能">
         <RouterLink
           v-for="item in subjectNavigation"
@@ -27,7 +30,7 @@
 import { ref, computed, watch, provide } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { BookOpen, CircleX, History, ListChecks, MessageCircle, Shuffle } from 'lucide-vue-next'
+import { ArrowLeft, BookOpen, CircleX, History, ListChecks, MessageCircle, Shuffle } from 'lucide-vue-next'
 import LearningWorkspace from '@/components/LearningWorkspace.vue'
 import { getSubjectDetail } from '@/api/subject'
 import type { SubjectVO } from '@/api/subject'
@@ -96,12 +99,15 @@ watch(
 <style scoped>
 .subject-detail-view { min-height: calc(100svh - 77px); background: var(--bg-surface); }
 .detail-container { max-width: 1480px; margin-inline: auto; }
-.subject-context { margin: 0; padding: 24px 32px 8px; color: var(--text-700); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.subject-context-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 24px 32px 8px; }
+.subject-back { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; color: var(--primary-700); font-size: 13px; text-decoration: none; }
+.subject-back:hover { text-decoration: underline; text-underline-offset: 4px; }
+.subject-context { margin: 0; padding: 0; color: var(--text-700); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .subject-section-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 8px 20px 12px; border-bottom: 1px solid var(--border-200); }
 .subject-section-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 7px; font-size: 14px; line-height: 24px; color: var(--text-500); text-decoration: none; transition: color 160ms ease, background-color 160ms ease; }
 .subject-section-nav a:hover { color: var(--primary-700); background: var(--primary-50); }
 .subject-section-nav a.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 600; }
 .content-area { padding: 24px 32px 40px; min-width: 0; }
-@media (max-width: 1180px) { .subject-context { padding-inline: 24px; } .subject-section-nav { padding-inline: 12px; } .content-area { padding-inline: 24px; } }
-@media (max-width: 880px) { .subject-context { padding-inline: 18px; } .subject-section-nav { gap: 4px; padding-inline: 6px; } .content-area { padding: 20px 18px 36px; } }
+@media (max-width: 1180px) { .subject-context-row { padding-inline: 24px; } .subject-section-nav { padding-inline: 12px; } .content-area { padding-inline: 24px; } }
+@media (max-width: 880px) { .subject-context-row { padding-inline: 18px; } .subject-section-nav { gap: 4px; padding-inline: 6px; } .content-area { padding: 20px 18px 36px; } }
 </style>

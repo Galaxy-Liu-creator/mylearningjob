@@ -231,3 +231,8 @@ ImportUploadRecord = {
 `GET /api/subjects` 与 `GET /api/subjects/{id}` 返回的 `SubjectVO.questionCount` 按学科 ID 关联已发布的 `QUESTION_BANK` 导入任务，再通过 `stored_file_id = question.source_stored_file_id` 统计 `status=1` 的题目，与学科内套题列表口径一致。自选分类、共享分类或学科改名均不改变归属；未发布、归档任务与软删题目不计入。
 
 每次查询读取当前数据，发布和题目软删除后的下一次读取即反映变化。`resourceCount` 继续统计该学科 `PUBLISHED` 学习资源。前端“有练习题库 / 有学习资源”的学科数量根据这些计数判断。删除学科同时检查已发布的稳定来源题目及原分类关联，避免自选分类使关联题目漏检。
+
+
+### 9.1 套题数量
+
+`SubjectVO` 新增 `questionSetCount: number`。按当前学科 `PUBLISHED` 的 `QUESTION_BANK` 任务计数，且每套至少含一条 `status=1` 的题目；与学科套题列表过滤规则相同。未发布、归档、已删除及零题套题不计入。`questionCount` 继续返回全部这些套题内的启用题目总量。学科中心显示“1 套 · 共 38 道”，有练习题库的筛选按 `questionSetCount > 0` 判断。新增字段向后兼容，不新增数据库迁移。

@@ -13,6 +13,7 @@ export interface SubjectVO {
   sort: number
   status: number
   questionCount: number
+  questionSetCount: number
   resourceCount: number
   createdAt: string
   updatedAt: string

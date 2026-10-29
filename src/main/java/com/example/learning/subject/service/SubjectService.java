@@ -182,6 +182,7 @@ public class SubjectService {
                 subject.getSort(),
                 subject.getStatus(),
                 questionCount,
+                questionRepository.countPublishedSetsBySubjectId(subject.getId()),
                 resourceCount,
                 subject.getCreatedAt(),
                 subject.getUpdatedAt()

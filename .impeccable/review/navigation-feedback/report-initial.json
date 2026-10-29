@@ -1,0 +1,700 @@
+{
+  "checks": [
+    {
+      "name": "light catalog 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light catalog 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "light catalog 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "light catalog short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light catalog zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "light catalog accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "light subject 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light back link reachable 1024",
+      "pass": true
+    },
+    {
+      "name": "light subject 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "light back link reachable 1440",
+      "pass": true
+    },
+    {
+      "name": "light subject 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "light back link reachable 1920",
+      "pass": true
+    },
+    {
+      "name": "light subject short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light back link reachable short",
+      "pass": true
+    },
+    {
+      "name": "light subject zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "light back link reachable zoom200",
+      "pass": true
+    },
+    {
+      "name": "light subject accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "light questions 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light questions 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "light questions 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "light questions short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light questions zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "light questions accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "light answers 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light answer exit reachable 1024",
+      "pass": true
+    },
+    {
+      "name": "light answers 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "light answer exit reachable 1440",
+      "pass": true
+    },
+    {
+      "name": "light answers 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "light answer exit reachable 1920",
+      "pass": true
+    },
+    {
+      "name": "light answers short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light answer exit reachable short",
+      "pass": true
+    },
+    {
+      "name": "light answers zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "light answer exit reachable zoom200",
+      "pass": true
+    },
+    {
+      "name": "light answers accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "light practice 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light practice 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "light practice 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "light practice short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "light practice zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "light practice accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark catalog 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark catalog 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "dark catalog 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "dark catalog short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark catalog zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "dark catalog accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark subject 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark back link reachable 1024",
+      "pass": true
+    },
+    {
+      "name": "dark subject 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "dark back link reachable 1440",
+      "pass": true
+    },
+    {
+      "name": "dark subject 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "dark back link reachable 1920",
+      "pass": true
+    },
+    {
+      "name": "dark subject short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark back link reachable short",
+      "pass": true
+    },
+    {
+      "name": "dark subject zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "dark back link reachable zoom200",
+      "pass": true
+    },
+    {
+      "name": "dark subject accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark questions 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark questions 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "dark questions 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "dark questions short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark questions zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "dark questions accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark answers 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark answer exit reachable 1024",
+      "pass": true
+    },
+    {
+      "name": "dark answers 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "dark answer exit reachable 1440",
+      "pass": true
+    },
+    {
+      "name": "dark answers 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "dark answer exit reachable 1920",
+      "pass": true
+    },
+    {
+      "name": "dark answers short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark answer exit reachable short",
+      "pass": true
+    },
+    {
+      "name": "dark answers zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "dark answer exit reachable zoom200",
+      "pass": true
+    },
+    {
+      "name": "dark answers accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark practice 1024 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark practice 1440 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1440,
+        "width": 1440
+      }
+    },
+    {
+      "name": "dark practice 1920 fits",
+      "pass": true,
+      "detail": {
+        "doc": 1920,
+        "width": 1920
+      }
+    },
+    {
+      "name": "dark practice short fits",
+      "pass": true,
+      "detail": {
+        "doc": 1024,
+        "width": 1024
+      }
+    },
+    {
+      "name": "dark practice zoom200 fits",
+      "pass": true,
+      "detail": {
+        "doc": 720,
+        "width": 720
+      }
+    },
+    {
+      "name": "dark practice accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "direct subject entry returns to center",
+      "pass": true
+    },
+    {
+      "name": "catalog shows both set and question totals",
+      "pass": true
+    },
+    {
+      "name": "question library shows total sets and questions",
+      "pass": true
+    },
+    {
+      "name": "search summary follows matching sets",
+      "pass": true
+    },
+    {
+      "name": "answer exit returns to originating library",
+      "pass": true
+    },
+    {
+      "name": "answer exit clears review session without writes",
+      "pass": true
+    },
+    {
+      "name": "missing subject source exits to center",
+      "pass": true
+    },
+    {
+      "name": "light draft and marked use distinct colors",
+      "pass": true,
+      "detail": {
+        "draft": "rgb(122, 85, 22)",
+        "marked": "rgb(194, 72, 63)",
+        "red": "#C2483F"
+      }
+    },
+    {
+      "name": "light marked cell has red flag",
+      "pass": true
+    },
+    {
+      "name": "light current marked question remains visibly marked",
+      "pass": true
+    },
+    {
+      "name": "light drafted and marked meanings both remain",
+      "pass": true
+    },
+    {
+      "name": "light unmark restores gold unsaved state",
+      "pass": true
+    },
+    {
+      "name": "light marked current question accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "light practice exit still protects unfinished work",
+      "pass": true
+    },
+    {
+      "name": "light practice exit keeps original destination",
+      "pass": true
+    },
+    {
+      "name": "dark draft and marked use distinct colors",
+      "pass": true,
+      "detail": {
+        "draft": "rgb(122, 85, 22)",
+        "marked": "rgb(194, 72, 63)",
+        "red": "#C2483F"
+      }
+    },
+    {
+      "name": "dark marked cell has red flag",
+      "pass": true
+    },
+    {
+      "name": "dark current marked question remains visibly marked",
+      "pass": true
+    },
+    {
+      "name": "dark drafted and marked meanings both remain",
+      "pass": true
+    },
+    {
+      "name": "dark unmark restores gold unsaved state",
+      "pass": true
+    },
+    {
+      "name": "dark marked current question accessibility",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "dark practice exit still protects unfinished work",
+      "pass": true
+    },
+    {
+      "name": "dark practice exit keeps original destination",
+      "pass": true
+    },
+    {
+      "name": "full practice keeps exit and submit actions",
+      "pass": true
+    },
+    {
+      "name": "no browser runtime errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "light catalog",
+      "violations": []
+    },
+    {
+      "name": "light subject",
+      "violations": []
+    },
+    {
+      "name": "light questions",
+      "violations": []
+    },
+    {
+      "name": "light answers",
+      "violations": []
+    },
+    {
+      "name": "light practice",
+      "violations": []
+    },
+    {
+      "name": "dark catalog",
+      "violations": []
+    },
+    {
+      "name": "dark subject",
+      "violations": []
+    },
+    {
+      "name": "dark questions",
+      "violations": []
+    },
+    {
+      "name": "dark answers",
+      "violations": []
+    },
+    {
+      "name": "dark practice",
+      "violations": []
+    },
+    {
+      "name": "light marked current question",
+      "violations": []
+    },
+    {
+      "name": "dark marked current question",
+      "violations": []
+    }
+  ],
+  "errors": [],
+  "passed": 105,
+  "total": 105
+}

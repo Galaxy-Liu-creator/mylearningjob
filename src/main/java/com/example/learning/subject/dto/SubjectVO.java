@@ -13,6 +13,7 @@ public record SubjectVO(
         Integer sort,
         Integer status,
         Long questionCount,
+        Long questionSetCount,
         Long resourceCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt

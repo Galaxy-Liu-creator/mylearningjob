@@ -26,6 +26,7 @@ async function changePage(value: number) {
   listStart.value?.focus({ preventScroll: true })
 }
 const filtered = computed(() => sets.value.filter(set => set.name.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())))
+const questionTotal = computed(() => filtered.value.reduce((sum, set) => sum + set.questionCount, 0))
 const visible = computed(() => filtered.value.slice((page.value - 1) * size, page.value * size))
 const { pending, running, busy, error, launch, confirm, cancel } = useSetLaunch()
 let loadVersion = 0
@@ -60,6 +61,7 @@ function upload() { router.push({ path: '/import/upload', query: { subjectId: St
     <div v-if="loading" class="set-loading" role="status" aria-label="加载学科题库"><el-skeleton v-for="i in 3" :key="i" :rows="2" animated /></div>
     <div v-else-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="loadSets">重新加载</button></div>
     <template v-else>
+      <p class="set-overview" role="status">{{ filtered.length }} 套 · 共 {{ questionTotal }} 道</p>
       <ul v-if="visible.length" ref="listStart" tabindex="-1" class="set-list">
         <li v-for="set in visible" :key="set.taskId" class="set-row" :data-set-id="set.taskId">
           <div class="set-copy">
@@ -81,6 +83,7 @@ function upload() { router.push({ path: '/import/upload', query: { subjectId: St
 </template>
 
 <style scoped>
+.set-overview { margin: 0 0 16px; color: var(--text-500); font-size: 13px; font-variant-numeric: tabular-nums; }
 .learning-error { color: var(--text-900); }
 .subject-questions-view { min-width: 0; }
 .set-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }

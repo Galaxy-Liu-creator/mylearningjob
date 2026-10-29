@@ -340,7 +340,10 @@ onBeforeRouteLeave((to) => {
             <div class="paper-progress" role="progressbar" :aria-label="isAnswerReview ? '本次答案浏览进度' : '已保存答题进度'" :aria-valuenow="completedCount" :aria-valuemax="practiceStore.total" aria-valuemin="0"><span :style="{ width: `${progressPercent}%` }" /></div>
           </div>
           <div class="topbar-right">
-            <AppButton v-if="isAnswerReview && session.source?.setId" :loading="startingSet" size="sm" @click="startSetPracticeFromReview">开始本套练习</AppButton>
+            <template v-if="isAnswerReview">
+              <button type="button" class="exit-practice-btn" :disabled="busy" @click="requestExit()">退出查看</button>
+              <AppButton v-if="session.source?.setId" :loading="startingSet" size="sm" @click="startSetPracticeFromReview">开始本套练习</AppButton>
+            </template>
             <template v-else-if="!isAnswerReview">
               <button type="button" class="exit-practice-btn" :disabled="busy" @click="requestExit()">退出练习</button>
               <AppButton variant="gold" size="sm" :disabled="busy" data-testid="finish-practice" @click="requestFinish"><Send :size="15" aria-hidden="true" />交卷</AppButton>
@@ -672,8 +675,8 @@ html.dark .practice-page { --practice-danger: var(--danger-600); --practice-gold
 .question-no { color: var(--text-500); font-size: 13px; font-variant-numeric: tabular-nums; }
 .question-head :deep(.type-badge) { border-radius: 4px; height: 26px; padding: 0 10px; }
 .mark-btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 0 7px 10px; color: var(--text-500); font-size: 12px; }
-.mark-btn:hover, .mark-btn.is-marked { color: var(--accent-700); }
-.mark-btn.is-marked svg { fill: var(--accent-100); }
+.mark-btn:hover, .mark-btn.is-marked { color: var(--danger-600); }
+.mark-btn.is-marked svg { fill: var(--danger-50); }
 .question-content { color: var(--text-900); font-size: 24px; line-height: 1.75; font-weight: 700; letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .question-meta { margin-top: 10px; color: var(--text-500); font-size: 12px; }
 .options-list { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }

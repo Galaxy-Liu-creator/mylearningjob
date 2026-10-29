@@ -25,11 +25,11 @@ const activeFilter = ref('all')
 const filters = computed(() => [
   { id: 'all', label: '全部学科', count: subjects.value.length },
   { id: 'resources', label: '有学习资源', count: subjects.value.filter(s => s.resourceCount > 0).length },
-  { id: 'questions', label: '有练习题库', count: subjects.value.filter(s => s.questionCount > 0).length },
+  { id: 'questions', label: '有练习题库', count: subjects.value.filter(s => s.questionSetCount > 0).length },
 ])
 const visibleSubjects = computed(() => subjects.value.filter(subject => {
   const matchesText = `${subject.name} ${subject.description ?? ''}`.toLocaleLowerCase().includes(keyword.value.toLocaleLowerCase())
-  return matchesText && (activeFilter.value === 'all' || (activeFilter.value === 'resources' ? subject.resourceCount > 0 : subject.questionCount > 0))
+  return matchesText && (activeFilter.value === 'all' || (activeFilter.value === 'resources' ? subject.resourceCount > 0 : subject.questionSetCount > 0))
 }))
 const subjectIcon = (name: string) => {
   if (/网络|通信/.test(name)) return Network
@@ -298,10 +298,10 @@ onMounted(() => {
         </div>
         <div class="catalog-card-links">
           <RouterLink :to="`/subjects/${subject.id}/resources`" :aria-label="`${subject.name}学习资源，${subject.resourceCount}篇`">
-            <FileText :size="19" aria-hidden="true" /><strong>学习资源</strong><span>{{ subject.resourceCount.toLocaleString() }} 篇</span><ArrowRight :size="14" aria-hidden="true" />
+            <FileText :size="19" aria-hidden="true" /><div class="catalog-entry-copy"><strong>学习资源</strong><span>{{ subject.resourceCount.toLocaleString() }} 篇</span></div><ArrowRight :size="14" aria-hidden="true" />
           </RouterLink>
-          <RouterLink :to="`/subjects/${subject.id}/questions`" :aria-label="`${subject.name}题库，${subject.questionCount}题`">
-            <LayoutList :size="20" aria-hidden="true" /><strong>题库</strong><span>{{ subject.questionCount.toLocaleString() }} 题</span><ArrowRight :size="14" aria-hidden="true" />
+          <RouterLink :to="`/subjects/${subject.id}/questions`" :aria-label="`${subject.name}题库，${subject.questionSetCount}套，共${subject.questionCount}道`">
+            <LayoutList :size="20" aria-hidden="true" /><div class="catalog-entry-copy"><strong>题库</strong><span>{{ subject.questionSetCount.toLocaleString() }} 套 · 共 {{ subject.questionCount.toLocaleString() }} 道</span></div><ArrowRight :size="14" aria-hidden="true" />
           </RouterLink>
         </div>
       </article>
@@ -432,12 +432,13 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
 .catalog-card-copy h2 a { color: var(--text-900); text-decoration: none; }
 .catalog-card-copy h2 a:hover { color: var(--primary-700); }
 .catalog-card-copy p { color: var(--text-500); font-size: 13px; line-height: 1.8; }
-.catalog-card-links { display: grid; grid-template-columns: 1.1fr 1fr; border-top: 1px solid var(--border-200); margin-top: auto; padding-block: 12px; }
-.catalog-card-links a { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--primary-700); font-size: 12px; text-decoration: none; min-width: 0; padding-block: 2px; }
+.catalog-card-links { display: grid; grid-template-columns: 1fr 1.2fr; border-top: 1px solid var(--border-200); margin-top: auto; padding-block: 12px; }
+.catalog-card-links a { display: grid; grid-template-columns: 20px minmax(0, 1fr) 14px; align-items: center; gap: 5px; color: var(--primary-700); font-size: 12px; text-decoration: none; min-width: 0; padding-block: 2px; }
 .catalog-card-links a + a { border-left: 1px solid var(--border-200); margin-left: 12px; padding-left: 12px; }
 .catalog-card-links a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .catalog-card-links strong { font-weight: 500; white-space: nowrap; }
-.catalog-card-links span { color: var(--text-500); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.catalog-entry-copy { display: grid; gap: 3px; min-width: 0; }
+.catalog-card-links span { color: var(--text-500); font-variant-numeric: tabular-nums; line-height: 1.6; overflow-wrap: anywhere; }
 .catalog-card-links svg { flex-shrink: 0; }
 .catalog-skeleton { padding: 24px; min-height: 180px; }
 @media (max-width: 1380px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
