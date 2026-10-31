@@ -8,9 +8,9 @@ const route = useRoute()
 </script>
 
 <template>
-  <LearningWorkspace class="admin-scope">
-    <div class="admin-page-content" :class="{ 'admin-surface': route.name !== 'import-preview' }">
-      <LearningPageHeader v-if="route.name !== 'import-preview'" :title="String(route.meta.title || '管理后台')" />
+  <LearningWorkspace class="admin-scope" :flush="route.name === 'admin-categories'">
+    <div class="admin-page-content" :class="{ 'admin-surface': !['import-preview', 'admin-categories'].includes(String(route.name)), 'is-directory': route.name === 'admin-categories' }">
+      <LearningPageHeader v-if="!['import-preview', 'admin-categories'].includes(String(route.name))" :title="String(route.meta.title || '管理后台')" />
       <RouterView />
     </div>
   </LearningWorkspace>
@@ -70,6 +70,7 @@ const route = useRoute()
 
 <style scoped>
 .admin-page-content { min-width: 0; width: 100%; max-width: 1480px; margin-inline: auto; }
+.admin-page-content.is-directory { max-width: none; }
 .admin-breadcrumb { display: flex; align-items: center; gap: 10px; color: var(--text-500); font-size: 13px; margin-bottom: 24px; }
 .admin-breadcrumb strong { color: var(--text-900); font-weight: 600; }
 </style>

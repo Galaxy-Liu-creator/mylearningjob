@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, ChevronRight, Folder, FolderTree, ListChecks, Plus, Search } from 'lucide-vue-next'
 import CategoryDirectory from '@/components/CategoryDirectory.vue'
 import { getAdminWorkspace, type AdminWorkspaceSnapshot, type CourseCategories } from '@/api/adminWorkspace'
 import * as adminApi from '@/api/admin'
@@ -29,6 +29,12 @@ const selectedParentName = computed(() => {
   return selected.value.parentId === null ? '未归属课程' : findCategory(selected.value.parentId)?.name ?? '—'
 })
 const children = computed(() => selectedCourse.value?.chapters ?? selected.value?.children ?? [])
+const chapterCount = computed(() => {
+  const ids = new Set<number>()
+  const visit = (rows: CategoryVO[]) => rows.forEach(row => { ids.add(row.id); visit(row.children) })
+  workspace.value?.courses.forEach(course => visit(course.chapters))
+  return ids.size
+})
 function findDirectory(key: string, rows = [...courseNodes.value, ...unassignedNodes.value]): DirectoryNode | undefined {
   for (const row of rows) { if (row.key === key) return row; const child = findDirectory(key, row.children); if (child) return child }
 }
@@ -176,16 +182,31 @@ async function remove(row: CategoryVO) {
 <template>
   <div class="admin-categories" data-testid="admin-categories-page">
     <div v-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
-    <div class="toolbar-card"><el-input v-model="categorySearch" clearable placeholder="搜索分类名称" aria-label="搜索分类名称" style="max-width:420px" /><el-button type="primary" @click="openCreateRoot"><Plus :size="15" aria-hidden="true" />新增分类</el-button></div>
     <div class="category-workbench">
-      <section v-loading="loading" class="category-directory learning-panel" aria-labelledby="category-directory-title" :aria-busy="loading || saving">
-        <h2 id="category-directory-title">分类目录</h2>
-        <CategoryDirectory :nodes="courseNodes" :current-key="selectedKey" :query="categorySearch" label="课程与章节目录" @select="pickDirectory" />
-        <details v-if="unassignedNodes.length" class="unassigned-categories" open><summary>未归属课程的分类</summary><CategoryDirectory :nodes="unassignedNodes" :current-key="selectedKey" :query="categorySearch" label="未归属课程分类" @select="pickDirectory" /></details>
+      <section v-loading="loading" class="category-directory" aria-labelledby="category-directory-title" :aria-busy="loading || saving">
+        <header class="directory-heading"><h1 id="category-directory-title">分类目录</h1><button type="button" class="directory-create" aria-label="新增分类" title="新增分类" @click="openCreateRoot"><Plus :size="18" aria-hidden="true" /></button></header>
+        <div class="directory-body">
+          <el-input v-model="categorySearch" clearable placeholder="搜索课程或章节" aria-label="搜索课程或章节" class="directory-search"><template #prefix><Search :size="14" aria-hidden="true" /></template></el-input>
+          <div class="directory-caption"><span>课程与章节</span><span>{{ courseNodes.length }} 门课程</span></div>
+          <CategoryDirectory :nodes="courseNodes" :current-key="selectedKey" :query="categorySearch" label="课程与章节目录" @select="pickDirectory" />
+          <details v-if="unassignedNodes.length" class="unassigned-categories" open><summary>未归属课程的分类</summary><CategoryDirectory :nodes="unassignedNodes" :current-key="selectedKey" :query="categorySearch" label="未归属课程分类" @select="pickDirectory" /></details>
+        </div>
+        <footer class="directory-footer"><FolderTree :size="14" aria-hidden="true" /><span>{{ courseNodes.length }} 门课程 · {{ chapterCount }} 个章节</span></footer>
       </section>
       <div class="category-detail">
-        <section class="category-editor learning-panel" aria-labelledby="category-info-title"><h2 id="category-info-title">{{ selectedCourse ? '课程信息' : '章节信息' }}</h2><div v-if="selectedCourse" class="course-information"><h3>{{ selectedCourse.name }}</h3><p v-if="selectedCourse.description">{{ selectedCourse.description }}</p><dl><div><dt>已发布题目</dt><dd>{{ selectedCourse.questionCount }} 题</dd></div><div><dt>章节分类</dt><dd>{{ selectedCourse.chapters.length }} 个</dd></div></dl><RouterLink to="/subjects" class="learning-text-link">管理课程</RouterLink></div><form v-if="selected" @submit.prevent="saveInline"><div class="category-fields"><label>分类名称<input v-model="inlineForm.name" class="ea-input" :disabled="saving || loading" required /></label><label>上级分类<input class="ea-input" :value="selectedParentName" readonly /></label><label>排序序号<input v-model.number="inlineForm.sort" class="ea-input" type="number" min="0" max="999" :disabled="saving || loading" required /></label></div><div class="category-editor-actions"><p>关联题目 <strong>{{ selected.questionCount }}</strong></p><button type="submit" class="learning-button" :disabled="saving || loading">{{ saving ? '保存中…' : '保存修改' }}</button></div></form><p v-if="!selected && !selectedCourse" role="status">暂无分类</p></section>
-        <section v-if="selected || selectedCourse" class="category-children learning-panel" aria-labelledby="category-children-title"><div class="category-children-head"><h2 id="category-children-title">{{ selectedCourse ? '章节分类' : '下级分类' }}</h2><el-button v-if="selected && selected.parentId === null" link type="primary" @click="openCreateChild(selected)">新增章节</el-button><el-button v-if="selected" link type="danger" @click="remove(selected)">删除当前分类</el-button></div><el-table :data="children"><el-table-column prop="name" label="分类名称" min-width="140" /><el-table-column prop="questionCount" label="关联题目" width="110" /><el-table-column label="操作" width="150"><template #default="{ row }"><el-button link type="primary" @click="openEdit(row)">编辑</el-button><el-button link type="danger" @click="remove(row)">删除</el-button></template></el-table-column></el-table></section>
+        <header class="category-context"><nav aria-label="分类位置"><span>课程</span><ChevronRight :size="13" aria-hidden="true" /><button v-if="activeCourse" type="button" @click="pickDirectory(`course:${activeCourse.id}`)">{{ activeCourse.name }}</button><span v-else>未归属课程</span><template v-if="selected"><ChevronRight :size="13" aria-hidden="true" /><span class="current-category">{{ selected.name }}</span></template></nav><RouterLink to="/subjects" class="course-manage"><ArrowUpRight :size="15" aria-hidden="true" />管理课程</RouterLink></header>
+        <div class="category-main">
+          <section class="category-editor" aria-labelledby="category-info-title">
+            <template v-if="selectedCourse"><h2 id="category-info-title" class="course-title"><BookOpen :size="24" :stroke-width="1.6" aria-hidden="true" />{{ selectedCourse.name }}</h2><p v-if="selectedCourse.description" class="course-description">{{ selectedCourse.description }}</p><div class="course-summary"><span><ListChecks :size="15" aria-hidden="true" /><strong>{{ selectedCourse.questionCount }}</strong> 道已发布题目</span><span><Folder :size="15" aria-hidden="true" /><strong>{{ selectedCourse.chapters.length }}</strong> 个章节分类</span></div></template>
+            <template v-else-if="selected"><h2 id="category-info-title" class="course-title"><Folder :size="24" :stroke-width="1.6" aria-hidden="true" />{{ selected.name }}</h2><form @submit.prevent="saveInline"><div class="category-fields"><label>分类名称<input v-model="inlineForm.name" class="ea-input" :disabled="saving || loading" required /></label><label>上级分类<input class="ea-input" :value="selectedParentName" readonly /></label><label>排序序号<input v-model.number="inlineForm.sort" class="ea-input" type="number" min="0" max="999" :disabled="saving || loading" required /></label></div><div class="category-editor-actions"><p>关联题目 <strong>{{ selected.questionCount }}</strong> 题</p><button type="submit" class="learning-button" :disabled="saving || loading">{{ saving ? '保存中…' : '保存修改' }}</button></div></form></template>
+            <template v-else><h2 id="category-info-title">课程与章节</h2><p class="category-empty" role="status">{{ loading ? '正在加载目录…' : '暂无分类' }}</p></template>
+          </section>
+          <section v-if="selected || selectedCourse" class="category-children" aria-labelledby="category-children-title">
+            <div class="category-children-head"><h2 id="category-children-title">{{ selectedCourse ? '章节分类' : '下级分类' }}<span class="chapter-badge">{{ children.length }}</span></h2><div class="category-child-actions"><el-button v-if="selected && selected.parentId === null" link type="primary" @click="openCreateChild(selected)">新增章节</el-button><el-button v-if="selected" link type="danger" @click="remove(selected)">删除当前分类</el-button></div></div>
+            <div class="category-table-wrap"><table class="category-table"><thead><tr><th scope="col">分类名称</th><th scope="col">关联题目</th><th scope="col">操作</th></tr></thead><tbody><tr v-for="row in children" :key="row.id"><td><span class="chapter-name"><Folder :size="17" :stroke-width="1.6" aria-hidden="true" />{{ row.name }}</span></td><td>{{ row.questionCount }} <span>题</span></td><td><div class="chapter-actions"><el-button link type="primary" @click="openEdit(row)">编辑</el-button><el-button link type="danger" @click="remove(row)">删除</el-button></div></td></tr><tr v-if="!children.length"><td colspan="3" class="category-empty">暂无{{ selectedCourse ? '章节分类' : '下级分类' }}</td></tr></tbody></table></div>
+          </section>
+        </div>
+        <footer class="category-detail-footer"><span>{{ children.length }} 个{{ selectedCourse ? '章节' : '下级分类' }}<template v-if="selected || selectedCourse"> · {{ selectedCourse?.questionCount ?? selected?.questionCount }} 道题目</template></span><span>按分类排序展示</span></footer>
       </div>
     </div>
 
@@ -216,57 +237,26 @@ async function remove(row: CategoryVO) {
 </template>
 
 <style scoped>
-.admin-categories {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.toolbar-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 18px 20px;
-}
-
-.toolbar-tip {
-  font-size: 13px;
-  color: var(--text-500);
-}
-
-.table-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 16px;
-}
-.category-workbench { display: grid; grid-template-columns: minmax(220px, 28%) minmax(0, 1fr); gap: 20px; align-items: start; }
-.category-directory { min-width: 0; min-height: 320px; align-self: stretch; padding: 20px 12px; }
-.category-directory h2 { padding: 0 8px 16px; }
-.category-workbench h2 { font-size: 16px; margin: 0; }
-.category-detail { min-width: 0; display: grid; gap: 20px; }
-.category-editor, .category-children { padding: 22px; min-width: 0; }
-.category-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 100px; gap: 16px; margin-top: 22px; }
-.category-fields label { display: flex; flex-direction: column; gap: 9px; min-width: 0; font-size: 13px; }
-.category-fields input { min-width: 0; font-size: 14px; }
-.category-editor-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; font-size: 13px; }
-.category-editor-actions strong { display: block; font-size: 23px; margin-top: 4px; color: var(--text-900); }
-.category-children-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
-.category-children-head h2 { flex: 1; }
-@media (max-width: 1180px) { .category-workbench { grid-template-columns: 220px minmax(0,1fr); gap: 16px; } .category-fields { grid-template-columns: minmax(0,1fr); } }
-.unassigned-categories { border-top: 1px solid var(--border-200); margin-top: 20px; padding-top: 16px; font-size: 13px; }
-.unassigned-categories summary { cursor: pointer; margin-bottom: 10px; color: var(--text-500); }
-.course-information { margin-top: 22px; }
-.course-information h3 { color: var(--text-900); font-size: 19px; }
-.course-information p { margin-top: 12px; color: var(--text-500); font-size: 13px; line-height: 1.8; }
-.course-information dl { display: flex; gap: 32px; margin: 24px 0; }
-.course-information dt { color: var(--text-500); font-size: 12px; }
-.course-information dd { margin-top: 8px; font-size: 22px; font-weight: 600; }
-@media (max-width: 880px) { .category-workbench { grid-template-columns: minmax(0,1fr); } .category-directory { min-height: 0; } }
+.admin-categories { min-height:calc(100svh - 65px); background:var(--bg-surface); }
+.admin-categories > .learning-error { margin:0; border-radius:0; }
+.category-workbench { display:grid; grid-template-columns:260px minmax(0,1fr); min-height:calc(100svh - 65px); }
+.category-directory { min-width:0; display:flex; flex-direction:column; border-right:1px solid var(--border-200); }
+.directory-heading { min-height:78px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 20px; border-bottom:1px solid var(--border-200); }
+.directory-heading h1 { margin:0; color:var(--text-900); font-size:20px; line-height:1.5; font-weight:700; }
+.directory-create { display:grid; place-items:center; width:30px; height:32px; border-radius:6px; color:var(--primary-700); }.directory-create:hover { background:var(--primary-50); }
+.directory-body { flex:1; padding:20px 10px 28px; min-width:0; }.directory-search { padding-inline:4px; }.directory-search :deep(.el-input__wrapper) { min-height:36px; background:var(--bg-surface); box-shadow:0 0 0 1px var(--border-200) inset; border-radius:7px; font-size:12px; }.directory-search :deep(.el-input__wrapper.is-focus) { box-shadow:0 0 0 1px var(--primary-600) inset; }.directory-search :deep(.el-input__inner) { color:var(--text-900); }.directory-search :deep(.el-input__inner::placeholder) { color:var(--text-500); }
+.directory-caption { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--text-500); font-size:11px; padding:14px 10px 6px; line-height:1.5; }
+.unassigned-categories { border-top:1px solid var(--border-200); margin-top:20px; padding-top:16px; font-size:13px; }.unassigned-categories summary { cursor:pointer; margin:0 8px 10px; color:var(--text-500); }
+.directory-footer, .category-detail-footer { display:flex; align-items:center; gap:8px; min-height:60px; padding:16px 20px; border-top:1px solid var(--border-200); color:var(--text-500); font-size:12px; line-height:1.7; }.directory-footer { margin-top:auto; }.directory-footer svg { flex-shrink:0; }
+.category-detail { display:flex; flex-direction:column; min-width:0; }.category-context { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; min-height:78px; padding:20px 36px; border-bottom:1px solid var(--border-200); font-size:12px; }.category-context nav { display:flex; align-items:center; flex-wrap:wrap; gap:10px; min-width:0; color:var(--text-500); }.category-context nav button { color:var(--text-700); font-size:inherit; overflow-wrap:anywhere; text-align:left; }.category-context nav button:hover { color:var(--primary-700); }.current-category { color:var(--text-900); overflow-wrap:anywhere; }
+.course-manage { display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--primary-700); text-decoration:none; white-space:nowrap; }
+.category-main { flex:1; padding:32px 36px; min-width:0; }.category-editor { padding-bottom:24px; border-bottom:1px solid var(--border-200); }.course-title { display:flex; align-items:flex-start; gap:16px; margin:0; color:var(--text-900); font-size:24px; line-height:1.5; font-weight:700; overflow-wrap:anywhere; }.course-title svg { color:var(--primary-700); flex-shrink:0; margin-top:6px; }
+.course-description { max-width:58ch; margin-top:18px; color:var(--text-500); font-size:14px; line-height:1.8; white-space:pre-line; overflow-wrap:anywhere; }
+.course-summary { display:flex; align-items:center; flex-wrap:wrap; gap:16px 20px; margin-top:16px; color:var(--text-500); font-size:13px; }.course-summary > span { display:inline-flex; align-items:center; gap:7px; }.course-summary > span + span { border-left:1px solid var(--border-200); padding-left:20px; }.course-summary strong { color:var(--text-900); font-weight:600; }
+.category-children { padding-top:20px; }.category-children-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:18px; }.category-children-head h2 { display:flex; align-items:center; gap:10px; margin:0; color:var(--text-900); font-size:15px; }.chapter-badge { display:inline-flex; align-items:center; justify-content:center; min-width:22px; min-height:20px; padding:0 5px; border:1px solid var(--border-200); border-radius:5px; background:var(--bg-page); color:var(--text-500); font-size:11px; font-weight:400; }.category-child-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.category-table-wrap { overflow-x:auto; }.category-table { width:100%; text-align:left; border-collapse:collapse; font-size:13px; }.category-table th { padding:12px 10px; border-bottom:1px solid var(--border-200); color:var(--text-500); font-size:12px; font-weight:400; }.category-table th:nth-child(2) { width:120px; }.category-table th:last-child { width:120px; text-align:right; }.category-table td { padding:20px 10px; border-bottom:1px solid var(--border-200); color:var(--text-700); }.category-table tbody tr:last-child td { border-bottom:0; }.category-table td:nth-child(2) { font-variant-numeric:tabular-nums; white-space:nowrap; }.category-table td:nth-child(2) > span { color:var(--text-500); }.chapter-name { display:flex; align-items:center; gap:10px; color:var(--text-900); overflow-wrap:anywhere; }.chapter-name svg { color:var(--workspace-gold); flex-shrink:0; }.chapter-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; }.chapter-actions :deep(.el-button + .el-button) { margin-left:0; }
+.category-fields { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 100px; gap:16px; margin-top:24px; }.category-fields label { display:flex; flex-direction:column; gap:9px; min-width:0; font-size:13px; }.category-fields input { min-width:0; font-size:14px; }.category-editor-actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:24px; font-size:13px; }.category-editor-actions strong { color:var(--text-900); }.category-empty { color:var(--text-500); font-size:13px; padding-block:24px; }.category-table td.category-empty { text-align:center; color:var(--text-500); }
+.category-detail-footer { justify-content:space-between; flex-wrap:wrap; padding-inline:36px; margin-top:auto; }
+@media (max-width:1180px) { .category-workbench { grid-template-columns:236px minmax(0,1fr); }.category-context, .category-main, .category-detail-footer { padding-inline:24px; }.category-fields { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:900px) { .category-workbench { grid-template-columns:minmax(0,1fr); }.category-directory { border-right:0; border-bottom:1px solid var(--border-200); }.directory-body { padding-bottom:20px; }.category-directory :deep(.category-folder-tree) { max-height:260px; overflow:auto; }.directory-footer { min-height:44px; }.category-main { min-height:360px; }.category-detail-footer { gap:12px; } }
 </style>
