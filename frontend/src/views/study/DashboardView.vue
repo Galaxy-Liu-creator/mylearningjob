@@ -10,6 +10,7 @@ import * as studyApi from '@/api/study'
 import EChart from '@/components/EChart.vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import SkeletonList from '@/components/SkeletonList.vue'
+import StudyCalendar from '@/components/StudyCalendar.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { usePreferenceStore } from '@/stores/preference'
 import { cssVar } from '@/utils/theme'
@@ -41,16 +42,6 @@ const daily = computed(() => {
     day.setDate(day.getDate() - (period.value - index - 1))
     const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
     return byDate.get(key) ?? { date: key, count: 0, correct: 0 }
-  })
-})
-const calendarDays = computed(() => {
-  const byDate = new Map((stats.value?.daily ?? []).map(day => [day.date, day.count]))
-  return Array.from({ length: 91 }, (_, index) => {
-    const day = new Date(now.value)
-    day.setDate(day.getDate() - (90 - index))
-    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-    const count = byDate.get(key) ?? 0
-    return { key, count, level: count === 0 ? 0 : count < 5 ? 1 : count < 15 ? 2 : count < 30 ? 3 : 4 }
   })
 })
 const dailyOption = computed<EChartsCoreOption>(() => {
@@ -145,10 +136,9 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
       <div class="dashboard-grid">
         <div class="dashboard-main">
           <section class="learning-panel calendar-panel" aria-labelledby="calendar-heading">
-            <h2 id="calendar-heading" class="learning-section-title"><CalendarDays :size="19" aria-hidden="true" />学习日历</h2>
-            <div v-if="stats" class="activity-calendar" role="img" aria-label="最近91天学习强度，深色表示答题较多。具体答题量可在学习活动明细查看。"><span v-for="(day, index) in calendarDays" :key="day.key" :data-level="day.level" :title="`第 ${index + 1} 天：${day.count} 题`" /></div>
-            <p v-else class="dashboard-empty">学习活动加载失败</p>
-            <div class="calendar-legend" aria-hidden="true"><span>较少</span><i v-for="level in [0,1,2,3,4]" :key="level" :data-level="level" /><span>较多</span></div>
+            <!-- Preserve the original heatmap's intrinsic footprint; the new views share that exact space. -->
+            <div class="calendar-footprint" aria-hidden="true"><div class="calendar-footprint-title" /><div class="calendar-footprint-grid"><i v-for="column in 13" :key="column" /></div><div class="calendar-footprint-legend" /></div>
+            <StudyCalendar :daily="stats?.daily ?? null" :today="now" />
           </section>
           <section class="learning-panel activity-panel" aria-labelledby="activity-heading">
             <div class="panel-heading">
@@ -296,16 +286,14 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 .dashboard-main > section { min-width: 0; margin: 0; padding: 22px; background: var(--bg-surface); border: 1px solid var(--border-200); border-radius: 10px; }
 .dashboard-main .daily-goal { padding: 22px; flex-wrap: wrap; }
 .dashboard-main .recent-list { border: 0; }
-.calendar-panel h2 { margin-bottom: 26px; }
-.activity-calendar { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(13, 1fr); gap: 5px; max-width: 380px; margin-inline: auto; }
-.activity-calendar span { aspect-ratio: 1; border-radius: 3px; }
-.activity-calendar span, .calendar-legend i { background: var(--primary-50); }
-[data-level='1'] { background: color-mix(in srgb, var(--primary-600) 25%, var(--bg-surface)) !important; }
-[data-level='2'] { background: color-mix(in srgb, var(--primary-600) 50%, var(--bg-surface)) !important; }
-[data-level='3'] { background: color-mix(in srgb, var(--primary-600) 75%, var(--bg-surface)) !important; }
-[data-level='4'] { background: var(--primary-600) !important; }
-.calendar-legend { display: flex; justify-content: flex-end; align-items: center; gap: 5px; margin-top: 16px; font-size: 12px; color: var(--text-500); }
-.calendar-legend i { width: 11px; height: 11px; border-radius: 2px; }
+/* The footprint retains the previous title, 13×7 cells and legend dimensions at every width. */
+.calendar-panel { position:relative; --calendar-inset:22px; }
+.calendar-footprint { visibility:hidden; pointer-events:none; }
+.calendar-footprint-title { font-size:16px; height:1.6em; margin-bottom:26px; }
+.calendar-footprint-grid { display:grid; grid-template-columns:repeat(13,1fr); grid-template-rows:repeat(7,1fr); gap:5px; max-width:380px; margin-inline:auto; }
+.calendar-footprint-grid i { aspect-ratio:1; }
+.calendar-footprint-legend { height:26px; margin-top:16px; }
+@media (max-width:1180px) { .calendar-panel { --calendar-inset:18px; } }
 .dashboard-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 22px; background: var(--bg-surface); }
 .dashboard-side .stat-review { border: 0; padding: 0; }
 .dashboard-side .wrong-count-link { margin: 0; padding: 14px 0; border-top: 0; }
