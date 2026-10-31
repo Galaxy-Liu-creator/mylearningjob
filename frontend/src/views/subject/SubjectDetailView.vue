@@ -48,10 +48,10 @@ const subjectId = computed(() => Number(route.params.subjectId))
 const subjectNavigation = computed(() => [
   { to: `/subjects/${subjectId.value}/resources`, label: '学习资源', icon: BookOpen },
   { to: `/subjects/${subjectId.value}/questions`, label: '题库', icon: ListChecks },
-  { to: `/subjects/${subjectId.value}/assistant`, label: 'AI 助教', icon: MessageCircle },
   { to: `/subjects/${subjectId.value}/practice`, label: '随机练习', icon: Shuffle },
-  { to: `/subjects/${subjectId.value}/wrong-book`, label: '学科错题', icon: CircleX },
-  { to: `/subjects/${subjectId.value}/records`, label: '学科记录', icon: History },
+  { to: `/subjects/${subjectId.value}/wrong-book`, label: '错题本', icon: CircleX },
+  { to: `/subjects/${subjectId.value}/records`, label: '学习记录', icon: History },
+  { to: `/subjects/${subjectId.value}/assistant`, label: 'AI 助教', icon: MessageCircle },
 ])
 // 资源详情页归「学习资源」菜单项；套题浏览页归「题库」菜单项，保持其高亮
 const activeMenu = computed(() => {
@@ -97,7 +97,7 @@ watch(
 </script>
 
 <style scoped>
-.subject-detail-view { min-height: calc(100svh - 77px); background: var(--bg-surface); }
+.subject-detail-view { min-height: calc(100svh - 77px); background: transparent; }
 .detail-container { max-width: 1480px; margin-inline: auto; }
 .subject-context-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 24px 32px 8px; }
 .subject-back { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; color: var(--primary-700); font-size: 13px; text-decoration: none; }
@@ -106,7 +106,7 @@ watch(
 .subject-section-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 8px 20px 12px; border-bottom: 1px solid var(--border-200); }
 .subject-section-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 7px; font-size: 14px; line-height: 24px; color: var(--text-500); text-decoration: none; transition: color 160ms ease, background-color 160ms ease; }
 .subject-section-nav a:hover { color: var(--primary-700); background: var(--primary-50); }
-.subject-section-nav a.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 600; }
+.subject-section-nav a.is-active { color: var(--primary-700); background: transparent; box-shadow: inset 0 -2px var(--primary-600); border-radius: 0; font-weight: 600; }
 .content-area { padding: 24px 32px 40px; min-width: 0; }
 @media (max-width: 1180px) { .subject-context-row { padding-inline: 24px; } .subject-section-nav { padding-inline: 12px; } .content-area { padding-inline: 24px; } }
 @media (max-width: 880px) { .subject-context-row { padding-inline: 18px; } .subject-section-nav { gap: 4px; padding-inline: 6px; } .content-area { padding: 20px 18px 36px; } }

@@ -14,6 +14,7 @@ const props = withDefaults(
 
 const el = ref<HTMLDivElement | null>(null)
 let chart: ReturnType<typeof echarts.init> | null = null
+let resizeObserver: ResizeObserver | undefined
 
 function render() {
   if (!el.value) return
@@ -30,6 +31,10 @@ function onResize() {
 onMounted(() => {
   render()
   window.addEventListener('resize', onResize)
+  if (el.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(onResize)
+    resizeObserver.observe(el.value)
+  }
 })
 
 watch(
@@ -40,6 +45,7 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
+  resizeObserver?.disconnect()
   chart?.dispose()
   chart = null
 })

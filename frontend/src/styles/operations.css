@@ -46,3 +46,10 @@ body:has(.admin-page-content.admin-surface,.assistant-view,.subject-practice-vie
 .admin-page-content.admin-surface .learning-pagination { padding-top:0; }
 html.dark .operations-drawer .el-radio-button__original-radio:checked + .el-radio-button__inner { color:var(--ink-900); }
 body:has(.admin-surface,.assistant-view,.subject-practice-view) .el-popper { --el-bg-color-overlay:var(--bg-surface); --el-bg-color:var(--bg-surface); --el-fill-color-blank:var(--bg-surface); --el-text-color-regular:var(--text-700); --el-text-color-secondary:var(--text-700); --el-text-color-placeholder:var(--text-700); --el-border-color-light:var(--border-200); background:var(--bg-surface); color:var(--text-700); }
+
+/* V3 table workbenches have a single quiet boundary. */
+.admin-page-content.admin-surface .table-card { border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); }
+.admin-page-content.admin-surface .table-card .pager-row { padding: 18px; }
+.admin-page-content.admin-surface .el-table th.el-table__cell { background: var(--primary-50); }
+.admin-page-content.admin-surface .el-table td.el-table__cell { padding-block: 13px; }
+.admin-page-content.admin-surface .filter-row { align-items: center; }

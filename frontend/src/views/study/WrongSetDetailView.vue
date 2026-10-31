@@ -158,7 +158,7 @@ async function remove(item: WrongQuestionVO) {
         <article v-for="item in visibleRecords" :key="item.id" :id="`wrong-question-${item.questionId}`" tabindex="-1" class="revision-question learning-panel" :data-question-id="item.questionId">
           <header class="revision-question-head">
             <div class="revision-question-badges"><QuestionTypeBadge :type="item.type" /><span>{{ item.categoryName }}</span></div>
-            <span>错误 <strong class="wrong-frequency">{{ item.wrongCount }}</strong> 次 · <time :datetime="item.lastWrongAt">{{ item.lastWrongAt.slice(0, 10) }}</time></span>
+            <span>错误 <strong class="wrong-frequency">{{ item.wrongCount }}</strong> 次</span>
           </header>
           <p v-if="!details[item.questionId]?.data" class="revision-question-content">{{ item.content }}</p>
           <SkeletonList v-if="details[item.questionId]?.loading" role="status" variant="row" :rows="1" />

@@ -64,7 +64,7 @@ const cards = computed<Card[]>(() =>
         </span>
         <span class="set-main">
           <span class="set-name">{{ c.name }}</span>
-          <span class="set-sub">{{ c.sub }}<template v-if="c.time"> · {{ c.time }}</template></span>
+          <span class="set-sub">{{ c.sub }}</span>
         </span>
         <span class="set-metric" :class="`is-${c.metricTone}`">{{ c.metric }}</span>
         <ChevronRight class="set-arrow" :size="18" :stroke-width="2" aria-hidden="true" />

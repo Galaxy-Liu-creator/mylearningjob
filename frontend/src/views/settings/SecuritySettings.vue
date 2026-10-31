@@ -409,7 +409,7 @@ async function deleteAccount() {
       <p v-if="logsLoading" class="security-empty" role="status">加载中…</p>
       <div v-else-if="logsError" class="learning-error" role="alert"><span>登录记录加载失败。</span><button type="button" class="learning-button is-outline" data-testid="login-logs-retry" @click="loadLogs">重新加载</button></div>
       <p v-else-if="!loginLogs.length" class="security-empty">暂无登录记录</p>
-      <div v-else class="security-logs-wrap learning-panel"><table class="security-logs"><caption class="security-sr-only">最近五次登录记录</caption><thead><tr><th scope="col">登录时间</th><th scope="col">IP 地址</th><th scope="col">设备</th></tr></thead><tbody><tr v-for="log in loginLogs" :key="log.id"><td><time :datetime="log.createdAt">{{ log.createdAt.replace('T', ' ') }}</time></td><td>{{ log.ip ?? '—' }}</td><td :title="log.userAgent ?? undefined">{{ summarizeUa(log.userAgent) }}</td></tr></tbody></table></div>
+      <div v-else class="security-logs-wrap learning-panel"><table class="security-logs"><caption class="security-sr-only">最近五次登录记录</caption><thead><tr><th scope="col">IP 地址</th><th scope="col">设备</th></tr></thead><tbody><tr v-for="log in loginLogs" :key="log.id"><td>{{ log.ip ?? '—' }}</td><td :title="log.userAgent ?? undefined">{{ summarizeUa(log.userAgent) }}</td></tr></tbody></table></div>
     </section>
     <section class="security-section security-danger" aria-labelledby="delete-account-heading"><div><h2 id="delete-account-heading">注销账号</h2><p>注销后账号不可恢复，学习数据不再可访问。</p><p v-if="deleteError" class="security-form-error" role="alert">{{ deleteError }}</p></div><AppButton variant="danger" :loading="deleting" data-testid="account-delete" @click="deleteAccount">注销账号</AppButton></section>
   </div>

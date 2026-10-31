@@ -6,7 +6,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Dices, Search } from 'lucide-vue-next'
 import AppButton from '@/components/AppButton.vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
-import SetRandomPracticeModal from '@/components/SetRandomPracticeModal.vue'
+import SetRandomPracticeConfig from '@/components/SetRandomPracticeConfig.vue'
 import { getSetQuestions } from '@/api/question'
 import { getSubjectSets } from '@/api/subject'
 import { usePracticeStore } from '@/stores/practice'
@@ -53,7 +53,7 @@ async function loadSets() {
   loadError.value = ''
   try {
     sets.value = await getSubjectSets(subjectId.value)
-    const target = sets.value.find((item) => item.taskId === Number(route.query.setId))
+    const target = sets.value.find((item) => item.taskId === Number(route.query.setId)) ?? sets.value[0]
     if (target) void openConfig(target)
   } catch (cause) {
     loadError.value = cause instanceof Error ? cause.message : '读取套题失败'
@@ -124,9 +124,6 @@ function goQuestionBank() {
   router.push(`/subjects/${subjectId.value}/questions`)
 }
 
-function formatDate(iso: string) {
-  return iso ? iso.slice(0, 10) : ''
-}
 </script>
 
 <template>
@@ -135,9 +132,11 @@ function formatDate(iso: string) {
     <div class="random-toolbar"><label class="learning-field"><Search :size="18" aria-hidden="true" /><input v-model="search" aria-label="搜索套题" placeholder="搜索套题" type="search" /></label><AppButton variant="secondary" @click="goQuestionBank">题库</AppButton></div>
     <el-skeleton v-if="loading" :rows="6" animated aria-label="加载套题" />
     <div v-else-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="loadSets">重新加载</button></div>
-    <ul v-else-if="visible.length" class="random-list"><li v-for="set in visible" :key="set.taskId"><div><h2>{{ set.name }}</h2><p>{{ set.questionCount }} 题 · {{ formatDate(set.createdAt) }}</p></div><AppButton variant="secondary" :disabled="starting" @click="openConfig(set)"><Dices :size="16" aria-hidden="true" />配置练习</AppButton></li></ul>
-    <p v-else class="random-empty" role="status">{{ search.trim() ? '未找到匹配套题' : '暂无可练习套题' }}</p>
-    <SetRandomPracticeModal :open="modalOpen" :set="selectedSet" :type-counts="typeCounts" :loading="typeCountsLoading" :starting="starting" @close="closeConfig" @start="startRandom" />
+    <div v-else-if="sets.length" class="random-workbench">
+      <section class="random-setup learning-panel" aria-labelledby="random-setup-title"><h2 id="random-setup-title">选择练习范围</h2><label class="random-set-label" for="random-set">套题<select id="random-set" :value="selectedSet?.taskId ?? ''" :disabled="starting" @change="openConfig(sets.find(item => item.taskId === Number(($event.target as HTMLSelectElement).value))!)"><option disabled value="">选择套题</option><option v-for="set in sets" :key="set.taskId" :value="set.taskId">{{ set.name }}</option></select></label><SetRandomPracticeConfig v-if="modalOpen" :open="modalOpen" :set="selectedSet" :type-counts="typeCounts" :loading="typeCountsLoading" :starting="starting" @close="closeConfig" @start="startRandom" /><p v-else role="status" class="random-empty">从右侧选择套题，配置练习题型与题量。</p></section>
+      <aside class="random-catalog learning-panel" aria-labelledby="random-catalog-title"><h2 id="random-catalog-title">可练习套题</h2><ul v-if="visible.length" class="random-list"><li v-for="set in visible" :key="set.taskId"><button type="button" :disabled="starting" :aria-pressed="selectedSet?.taskId === set.taskId" @click="openConfig(set)"><span>{{ set.name }}</span><small>{{ set.questionCount }} 题</small></button></li></ul><p v-else class="random-empty" role="status">未找到匹配套题</p></aside>
+    </div>
+    <p v-else class="random-empty" role="status">暂无可练习套题</p>
   </div>
 </template>
 <style scoped>
@@ -151,4 +150,14 @@ function formatDate(iso: string) {
 .random-list p { margin:10px 0 0; font-size:13px; color:var(--text-500); }
 .random-empty { padding:56px 0; text-align:center; color:var(--text-500); }
 .learning-error { color:var(--text-900); }
+.random-workbench { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(240px,1fr); gap: 20px; align-items: start; }
+.random-setup, .random-catalog { min-width: 0; padding: 24px; }
+.random-workbench h2 { font-size: 16px; margin-bottom: 20px; }
+.random-set-label { display: flex; flex-direction: column; gap: 9px; font-size: 13px; margin-bottom: 24px; }
+.random-set-label select { min-height: 44px; max-width: 100%; padding: 10px 12px; border: 1px solid var(--border-200); border-radius: 7px; color: var(--text-900); background: var(--bg-surface); font-size: 14px; }
+.random-list li { padding: 0; }
+.random-list button { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 18px 10px; width: 100%; color: var(--text-700); font-size: 14px; overflow-wrap: anywhere; }
+.random-list button[aria-pressed='true'] { color: var(--primary-700); background: var(--primary-50); }
+.random-list button small { font-size: 12px; color: var(--text-500); }
+@media (max-width: 1100px) { .random-workbench { grid-template-columns: minmax(0,1fr); } }
 </style>

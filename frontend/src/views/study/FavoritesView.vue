@@ -104,23 +104,25 @@ async function remove(item: FavoriteItemVO) {
   <div class="learning-page favorites-page" data-testid="favorites-page" :data-state="loading ? 'loading' : loadError ? 'error' : filtered.length ? 'ready' : 'empty'">
     <LearningPageHeader title="我的收藏" />
     <form class="favorites-filters" role="search" aria-label="筛选本页收藏" @submit.prevent="keyword = searchInput.trim()">
+      <label class="learning-field favorites-search">
+        <Search :size="19" aria-hidden="true" />
+        <input v-model="searchInput" type="search" aria-label="搜索本页收藏题目" placeholder="搜索本页题目" :disabled="loading || loadError" />
+      </label>
       <label class="favorites-select">
-        <span>本页分类</span>
+        <span class="visually-hidden">本页分类</span>
         <select v-model="category" aria-label="本页分类" :disabled="loading || loadError">
           <option value="">全部分类</option><option v-for="name in categories" :key="name" :value="name">{{ name }}</option>
         </select>
       </label>
       <label class="favorites-select">
-        <span>本页题型</span>
+        <span class="visually-hidden">本页题型</span>
         <select v-model="questionType" aria-label="本页题型" :disabled="loading || loadError">
           <option value="">全部题型</option><option value="SINGLE">单选题</option><option value="MULTIPLE">多选题</option><option value="JUDGE">判断题</option><option value="ESSAY">大题</option>
         </select>
       </label>
-      <label class="learning-field favorites-search">
-        <Search :size="19" aria-hidden="true" />
-        <input v-model="searchInput" type="search" aria-label="搜索本页收藏题目" placeholder="搜索本页题目" :disabled="loading || loadError" />
-      </label>
+
       <button type="submit" class="learning-button" :disabled="loading || loadError">搜索</button>
+        <button type="button" :aria-label="newestFirst ? '收藏顺序：从新到旧，点击切换' : '收藏顺序：从旧到新，点击切换'" data-testid="favorites-sort" @click="newestFirst = !newestFirst">收藏顺序<ArrowDownUp :size="13" aria-hidden="true" /></button>
     </form>
     <div v-if="hasFilter" class="favorites-filter-result">
       <output>{{ filtered.length }} 题</output>
@@ -137,7 +139,7 @@ async function remove(item: FavoriteItemVO) {
     <template v-else>
       <div class="favorites-list-heading">
         <span>题目</span>
-        <button type="button" :aria-label="newestFirst ? '收藏时间：从新到旧，点击切换' : '收藏时间：从旧到新，点击切换'" data-testid="favorites-sort" @click="newestFirst = !newestFirst">收藏时间<ArrowDownUp :size="13" aria-hidden="true" /></button>
+
         <span>操作</span>
       </div>
       <ul class="favorites-list">
@@ -147,7 +149,7 @@ async function remove(item: FavoriteItemVO) {
               <div class="favorite-meta"><QuestionTypeBadge :type="item.type" /><span>{{ item.categoryName }}</span></div>
               <p>{{ item.content }}</p>
             </div>
-            <time :datetime="item.createdAt" class="favorite-time"><span>{{ item.createdAt.slice(0, 10) }}</span><span>{{ item.createdAt.replace('T', ' ').slice(11, 16) }}</span></time>
+
             <div class="favorite-actions">
               <button type="button" class="learning-button is-outline" :aria-expanded="expandedId === item.questionId" :aria-controls="`favorite-detail-${item.id}`" data-testid="favorite-view" @click="view(item)">{{ expandedId === item.questionId ? '收起' : '查看题目' }}</button>
               <button type="button" class="favorite-remove" :disabled="busyId !== null" data-testid="favorite-remove" @click="remove(item)"><Star :size="18" fill="currentColor" aria-hidden="true" />{{ busyId === item.questionId ? '处理中…' : '取消收藏' }}</button>
@@ -184,15 +186,16 @@ async function remove(item: FavoriteItemVO) {
 
 <style scoped>
 .favorites-page { max-width: 1280px; }
-.favorites-filters { display: grid; grid-template-columns: minmax(140px, .8fr) minmax(140px, .8fr) minmax(180px, 1.6fr) auto; align-items: end; gap: 12px; margin-bottom: 22px; }
+.favorites-filters { display: grid; grid-template-columns: minmax(200px, 1.5fr) minmax(120px, .7fr) minmax(120px, .7fr) auto auto; align-items: center; gap: 12px; margin-bottom: 22px; }
 .favorites-select { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: var(--text-700); font-size: 12px; }
 .favorites-select select { min-width: 0; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border-200); border-radius: 7px; color: var(--text-700); background: var(--bg-surface); font: 14px var(--font-body); cursor: pointer; }
 .favorites-select select:disabled { opacity: .6; cursor: wait; }
 .favorites-filters .learning-button { min-height: 44px; }
 .favorites-filter-result { display: flex; align-items: center; gap: 16px; margin: -8px 0 18px; color: var(--text-500); font-size: 12px; }
 .favorites-filter-result button { display: inline-flex; align-items: center; gap: 5px; color: var(--primary-700); font-size: 12px; }
-.favorites-list-heading, .favorite-summary { display: grid; grid-template-columns: minmax(0, 1fr) 110px 190px; gap: 20px; align-items: center; }
+.favorites-list-heading, .favorite-summary { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 20px; align-items: center; }
 .favorites-list-heading { padding: 10px 14px; border-block: 1px solid var(--border-200); color: var(--text-500); background: var(--bg-page); font-size: 12px; }
+.favorites-filters > button[data-testid="favorites-sort"] { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--primary-700); }
 .favorites-list-heading button { display: flex; align-items: center; gap: 6px; color: var(--text-500); font: inherit; }
 .favorites-list-heading > span:last-child { text-align: center; }
 .favorites-list { list-style: none; }
@@ -218,6 +221,9 @@ async function remove(item: FavoriteItemVO) {
 .favorites-pagination-summary { color: var(--text-500); font-size: 12px; line-height: 1.8; font-variant-numeric: tabular-nums; }
 .favorites-pagination :deep(.pagination) { flex-wrap: wrap; }
 html.dark .favorites-pagination :deep(.page-btn.is-active) { color: var(--ink-900); }
-@media (max-width: 1000px) { .favorites-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .favorites-list-heading, .favorite-summary { grid-template-columns: minmax(0, 1fr) 90px 96px; gap: 12px; } .favorite-actions { flex-direction: column; gap: 4px; } }
+@media (max-width: 1000px) { .favorites-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .favorites-list-heading, .favorite-summary { grid-template-columns: minmax(0, 1fr) 130px; gap: 12px; } .favorite-actions { flex-direction: column; gap: 4px; } }
 @media (max-width: 760px) { .favorites-list-heading, .favorite-summary { grid-template-columns: minmax(0, 1fr) 94px; } .favorite-time { grid-column: 1; grid-row: 2; } .favorite-actions { grid-column: 2; grid-row: 1 / 3; } .favorites-list-heading > button { grid-column: 1; grid-row: 2; } .favorites-list-heading > span:last-child { grid-column: 2; grid-row: 1 / 3; } .favorite-summary { gap: 8px; } }
+.favorites-list-heading { border: 1px solid var(--border-200); border-radius: 8px 8px 0 0; background: var(--bg-surface); }
+.favorites-list { border: 1px solid var(--border-200); border-top: 0; border-radius: 0 0 8px 8px; background: var(--bg-surface); }
+.favorite-row:last-child { border-bottom: 0; }
 </style>

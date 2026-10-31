@@ -2,27 +2,15 @@
   <div class="assistant-view" data-testid="subject-assistant-page">
     <LearningPageHeader title="AI 助教" />
     <header class="assistant-head">
-      <div ref="headActionsRef" class="head-actions">
+      <div class="head-actions">
         <button type="button" class="new-chat-btn" @click="newChat">
           <MessageSquarePlus :size="15" :stroke-width="1.75" aria-hidden="true" />
           新对话
         </button>
-        <button
-          type="button"
-          class="history-btn"
-          :class="{ 'is-open': panelOpen }"
-          title="历史会话"
-          aria-label="历史会话"
-          :aria-expanded="panelOpen"
-          aria-controls="assistant-session-list"
-          @click="togglePanel"
-        >
-          <History :size="17" :stroke-width="1.75" aria-hidden="true" /><span>历史会话</span>
-        </button>
 
         <!-- 历史会话面板 -->
-        <Transition name="panel">
-          <div v-if="panelOpen" id="assistant-session-list" class="session-panel" role="region" aria-label="历史会话列表">
+
+          <div id="assistant-session-list" class="session-panel" role="region" aria-label="历史会话列表">
             <p v-if="sessionsLoading" class="panel-empty" role="status">加载会话…</p>
             <div v-else-if="sessionsError" class="panel-error" role="alert">{{ sessionsError }}<button type="button" class="session-retry" @click="refreshSessions">重新加载</button></div>
             <div v-else-if="sessions.length === 0" class="panel-empty">暂无历史会话</div>
@@ -50,7 +38,7 @@
                 <template v-else>
                   <button type="button" class="session-main" @click="openSession(s)">
                     <span class="session-title">{{ s.title }}</span>
-                    <span class="session-time">{{ formatTime(s.updatedAt) }}</span>
+
                   </button>
                   <span class="session-ops">
                     <button type="button" class="op-btn" title="重命名" aria-label="重命名会话" @click.stop="startRename(s)">
@@ -64,10 +52,11 @@
               </div>
             </div>
           </div>
-        </Transition>
+
       </div>
     </header>
 
+    <div class="assistant-conversation">
     <!-- 对话记录 -->
     <div v-if="conversationError" class="assistant-error" role="alert">{{ conversationError }}<button v-if="failedSession" type="button" @click="openSession(failedSession)">重新加载会话</button></div>
     <div ref="threadRef" class="assistant-thread" tabindex="0" role="region" aria-label="对话内容">
@@ -76,7 +65,6 @@
       </div>
 
       <div v-for="(turn, i) in turns" :key="i" class="turn">
-        <div v-if="turn.time" class="turn-time">{{ turn.time }}</div>
         <div class="bubble bubble-user">
           <div class="bubble-text">{{ turn.question }}</div>
           <div v-if="turn.attachments.length" class="bubble-files">
@@ -198,18 +186,18 @@
         </button>
       </div>
     </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import '@/styles/operations.css'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Clock,
   FileText,
-  History,
   Image as ImageIcon,
   MessageSquarePlus,
   Pencil,
@@ -282,7 +270,6 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 /** 当前会话 id；null 表示新会话（首问由后端创建并经 session 事件回传） */
 const sessionId = ref<number | null>(null)
 const sessions = ref<QaSessionVO[]>([])
-const panelOpen = ref(false)
 const loadingSession = ref(false)
 const sessionsLoading = ref(false)
 const sessionsError = ref('')
@@ -292,7 +279,6 @@ const failedSession = ref<QaSessionVO | null>(null)
 const renaming = ref(false)
 const editingId = ref<number | null>(null)
 const editingTitle = ref('')
-const headActionsRef = ref<HTMLElement | null>(null)
 const renameInputRef = ref<HTMLInputElement[] | null>(null)
 
 async function refreshSessions(): Promise<void> {
@@ -318,15 +304,8 @@ function resetConversation(): void {
   loadingSession.value = false
 }
 
-function togglePanel(): void {
-  panelOpen.value = !panelOpen.value
-  editingId.value = null
-  if (panelOpen.value) refreshSessions()
-}
-
 /** 切换到某个历史会话：载入其消息，之后的提问续写该会话 */
 async function openSession(s: QaSessionVO): Promise<void> {
-  panelOpen.value = false
   if (s.id === sessionId.value && !loadingSession.value) return
   resetConversation()
   const seq = conversationSeq
@@ -346,7 +325,6 @@ async function openSession(s: QaSessionVO): Promise<void> {
 
 /** 新会话：清空对话区，首问发出后由后端创建会话 */
 function newChat(): void {
-  panelOpen.value = false
   resetConversation()
   attachments.value = []
 }
@@ -407,33 +385,7 @@ function formatTime(iso: string): string {
   return iso.slice(5, 16).replace('T', ' ')
 }
 
-/** 点击面板外部关闭 */
-function onDocClick(e: MouseEvent): void {
-  if (!panelOpen.value) return
-  if (headActionsRef.value && !e.composedPath().includes(headActionsRef.value)) {
-    panelOpen.value = false
-    editingId.value = null
-  }
-}
-
-function onDocKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && panelOpen.value) {
-    panelOpen.value = false
-    editingId.value = null
-    headActionsRef.value?.querySelector<HTMLButtonElement>('.history-btn')?.focus()
-  }
-}
-
-onMounted(() => {
-  refreshSessions()
-  document.addEventListener('click', onDocClick)
-  document.addEventListener('keydown', onDocKeydown)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('click', onDocClick)
-  document.removeEventListener('keydown', onDocKeydown)
-})
+onMounted(() => { void refreshSessions() })
 
 // 同组件实例切换学科时重置会话并重新加载会话列表
 watch(subjectId, (id) => {
@@ -443,7 +395,6 @@ watch(subjectId, (id) => {
   attachments.value = []
   draft.value = ''
   sessions.value = []
-  panelOpen.value = false
   refreshSessions()
 })
 
@@ -651,4 +602,18 @@ function scrollToBottom(smooth = true): void {
 .attach-name { overflow-wrap:anywhere; min-width:0; }
 .attach-remove { display:inline-flex; align-items:center; justify-content:center; width:28px; min-height:28px; background:transparent; color:var(--text-700); }
 @media (max-width:880px) { .assistant-view { height:calc(100svh - 305px); } }
+.assistant-view { display: grid; grid-template-columns: 240px minmax(0,1fr); max-width: none; height: calc(100svh - 244px); min-height: 480px; border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); }
+.assistant-head { display: block; min-height: 0; padding: 18px 12px; border: 0; border-right: 1px solid var(--border-200); }
+.head-actions { display: flex; flex-direction: column; align-items: stretch; height: 100%; }
+.new-chat-btn { flex-shrink: 0; }
+.session-panel { position: static; width: 100%; max-height: none; min-height: 0; flex: 1; overflow-y: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.session-ops { flex-direction: column; justify-content: center; gap: 0; }
+.session-ops .op-btn { min-height: 30px; width: 28px; }
+.session-main { padding-block: 18px; }
+.session-title { font-size: 13px; }
+.assistant-conversation { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px; }
+.assistant-thread { padding: 8px 4px 24px; }
+.composer { margin-top: 12px; }
+@media (max-width: 1180px) { .assistant-view { grid-template-columns: 205px minmax(0,1fr); } .assistant-conversation { padding: 14px; } }
+@media (max-width: 880px) { .assistant-view { grid-template-columns: minmax(0,1fr); height: auto; } .assistant-head { border-right: 0; border-bottom: 1px solid var(--border-200); } .session-panel { max-height: 180px; } .assistant-conversation { min-height: 380px; } }
 </style>

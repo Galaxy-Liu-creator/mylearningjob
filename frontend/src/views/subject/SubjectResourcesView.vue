@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Plus, Search } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, Plus, Search } from 'lucide-vue-next'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import AppButton from '@/components/AppButton.vue'
+import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
+import type { SubjectVO } from '@/api/subject'
 import { getResourcesBySubject, type ResourceVO } from '@/api/resource'
 
+const subject = inject<Ref<SubjectVO | null>>('subjectInfo', ref(null))
+const blockCount = computed(() => resources.value.reduce((sum, item) => sum + item.blocks.length, 0))
 const route = useRoute()
 const router = useRouter()
 const subjectId = computed(() => Number(route.params.subjectId))
@@ -33,10 +37,6 @@ async function loadResources() {
 }
 watch(subjectId, () => { search.value = ''; resources.value = []; loadResources() }, { immediate: true })
 function upload() { router.push({ path: '/import/upload', query: { subjectId: String(subjectId.value), importType: 'LEARNING_RESOURCE' } }) }
-function formatDate(value: string) {
-  const date = new Date(value.replace(' ', 'T'))
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
-}
 </script>
 
 <template>
@@ -46,6 +46,7 @@ function formatDate(value: string) {
       <label class="learning-field resource-search"><Search :size="18" aria-hidden="true" /><input v-model="search" type="search" aria-label="搜索学习资源" placeholder="搜索资源" /></label>
       <AppButton @click="upload"><Plus :size="17" aria-hidden="true" />上传资料</AppButton>
     </div>
+    <div class="resources-grid"><div class="resources-main">
     <div v-if="loading" class="resource-loading" role="status" aria-label="加载学习资源"><el-skeleton v-for="i in 3" :key="i" :rows="2" animated /></div>
     <div v-else-if="error" class="learning-error" role="alert">{{ error }}<AppButton variant="secondary" @click="loadResources">重新加载</AppButton></div>
     <template v-else>
@@ -55,7 +56,7 @@ function formatDate(value: string) {
           <div class="resource-copy">
             <h2><RouterLink :to="`/subjects/${subjectId}/resources/${resource.id}`">{{ resource.title }}</RouterLink></h2>
             <p v-if="resource.summary" class="resource-summary">{{ resource.summary }}</p>
-            <p class="resource-meta"><span>{{ resource.blocks.length }} 个知识板块</span><time :datetime="resource.createdAt.replace(' ', 'T')">{{ formatDate(resource.createdAt) }}</time></p>
+            <p class="resource-meta"><span>{{ resource.blocks.length }} 个知识板块</span></p>
           </div>
           <RouterLink :to="`/subjects/${subjectId}/resources/${resource.id}`" class="resource-open" :aria-label="`打开 ${resource.title}`">打开<ArrowRight :size="17" aria-hidden="true" /></RouterLink>
         </li>
@@ -66,6 +67,7 @@ function formatDate(value: string) {
         <AppButton v-else @click="upload">上传资料</AppButton>
       </div>
     </template>
+    </div><aside v-if="subject" class="resource-overview learning-panel" aria-labelledby="resource-overview-title"><h2 id="resource-overview-title">学科概览</h2><AuthenticatedImage v-if="subject.coverUrl" :src="subject.coverUrl" alt="" class="subject-cover" /><BookOpen v-else :size="36" :stroke-width="1.4" aria-hidden="true" /><h3 class="font-display">{{ subject.name }}</h3><p v-if="subject.description">{{ subject.description }}</p><dl><div><dt>学习资源</dt><dd>{{ loading || error ? '—' : resources.length }}<small>篇</small></dd></div><div><dt>知识板块</dt><dd>{{ loading || error ? '—' : blockCount }}<small>个</small></dd></div><div><dt>题目数量</dt><dd>{{ subject.questionCount }}<small>道</small></dd></div></dl></aside></div>
   </div>
 </template>
 
@@ -92,4 +94,25 @@ function formatDate(value: string) {
 .resource-loading { display: grid; gap: 32px; padding-top: 32px; }
 .learning-error { margin-top: 24px; }
 @media (max-width: 880px) { .resource-row { gap: 12px; } .resource-open { padding-inline: 4px; } }
+.resources-grid { display: grid; grid-template-columns: minmax(0,1fr) 250px; gap: 20px; margin-top: 24px; align-items: start; }
+.resources-main { min-width: 0; }
+.resource-count { margin: 0; padding: 12px 18px; border: 1px solid var(--border-200); border-radius: 8px 8px 0 0; background: var(--bg-surface); }
+.resource-list { border: 1px solid var(--border-200); border-top: 0; border-radius: 0 0 8px 8px; background: var(--bg-surface); }
+.resource-row { padding: 20px 18px; gap: 16px; }
+.resource-row:last-child { border: 0; }
+.resource-copy h2 { font-size: 16px; }
+.resource-summary { font-size: 13px; }
+.resource-meta { margin-top: 8px; font-size: 12px; }
+.resource-overview { padding: 22px; }
+.resource-overview > svg { margin-block: 24px; color: var(--primary-600); }
+.resource-overview h2 { font-size: 16px; margin-bottom: 18px; }
+.resource-overview h3 { font-size: 19px; margin-bottom: 10px; overflow-wrap: anywhere; }
+.resource-overview p { font-size: 13px; color: var(--text-500); overflow-wrap: anywhere; }
+.resource-overview .subject-cover { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; margin-bottom: 16px; }
+.resource-overview dl { margin-top: 22px; }
+.resource-overview dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border-200); font-size: 13px; }
+.resource-overview dd { color: var(--primary-700); font-weight: 600; font-variant-numeric: tabular-nums; }
+.resource-overview small { margin-left: 6px; font-size: 12px; font-weight: 400; }
+@media (max-width: 1180px) { .resources-grid { grid-template-columns: minmax(0,1fr) 210px; gap: 16px; } .resource-overview { padding: 18px; } }
+@media (max-width: 880px) { .resources-grid { grid-template-columns: minmax(0,1fr); } }
 </style>

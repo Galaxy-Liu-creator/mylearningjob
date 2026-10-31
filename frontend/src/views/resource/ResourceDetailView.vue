@@ -91,7 +91,6 @@ async function saveEdit() {
     saving.value = false
   }
 }
-function formatDate(value: string) { return value.slice(0, 10) }
 </script>
 
 <template>
@@ -110,7 +109,7 @@ function formatDate(value: string) { return value.slice(0, 10) }
       <div v-if="actionError" class="learning-error" role="alert">{{ actionError }}<button type="button" class="learning-button is-outline" :disabled="downloading" @click="downloadSource">重试下载</button></div>
       <header class="resource-document">
         <h2>{{ resource.title }}</h2>
-        <p class="resource-meta"><span>{{ resource.blocks.length }} 个知识板块</span><time :datetime="resource.createdAt.replace(' ', 'T')">{{ formatDate(resource.createdAt) }}</time></p>
+        <p class="resource-meta"><span>{{ resource.blocks.length }} 个知识板块</span></p>
         <p v-if="resource.summary" class="resource-summary">{{ resource.summary }}</p>
       </header>
       <div v-if="sortedBlocks.length" class="block-toolbar"><button type="button" class="block-all" :aria-expanded="allExpanded" @click="toggleAll">{{ allExpanded ? '全部收起' : '全部展开' }}</button></div>

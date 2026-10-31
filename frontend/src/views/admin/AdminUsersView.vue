@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as adminApi from '@/api/admin'
 import LearningPagination from '@/components/LearningPagination.vue'
@@ -9,6 +9,8 @@ const loading = ref(false)
 const loadError = ref('')
 const records = ref<AdminUserVO[]>([])
 const total = ref(0)
+const pageAdmins = computed(() => records.value.filter(row => row.role === 'ROLE_ADMIN').length)
+const pageEnabled = computed(() => records.value.filter(row => row.status === 1).length)
 const page = ref(1)
 const size = ref(10)
 const filterKeyword = ref('')
@@ -116,6 +118,7 @@ async function resetPassword(row: AdminUserVO) {
 <template>
   <div class="admin-users" data-testid="admin-users-page">
     <div v-if="loadError" class="learning-error" role="alert">{{ loadError }}<button type="button" class="learning-button is-outline" @click="load">重新加载</button></div>
+    <section class="user-metrics" aria-label="用户统计"><article class="learning-panel"><span>总用户数</span><strong>{{ loading || loadError ? '—' : total.toLocaleString('zh-CN') }}</strong></article><article class="learning-panel"><span>本页管理员</span><strong>{{ loading || loadError ? '—' : pageAdmins }}</strong></article><article class="learning-panel"><span>本页正常用户</span><strong>{{ loading || loadError ? '—' : pageEnabled }}</strong></article></section>
     <div class="toolbar-card">
       <div class="filter-row">
         <el-input
@@ -176,7 +179,6 @@ async function resetPassword(row: AdminUserVO) {
             <span class="font-mono">{{ row.answeredCount }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="注册时间" width="170" />
         <el-table-column label="操作" width="120" align="right" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -234,4 +236,8 @@ async function resetPassword(row: AdminUserVO) {
   justify-content: flex-end;
   padding: 16px 8px 4px;
 }
+.user-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.user-metrics article { padding: 22px; display: flex; flex-direction: column; gap: 8px; }
+.user-metrics span { font-size: 13px; color: var(--text-500); }
+.user-metrics strong { font-size: 28px; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--text-900); }
 </style>

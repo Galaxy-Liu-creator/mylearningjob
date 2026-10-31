@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { BookOpen, ChartNoAxesCombined, GraduationCap, Sparkles } from 'lucide-vue-next'
+import { BookOpen, ChartNoAxesCombined, Sparkles } from 'lucide-vue-next'
 import { useAmbientMotion } from '@/composables/useAmbientMotion'
 
 const root = ref<HTMLElement | null>(null)
@@ -19,7 +19,7 @@ const features = [
     <img class="aside-campus" src="/entry-art/campus-watercolor.png" alt="" width="1536" height="1024" />
     <div class="aside-wash" aria-hidden="true" />
     <RouterLink to="/" class="aside-brand" aria-label="精英学院首页">
-      <span><GraduationCap :size="25" :stroke-width="1.6" aria-hidden="true" /></span>
+      <span><BookOpen :size="25" :stroke-width="1.6" aria-hidden="true" /></span>
       <strong class="font-display">精英学院</strong><small>EliteAcademy</small>
     </RouterLink>
     <div class="aside-content">

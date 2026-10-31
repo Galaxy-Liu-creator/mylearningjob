@@ -66,7 +66,7 @@ function upload() { router.push({ path: '/import/upload', query: { subjectId: St
         <li v-for="set in visible" :key="set.taskId" class="set-row" :data-set-id="set.taskId">
           <div class="set-copy">
             <h2><RouterLink :to="{ path: `/subjects/${subjectId}/sets/${set.taskId}`, query: { name: set.name } }">{{ set.name }}</RouterLink></h2>
-            <p><span>{{ set.questionCount }} 题</span><time :datetime="set.createdAt.replace(' ', 'T')">{{ set.createdAt.slice(0, 10) }}</time></p>
+            <p><span>{{ set.questionCount }} 题</span></p>
           </div>
           <div class="set-actions" :aria-label="set.name">
             <button type="button" class="learning-button is-outline" :disabled="busy" @click="launch(target(set))">{{ running?.taskId === set.taskId && running?.mode === 'practice' ? '准备中…' : '完整练习' }}</button>
@@ -108,4 +108,9 @@ function upload() { router.push({ path: '/import/upload', query: { subjectId: St
 .launch-error { margin-top: 16px; padding: 12px; color: var(--text-900); background: var(--danger-50); border: 1px solid var(--danger-200); border-radius: 6px; }
 @media (max-width: 1100px) { .set-row { align-items: flex-start; flex-direction: column; gap: 16px; } }
 @media (max-width: 880px) { .set-toolbar > button { padding-inline: 14px; } }
+.set-list { border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); }
+.set-row { padding: 20px 24px; }
+.set-row:last-child { border-bottom: 0; }
+.set-copy h2 { font-size: 16px; }
+@media (max-width: 1180px) { .set-row { padding: 18px; } }
 </style>

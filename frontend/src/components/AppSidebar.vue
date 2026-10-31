@@ -12,7 +12,8 @@ const route = useRoute()
 const scrollArea = ref<HTMLDivElement | null>(null)
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(`${path}/`) ||
-    (path === '/import/upload' && route.path.startsWith('/import/'))
+    (path === '/import/upload' && route.path.startsWith('/import/')) ||
+    (path === '/subjects' && route.path.startsWith('/practice'))
 }
 async function revealActiveLink() {
   await nextTick()
@@ -82,15 +83,15 @@ const adminLinks = [
   --sidebar-text: #58716b;
   width: var(--workspace-sidebar-width, 220px);
   flex: 0 0 var(--workspace-sidebar-width, 220px);
-  padding: 28px 16px;
+  padding: 20px 12px;
   border-right: 1px solid var(--border-200);
   background: color-mix(in srgb, var(--bg-page) 65%, var(--bg-surface));
 }
 html.dark .app-sidebar { --sidebar-text: #9ab1aa; }
 .app-sidebar-scroll {
   position: sticky;
-  top: 105px;
-  max-height: calc(100svh - 133px);
+  top: 84px;
+  max-height: calc(100svh - 104px);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -98,25 +99,25 @@ html.dark .app-sidebar { --sidebar-text: #9ab1aa; }
   padding: 4px;
   margin: -4px;
 }
-.app-sidebar-group { display: flex; flex-direction: column; gap: 6px; }
+.app-sidebar-group { display: flex; flex-direction: column; gap: 3px; }
 .app-sidebar-link {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  padding: 10px 16px;
+  gap: 12px;
+  min-height: 38px;
+  padding: 7px 14px;
   border-radius: 8px;
   color: var(--sidebar-text);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 24px;
   text-decoration: none;
   transition: color 160ms ease, background-color 160ms ease;
 }
 .app-sidebar-link svg { flex-shrink: 0; }
 .app-sidebar-link:hover { color: var(--primary-700); background: var(--primary-50); }
-.app-sidebar-link.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 700; }
+.app-sidebar-link.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 600; }
 .app-sidebar-link:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
-.app-sidebar-group.is-secondary { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border-200); }
+.app-sidebar-group.is-secondary { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-200); }
 .app-sidebar-caption { margin: 0 16px 4px; color: var(--sidebar-text); font-size: 11px; line-height: 20px; }
 @media (max-width: 1180px) { .app-sidebar { padding-inline: 12px; } .app-sidebar-link { gap: 10px; padding-inline: 12px; } }
 @media (max-width: 880px) { .app-sidebar { padding-inline: 8px; } .app-sidebar-link { gap: 8px; padding-inline: 10px; font-size: 13px; } }

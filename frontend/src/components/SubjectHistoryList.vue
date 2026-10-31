@@ -40,7 +40,7 @@ function link(group: RecordSetGroupVO | WrongSetGroupVO) {
     <div v-else-if="error" class="learning-error" role="alert">{{ error }}<button class="learning-button is-outline" type="button" @click="load">重新加载</button></div>
     <template v-else>
       <ul v-if="visible.length" class="history-list"><li v-for="group in visible" :key="group.taskId ?? 'none'">
-        <RouterLink :to="link(group)"><div class="history-copy"><h2>{{ group.name || '散题（未归入套题）' }}</h2><p>{{ mode === 'wrong' ? (group as WrongSetGroupVO).lastWrongAt : (group as RecordSetGroupVO).lastAt }}</p></div><span v-if="mode === 'wrong'">{{ (group as WrongSetGroupVO).wrongCount }} 题</span><span v-else>{{ (group as RecordSetGroupVO).recordCount }} 条 · 答对 {{ (group as RecordSetGroupVO).correctCount }} 次</span></RouterLink>
+        <RouterLink :to="link(group)"><div class="history-copy"><h2>{{ group.name || '散题（未归入套题）' }}</h2></div><span v-if="mode === 'wrong'">{{ (group as WrongSetGroupVO).wrongCount }} 题</span><span v-else>{{ (group as RecordSetGroupVO).recordCount }} 条 · 答对 {{ (group as RecordSetGroupVO).correctCount }} 次</span></RouterLink>
       </li></ul>
       <p v-else class="history-empty" role="status">{{ search.trim() ? '未找到匹配套题' : mode === 'wrong' ? '本学科暂无错题' : '本学科暂无学习记录' }}</p>
       <LearningPagination :page="page" :total="filtered.length" :size="10" unit="套" @update:page="page = $event" />

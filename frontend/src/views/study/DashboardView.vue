@@ -32,7 +32,6 @@ const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const updateMotion = (event: MediaQueryListEvent) => { reducedMotion.value = event.matches }
 const now = ref(new Date())
 let dateTimer: ReturnType<typeof setInterval> | undefined
-const currentDate = computed(() => now.value.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }))
 const goalPercent = computed(() => stats.value ? Math.min(100, Math.round(stats.value.todayAnswered / preferences.dailyGoal * 100)) : 0)
 const remaining = computed(() => Math.max(0, preferences.dailyGoal - (stats.value?.todayAnswered ?? 0)))
 const daily = computed(() => {
@@ -44,6 +43,16 @@ const daily = computed(() => {
     return byDate.get(key) ?? { date: key, count: 0, correct: 0 }
   })
 })
+const calendarDays = computed(() => {
+  const byDate = new Map((stats.value?.daily ?? []).map(day => [day.date, day.count]))
+  return Array.from({ length: 91 }, (_, index) => {
+    const day = new Date(now.value)
+    day.setDate(day.getDate() - (90 - index))
+    const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    const count = byDate.get(key) ?? 0
+    return { key, count, level: count === 0 ? 0 : count < 5 ? 1 : count < 15 ? 2 : count < 30 ? 3 : 4 }
+  })
+})
 const dailyOption = computed<EChartsCoreOption>(() => {
   void preferences.effectiveDark
   return {
@@ -53,7 +62,7 @@ const dailyOption = computed<EChartsCoreOption>(() => {
     grid: { left: 38, right: 36, top: 42, bottom: 30 },
     tooltip: { trigger: 'axis', confine: true },
     legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: cssVar('--text-500'), fontSize: 11 } },
-    xAxis: { type: 'category', data: daily.value.map(d => d.date.slice(5).replace('-', '/')), axisTick: { show: false }, axisLine: { lineStyle: { color: cssVar('--border-200') } }, axisLabel: { color: cssVar('--text-500'), fontSize: 11, interval: period.value === 7 ? 0 : 5 } },
+    xAxis: { type: 'category', data: daily.value.map((_, index) => String(index + 1)), axisTick: { show: false }, axisLine: { lineStyle: { color: cssVar('--border-200') } }, axisLabel: { color: cssVar('--text-500'), fontSize: 11, interval: period.value === 7 ? 0 : 5 } },
     yAxis: [
       { type: 'value', name: '答题量（题）', minInterval: 1, nameTextStyle: { color: cssVar('--text-500'), fontSize: 10 }, axisLabel: { color: cssVar('--text-500'), fontSize: 10 }, splitLine: { lineStyle: { color: cssVar('--border-200'), type: 'dashed' } } },
       { type: 'value', min: 0, max: 100, interval: 50, axisLabel: { color: cssVar('--text-500'), fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } },
@@ -106,7 +115,6 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 <template>
   <div class="learning-page dashboard-page" data-testid="dashboard-page" :data-state="loading ? 'loading' : errors.length === 5 ? 'error' : errors.length ? 'partial' : 'ready'">
     <LearningPageHeader title="学习总览" />
-    <Teleport defer to="#header-page-context"><time class="dashboard-date" data-testid="dashboard-date">{{ currentDate }}</time></Teleport>
     <SkeletonList v-if="loading" role="status" variant="row" :rows="4" />
     <template v-else>
       <div v-if="errors.length" class="learning-error" role="alert">
@@ -131,14 +139,17 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
           <p class="stat-label"><BookOpen :size="20" aria-hidden="true" />今日答题</p>
           <p class="stat-value">{{ displayCount(stats?.todayAnswered) }} <small>题</small></p>
         </article>
-        <RouterLink to="/study/review" class="learning-panel stat-card stat-review" :aria-label="`今日待复习 ${displayCount(todayReviewCount)} 题，开始复习`">
-          <p class="stat-label"><Clock3 :size="20" aria-hidden="true" />待复习<ArrowRight :size="14" class="stat-arrow" aria-hidden="true" /></p>
-          <p class="stat-value">{{ displayCount(todayReviewCount) }} <small>题</small></p>
-        </RouterLink>
+
       </section>
 
       <div class="dashboard-grid">
         <div class="dashboard-main">
+          <section class="learning-panel calendar-panel" aria-labelledby="calendar-heading">
+            <h2 id="calendar-heading" class="learning-section-title"><CalendarDays :size="19" aria-hidden="true" />学习日历</h2>
+            <div v-if="stats" class="activity-calendar" role="img" aria-label="最近91天学习强度，深色表示答题较多。具体答题量可在学习活动明细查看。"><span v-for="(day, index) in calendarDays" :key="day.key" :data-level="day.level" :title="`第 ${index + 1} 天：${day.count} 题`" /></div>
+            <p v-else class="dashboard-empty">学习活动加载失败</p>
+            <div class="calendar-legend" aria-hidden="true"><span>较少</span><i v-for="level in [0,1,2,3,4]" :key="level" :data-level="level" /><span>较多</span></div>
+          </section>
           <section class="learning-panel activity-panel" aria-labelledby="activity-heading">
             <div class="panel-heading">
               <h2 id="activity-heading" class="learning-section-title"><ListChecks :size="20" aria-hidden="true" />学习活动</h2>
@@ -148,14 +159,14 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
               </div>
             </div>
             <template v-if="stats">
-              <EChart :option="dailyOption" height="240px" aria-label="学习活动：每日答题量与正确率" />
+              <EChart :option="dailyOption" height="220px" aria-label="学习活动：每日答题量与正确率" />
               <details class="activity-data" data-testid="activity-data">
                 <summary>每日数据</summary>
                 <table>
                   <caption class="sr-only">{{ period }} 天学习数据</caption>
-                  <thead><tr><th scope="col">日期</th><th scope="col">答题量</th><th scope="col">正确率</th></tr></thead>
+                  <thead><tr><th scope="col">序号</th><th scope="col">答题量</th><th scope="col">正确率</th></tr></thead>
                   <tbody>
-                    <tr v-for="day in daily" :key="day.date"><th scope="row">{{ day.date }}</th><td>{{ day.count }} 题</td><td>{{ day.count ? `${Math.round(day.correct / day.count * 100)}%` : '—' }}</td></tr>
+                    <tr v-for="(day, index) in daily" :key="day.date"><th scope="row">{{ index + 1 }}</th><td>{{ day.count }} 题</td><td>{{ day.count ? `${Math.round(day.correct / day.count * 100)}%` : '—' }}</td></tr>
                   </tbody>
                 </table>
               </details>
@@ -187,7 +198,6 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
                   <h3>{{ record.content }}</h3>
                   <p><span :class="['record-result', record.correct === null ? 'pending' : record.correct ? 'correct' : 'wrong']">{{ recordState(record) }}</span><span>{{ record.timeSpent }} 秒</span></p>
                 </div>
-                <time>{{ record.createdAt.replace('T', ' ').slice(5, 16) }}</time>
                 <ArrowRight :size="15" aria-hidden="true" />
               </RouterLink>
               <p v-if="!recentRecords.length" class="dashboard-empty">{{ errors.includes('最近学习') ? '最近学习加载失败' : '暂无学习记录' }}</p>
@@ -196,6 +206,10 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
         </div>
 
         <aside class="dashboard-side learning-panel" aria-label="练习与复习安排">
+        <RouterLink to="/study/review" class="learning-panel stat-card stat-review" :aria-label="`今日待复习 ${displayCount(todayReviewCount)} 题，开始复习`">
+          <p class="stat-label"><Clock3 :size="20" aria-hidden="true" />待复习<ArrowRight :size="14" class="stat-arrow" aria-hidden="true" /></p>
+          <p class="stat-value">{{ displayCount(todayReviewCount) }} <small>题</small></p>
+        </RouterLink>
           <section>
             <h2 class="learning-section-title"><Target :size="20" aria-hidden="true" />章节练习</h2>
             <article v-for="category in recommendations" :key="category.id" class="recommendation">
@@ -211,7 +225,7 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
           </RouterLink>
           <details class="upcoming-review" data-testid="upcoming-review">
             <summary>复习安排</summary>
-            <ul><li v-for="day in upcomingDue" :key="day.date"><time>{{ day.date.slice(5) }}</time><span>{{ day.count }} 题</span></li></ul>
+            <ul><li v-for="(day, index) in upcomingDue" :key="day.date"><span>{{ index === 0 ? '今天' : `第 ${index + 1} 天` }}</span><span>{{ day.count }} 题</span></li></ul>
             <p v-if="!upcomingDue.length" class="side-empty">{{ errors.includes('复习安排') ? '复习安排加载失败' : '暂无复习安排' }}</p>
           </details>
         </aside>
@@ -222,7 +236,7 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 
 <style scoped>
 .dashboard-date { color: var(--text-500); font-size: 13px; white-space: nowrap; }
-.dashboard-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.dashboard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
 .stat-card { min-width: 0; min-height: 128px; padding: 18px 20px; text-decoration: none; }
 .stat-label { display: flex; align-items: center; gap: 10px; color: var(--text-500); font-size: 13px; line-height: 1.5; }
 .stat-label svg { color: var(--primary-700); flex-shrink: 0; }
@@ -276,4 +290,31 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 1100px) { .dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dashboard-grid { grid-template-columns: minmax(0, 1fr); } .dashboard-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } .wrong-count-link { margin: 0; padding: 12px 0; border-top: 0; align-self: start; } .upcoming-review { padding-top: 0; } }
 @media (max-width: 760px) { .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat-card { padding-inline: 14px; } .dashboard-side { grid-template-columns: minmax(0, 1fr); } .daily-goal { gap: 16px; padding: 18px; } .recent-row { gap: 10px; } .recent-row time { display: none; } }
+/* The V3 reading grid keeps all existing practice and review actions below it. */
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.dashboard-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.dashboard-main > section { min-width: 0; margin: 0; padding: 22px; background: var(--bg-surface); border: 1px solid var(--border-200); border-radius: 10px; }
+.dashboard-main .daily-goal { padding: 22px; flex-wrap: wrap; }
+.dashboard-main .recent-list { border: 0; }
+.calendar-panel h2 { margin-bottom: 26px; }
+.activity-calendar { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(13, 1fr); gap: 5px; max-width: 380px; margin-inline: auto; }
+.activity-calendar span { aspect-ratio: 1; border-radius: 3px; }
+.activity-calendar span, .calendar-legend i { background: var(--primary-50); }
+[data-level='1'] { background: color-mix(in srgb, var(--primary-600) 25%, var(--bg-surface)) !important; }
+[data-level='2'] { background: color-mix(in srgb, var(--primary-600) 50%, var(--bg-surface)) !important; }
+[data-level='3'] { background: color-mix(in srgb, var(--primary-600) 75%, var(--bg-surface)) !important; }
+[data-level='4'] { background: var(--primary-600) !important; }
+.calendar-legend { display: flex; justify-content: flex-end; align-items: center; gap: 5px; margin-top: 16px; font-size: 12px; color: var(--text-500); }
+.calendar-legend i { width: 11px; height: 11px; border-radius: 2px; }
+.dashboard-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 22px; background: var(--bg-surface); }
+.dashboard-side .stat-review { border: 0; padding: 0; }
+.dashboard-side .wrong-count-link { margin: 0; padding: 14px 0; border-top: 0; }
+.dashboard-side .upcoming-review { padding-top: 0; }
+.recent-row { grid-template-columns: 32px minmax(0,1fr) 16px; }
+@media (max-width: 1180px) { .dashboard-main { gap: 16px; } .dashboard-main > section { padding: 18px; } .dashboard-side { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 880px) { .dashboard-main { grid-template-columns: minmax(0,1fr); } .dashboard-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .dashboard-side { grid-template-columns: minmax(0,1fr); } }
+.dashboard-stats .stat-card { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px 8px; padding: 20px; }
+.dashboard-stats .stat-label { grid-column: 1 / -1; }
+.dashboard-stats .stat-value { margin: 0; font-size: 32px; line-height: 1.25; }
+.dashboard-stats .stat-note { align-self: end; margin: 0; font-size: 11px; }
 </style>

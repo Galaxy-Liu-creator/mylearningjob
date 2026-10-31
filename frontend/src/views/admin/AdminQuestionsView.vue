@@ -352,6 +352,13 @@ onMounted(() => {
     <!-- 筛选行 + 操作 -->
     <div class="toolbar-card">
       <div class="filter-row">
+        <el-input
+          v-model="filterKeyword"
+          placeholder="题干关键词" aria-label="搜索题干"
+          clearable
+          style="width: 220px"
+          @keyup.enter="search"
+        />
         <el-cascader
           v-model="filterCategory"
           :options="categoryOptions"
@@ -367,13 +374,7 @@ onMounted(() => {
           <el-option label="已上架" :value="1" />
           <el-option label="已下架" :value="0" />
         </el-select>
-        <el-input
-          v-model="filterKeyword"
-          placeholder="题干关键词" aria-label="搜索题干"
-          clearable
-          style="width: 220px"
-          @keyup.enter="search"
-        />
+
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetFilters">重置</el-button>
       </div>
@@ -426,7 +427,6 @@ onMounted(() => {
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" width="170" />
         <el-table-column label="操作" width="140" align="right" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>

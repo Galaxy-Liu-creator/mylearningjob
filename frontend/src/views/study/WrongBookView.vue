@@ -80,13 +80,14 @@ onMounted(() => { void load(); void loadSubjects() })
       <RouterLink to="/study/review" class="learning-button" data-testid="wrong-start-review"><Play :size="16" aria-hidden="true" />开始复习<ArrowRight :size="16" aria-hidden="true" /></RouterLink>
     </div>
     <div class="revision-toolbar">
+      <label class="learning-field"><Search :size="18" aria-hidden="true" /><input v-model="keyword" type="search" aria-label="搜索套题名称" placeholder="搜索套题" /></label>
       <label class="revision-select">
         <span class="visually-hidden">学科</span>
         <select v-model="subjectId" aria-label="学科" :disabled="subjectError">
           <option value="">全部学科</option><option v-for="subject in subjects" :key="subject.id" :value="subject.id">{{ subject.name }}</option>
         </select>
       </label>
-      <label class="learning-field"><Search :size="18" aria-hidden="true" /><input v-model="keyword" type="search" aria-label="搜索套题名称" placeholder="搜索套题" /></label>
+
     </div>
     <div v-if="subjectError" class="learning-error" role="alert"><span>学科筛选加载失败。</span><button type="button" class="learning-button is-outline" @click="loadSubjects">重试筛选</button></div>
     <div v-if="groupError" class="learning-error" role="alert"><span>错题加载失败。</span><button type="button" class="learning-button is-outline" data-testid="wrong-book-retry" @click="load">重新加载</button></div>
@@ -108,14 +109,14 @@ onMounted(() => { void load(); void loadSubjects() })
           <div v-else class="wrong-preview-table-wrap">
             <table class="wrong-preview-table">
               <caption class="visually-hidden">{{ nameOf(group) }}：{{ resolved ? '已解决' : '待攻克' }}错题</caption>
-              <thead><tr><th scope="col">题目</th><th scope="col">分类</th><th scope="col">最近出错</th><th scope="col">操作</th></tr></thead>
+              <thead><tr><th scope="col">题目</th><th scope="col">分类</th><th scope="col">操作</th></tr></thead>
               <tbody>
                 <tr v-for="item in previews[keyOf(group)]?.records || []" :key="item.id" :data-question-id="item.questionId">
                   <td class="wrong-preview-content">{{ item.content }}</td><td>{{ item.categoryName }}</td>
-                  <td><time :datetime="item.lastWrongAt">{{ item.lastWrongAt.slice(0, 10) }}</time></td>
+
                   <td><RouterLink :to="destination(group, item.questionId)" class="learning-text-link" :aria-label="`查看错题：${item.content}`" data-testid="wrong-question-view">查看<ArrowRight :size="13" aria-hidden="true" /></RouterLink></td>
                 </tr>
-                <tr v-if="!previews[keyOf(group)]?.records.length"><td colspan="4">暂无错题</td></tr>
+                <tr v-if="!previews[keyOf(group)]?.records.length"><td colspan="3">暂无错题</td></tr>
               </tbody>
             </table>
           </div>

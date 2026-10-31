@@ -7,7 +7,7 @@ withDefaults(defineProps<{ header?: boolean; flush?: boolean }>(), { header: tru
 </script>
 
 <template>
-  <div class="learning-workspace" :class="{ 'is-flush': flush }">
+  <div class="learning-workspace" data-ui-version="v3" :class="{ 'is-flush': flush }">
     <PublicHeader v-if="header" />
     <div class="learning-workspace-body">
       <AppSidebar />

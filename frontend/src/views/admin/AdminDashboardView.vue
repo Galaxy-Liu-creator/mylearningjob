@@ -49,7 +49,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
     animation:false, color:[cssVar('--primary-600'),cssVar('--accent-700')],
     tooltip:{trigger:'axis',renderMode:'richText'}, legend:{data:['新增注册','答题次数'],top:0,textStyle:{color:cssVar('--text-700')}},
     grid:{left:48,right:16,top:48,bottom:32},
-    xAxis:{type:'category',boundaryGap:false,data:trend.value?.dates??[],axisLine:{lineStyle:{color:cssVar('--border-200')}},axisLabel:{color:cssVar('--text-700'),fontSize:12}},
+    xAxis:{type:'category',boundaryGap:false,data:trend.value?.dates.map((_, index) => String(index + 1))??[],axisLine:{lineStyle:{color:cssVar('--border-200')}},axisLabel:{color:cssVar('--text-700'),fontSize:12}},
     yAxis:{type:'value',splitLine:{lineStyle:{color:cssVar('--border-200')}},axisLabel:{color:cssVar('--text-700'),fontSize:12}},
     series:[{name:'新增注册',type:'line',data:trend.value?.registrations??[],symbolSize:5},{name:'答题次数',type:'line',data:trend.value?.answers??[],symbolSize:5}],
   }
@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
           <EChart :option="metric.option" merge height="94px" :aria-label="`${metric.label}：${metric.value ?? '暂无数据'}${metric.unit}${metric.unit === '%' ? '，范围 0% 至 100%' : ''}`" />
         </figure>
       </div>
-      <section class="trend-section" aria-labelledby="admin-trend-title"><h2 id="admin-trend-title">近 30 天注册与答题</h2><div class="trend-plot"><EChart :option="trendOption" merge height="300px" aria-label="近30天注册与答题趋势" /><p v-if="trendEmpty" class="trend-empty" role="status">暂无趋势数据</p></div><details v-if="trend?.dates.length" class="trend-data"><summary>查看逐日数据</summary><div class="stat-table-wrap" tabindex="0"><table><caption class="sr-only">注册与答题逐日数据</caption><thead><tr><th scope="col">日期</th><th scope="col">新增注册</th><th scope="col">答题次数</th></tr></thead><tbody><tr v-for="(date,index) in trend.dates" :key="date"><th scope="row">{{ date }}</th><td>{{ trend.registrations[index] }}</td><td>{{ trend.answers[index] }}</td></tr></tbody></table></div></details></section>
+      <section class="trend-section" aria-labelledby="admin-trend-title"><h2 id="admin-trend-title">近 30 天注册与答题</h2><div class="trend-plot"><EChart :option="trendOption" merge height="300px" aria-label="近30天注册与答题趋势" /><p v-if="trendEmpty" class="trend-empty" role="status">暂无趋势数据</p></div><details v-if="trend?.dates.length" class="trend-data"><summary>查看逐日数据</summary><div class="stat-table-wrap" tabindex="0"><table><caption class="sr-only">注册与答题逐日数据</caption><thead><tr><th scope="col">序号</th><th scope="col">新增注册</th><th scope="col">答题次数</th></tr></thead><tbody><tr v-for="(date,index) in trend.dates" :key="date"><th scope="row">{{ index + 1 }}</th><td>{{ trend.registrations[index] }}</td><td>{{ trend.answers[index] }}</td></tr></tbody></table></div></details></section>
       <section class="wrong-section" aria-labelledby="admin-wrong-title"><h2 id="admin-wrong-title">高频错题</h2><p v-if="!topWrong.length" class="empty-text">暂无错题数据</p><div v-else class="stat-table-wrap" tabindex="0" role="region" aria-label="高频错题数据"><table><thead><tr><th scope="col">题目</th><th scope="col">题型 / 分类</th><th scope="col">错误次数</th><th scope="col">错误率</th></tr></thead><tbody><tr v-for="item in topWrong" :key="item.questionId"><td class="wrong-content">{{ item.content }}</td><td>{{ questionTypeLabel(item.type) }} / {{ item.categoryName }}</td><td>{{ item.wrongCount }}</td><td>{{ item.wrongRate }}%</td></tr></tbody></table></div></section>
       <p class="refresh-status" role="status" aria-live="polite">{{ refreshError }}</p>
     </template>
@@ -132,4 +132,11 @@ td { color:var(--text-700); }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media(max-width:1200px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) { .metrics { grid-template-columns:minmax(0,1fr); } }
+/* V3 uses quiet, opaque panels and preserves the six existing live metrics. */
+.admin-dash { gap: 20px; }
+.metrics { gap: 16px; border: 0; padding: 0; }
+.metric-chart { background: var(--bg-surface); border-color: var(--border-200); border-radius: 10px; padding: 20px; }
+.trend-section, .wrong-section { padding: 24px; border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); min-width: 0; }
+h2 { margin-bottom: 18px; }
+@media (min-width: 1680px) { .metrics { grid-template-columns: repeat(6,minmax(0,1fr)); } }
 </style>
