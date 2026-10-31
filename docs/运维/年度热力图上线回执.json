@@ -1,0 +1,85 @@
+{
+  "date": "2026-10-31",
+  "commit": "8f16b3690f91b14c7f996c4ebfc6fa1060664496",
+  "previousCommit": "412a1c47006794e7c489e475058e17eacda029cf",
+  "deployedAt": "2026-10-31T08:38:12.144356+00:00",
+  "url": "https://150.158.179.219",
+  "sourceArchiveSha256": "de821203ce379d674290115f0e5e567a5b5c448c7cdc808620f14243fd97db30",
+  "frontendAndBackendRebuilt": true,
+  "healthy": {
+    "frontend": "healthy",
+    "backend": "healthy",
+    "mysql": "healthy",
+    "redis": "healthy",
+    "clamav": "healthy"
+  },
+  "dataContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "databaseMigrationsChanged": false,
+  "publicChecks": {
+    "passed": 195,
+    "total": 195,
+    "assets": 147,
+    "assetManifestSha256": "f3ed5612a087f562d3bbc5e750c0a419839157bacd4a4b85466ca8f4e3d94ce0"
+  },
+  "authenticatedApiChecks": {
+    "checkedAt": 1793435885,
+    "transport": "TLS loopback, existing user session; short-lived token only in memory; no business writes",
+    "checks": [
+      {
+        "name": "annual statistics rejects anonymous",
+        "pass": true
+      },
+      {
+        "name": "default statistics available",
+        "pass": true
+      },
+      {
+        "name": "default daily contract remains 30 rows",
+        "pass": true
+      },
+      {
+        "name": "annual statistics available",
+        "pass": true
+      },
+      {
+        "name": "real annual statistics contains 366 rows",
+        "pass": true
+      },
+      {
+        "name": "annual daily dates are consecutive",
+        "pass": true
+      },
+      {
+        "name": "annual count values are valid",
+        "pass": true
+      },
+      {
+        "name": "last 30 days match default response",
+        "pass": true
+      },
+      {
+        "name": "out-of-range days rejected",
+        "pass": true
+      }
+    ],
+    "passed": 9,
+    "total": 9,
+    "range": [
+      "2025-10-31",
+      "2026-10-31"
+    ],
+    "defaultRows": 30,
+    "annualRows": 366
+  },
+  "rollback": {
+    "frontend": "412a1c47006794e7c489e475058e17eacda029cf",
+    "backendCode": "a8cfdc47bb494f701f568a8e42abbd4fbc8d107b"
+  },
+  "gitTarget": {
+    "remote": "origin",
+    "repository": "Galaxy-Liu-creator/mylearningjob",
+    "branch": "codex/w0-w05-docker-test-baseline"
+  }
+}

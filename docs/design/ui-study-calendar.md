@@ -24,3 +24,5 @@
 - 增量质量检查与设计扫描通过；未配置lint/独立typecheck脚本，类型检查由生产构建执行。保留既有chunk/PURE提示。
 
 发布：前端 `412a1c4` 已上线，真实统计5/5、公网193/193通过，147个生产静态产物摘要一致。后台、数据服务与挂载保留，五服务healthy，回滚目标为 `dcb19c5`。中断发生于构建后、切换前；恢复时逐文件核对源码和原运行状态后完成发布。[部署回执](../../.impeccable/review/calendar-implementation/deploy/deployment-receipt.json)。
+
+后续更新：年度热力图按用户图二完善，仍保留本页卡片尺寸，见[横向年度热力图](ui-annual-heatmap.md)。

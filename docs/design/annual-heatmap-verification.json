@@ -56,5 +56,12 @@
   "notes": [
     "缩放后的瞬态宽度来自相邻ECharts旧canvas，50ms内完成尺寸重绘；最终检查等待canvas与容器一致，没有新增页面overflow隐藏。",
     "年度接口缺日补0，越界400，匿名401，按当前用户隔离；默认30天及原缓存失效行为保留。"
-  ]
+  ],
+  "production": {
+    "commit": "8f16b3690f91b14c7f996c4ebfc6fa1060664496",
+    "publicChecks": "195/195",
+    "authenticatedApiChecks": "9/9",
+    "services": "5 healthy",
+    "releaseReceipt": "../运维/年度热力图上线回执.json"
+  }
 }
