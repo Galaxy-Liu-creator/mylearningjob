@@ -40,5 +40,32 @@
     "branch": "codex/w0-w05-docker-test-baseline"
   },
   "publicTransportRetries": 1,
-  "tlsCertificateVerificationEnabled": true
+  "tlsCertificateVerificationEnabled": true,
+  "frontendFollowups": [
+    {
+      "purpose": "恢复侧栏原色，主体跟随侧栏，卡片使用轻阴影，AI助教无阴影",
+      "commit": "1fa6e34b3ad81d7db4939266d9deb349f48e4a95",
+      "deployedAt": "2026-10-31T14:11:44.228943+00:00",
+      "sourceArchiveSha256": "4f83b2b60731081412486b800de0ee3909db4ea16f6473db93f5427080f333c1",
+      "frontendOnly": true,
+      "nonFrontendContainersUnchanged": true,
+      "mountsUnchanged": true,
+      "healthy": {
+        "frontend": "healthy",
+        "backend": "healthy",
+        "mysql": "healthy",
+        "redis": "healthy",
+        "clamav": "healthy"
+      },
+      "validation": {
+        "typecheckAndBuild": "passed",
+        "browserChecksPassed": 212,
+        "axeGroupsPassed": 30,
+        "publicChecksPassed": 202,
+        "publicChecksTotal": 202,
+        "assets": 146
+      },
+      "rollbackFrontend": "8503a733c9f1a51009e6fd72719646e0475c1065"
+    }
+  ]
 }
