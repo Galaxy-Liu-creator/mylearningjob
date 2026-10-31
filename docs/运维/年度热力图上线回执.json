@@ -81,5 +81,34 @@
     "remote": "origin",
     "repository": "Galaxy-Liu-creator/mylearningjob",
     "branch": "codex/w0-w05-docker-test-baseline"
-  }
+  },
+  "frontendFollowups": [
+    {
+      "purpose": "适当增加年度热力图高度，保持外卡片尺寸",
+      "commit": "82245eef6e0d677c60683bf56f9f6817e9186bbe",
+      "backendCodeUnchanged": "8f16b3690f91b14c7f996c4ebfc6fa1060664496",
+      "deployedAt": "2026-10-31T09:09:19.020289+00:00",
+      "sourceArchiveSha256": "9f5ca2f68eeae4be8caf74e04dc3033b31bc66eeadeda3cd68b6d208f416f7a8",
+      "frontendOnly": true,
+      "nonFrontendContainersUnchanged": true,
+      "mountsUnchanged": true,
+      "runtimeConfigurationUnchangedExceptReleaseTag": true,
+      "healthy": {
+        "frontend": "healthy",
+        "backend": "healthy",
+        "mysql": "healthy",
+        "redis": "healthy",
+        "clamav": "healthy"
+      },
+      "validation": {
+        "browserChecksPassed": 125,
+        "axeGroupsPassed": 2,
+        "typecheckAndBuild": "passed",
+        "publicChecksPassed": 196,
+        "publicChecksTotal": 196,
+        "assets": 147
+      },
+      "rollbackFrontend": "8f16b3690f91b14c7f996c4ebfc6fa1060664496"
+    }
+  ]
 }
