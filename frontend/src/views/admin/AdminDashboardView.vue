@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
 </template>
 <style scoped>
 .admin-dash { display:flex; flex-direction:column; gap:20px; }
-.metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
+.metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; }
 .metric-card { display:flex; align-items:center; gap:16px; min-width:0; padding:22px; }
 .metric-card > div { min-width:0; }
 .metric-icon { width:48px; height:54px; display:grid; place-items:center; flex-shrink:0; color:var(--primary-700); background:var(--primary-50); border-radius:8px; }
@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 .metric-card h2 { font-size:13px; font-weight:400; margin:0 0 6px; color:var(--text-700); }
 .metric-card strong { display:block; color:var(--text-900); font:600 29px/1.3 var(--font-display); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .metric-card small { margin-left:5px; font:12px var(--font-body); color:var(--text-500); }
-.dashboard-panels { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:20px; align-items:stretch; }
+.dashboard-panels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:stretch; }
 .dashboard-panels > section { min-width:0; padding:22px; }
 .dashboard-panels h2 { margin:0 0 18px; color:var(--text-900); font-size:16px; font-weight:600; }
 .dashboard-panels h2 span { margin-left:4px; font:12px var(--font-body); color:var(--text-500); }
