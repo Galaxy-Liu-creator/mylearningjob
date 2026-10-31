@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-31",
+  "purpose": "主体与侧边栏背景一致、内容卡片边框阴影、AI助教无外层卡片",
+  "commit": "8503a733c9f1a51009e6fd72719646e0475c1065",
+  "previousFrontendCommit": "b136eda72bd1defd9bed31467ccac1f92cc8be6e",
+  "backendCodeUnchanged": "8f16b3690f91b14c7f996c4ebfc6fa1060664496",
+  "deployedAt": "2026-10-31T13:46:44.815160+00:00",
+  "url": "https://150.158.179.219",
+  "sourceArchiveSha256": "361253bc568cbbe27d90b1915d3fb66e220dd09b3da1ec649fca0c62c68bbe4c",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "healthy": {
+    "frontend": "healthy",
+    "backend": "healthy",
+    "mysql": "healthy",
+    "redis": "healthy",
+    "clamav": "healthy"
+  },
+  "validation": {
+    "frontendTestsPassed": 124,
+    "typecheckAndBuild": "passed",
+    "pageStates": 32,
+    "themeViewportStates": 252,
+    "browserChecksPassed": 788,
+    "browserChecksTotal": 788,
+    "finalTargetedChecksPassed": 72,
+    "axeGroupsPassed": 30,
+    "calendarFootprintUnchanged": true,
+    "publicChecksPassed": 200,
+    "publicChecksTotal": 200,
+    "assets": 146,
+    "assetManifestSha256": "3e24a880906c9768b6b8e97204ff4c57d5273566ab565526a4c5e54483a56d9d"
+  },
+  "rollbackFrontend": "b136eda72bd1defd9bed31467ccac1f92cc8be6e",
+  "gitTarget": {
+    "remote": "origin",
+    "repository": "Galaxy-Liu-creator/mylearningjob",
+    "branch": "codex/w0-w05-docker-test-baseline"
+  },
+  "publicTransportRetries": 1,
+  "tlsCertificateVerificationEnabled": true
+}
