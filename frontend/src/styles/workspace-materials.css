@@ -1,0 +1,125 @@
+/* V3 material: jade-tinted glass, a lit rim and interaction-bound light.
+   Visual references: Inspira UI Card Spotlight / Glare Card (see design notes).
+   Reading surfaces and controls retain their opaque backgrounds. */
+.learning-workspace {
+  --glass-fill: #ffffffc9;
+  --glass-sheen: #ffffffb8;
+  --glass-border: #84aba44a;
+  --glass-rim: #ffffffdb;
+  --glass-shadow: #244e4312;
+  --material-light: #2bc3ad24;
+  --material-edge: #159e8a;
+  background-image: radial-gradient(ellipse 65% 560px at 92% 7%, #78c7b336, transparent 75%), radial-gradient(ellipse 50% 440px at 20% 24%, #c4d8ca38, transparent 80%);
+}
+html.dark .learning-workspace {
+  --glass-fill: #102a25cc;
+  --glass-sheen: #6dbea411;
+  --glass-border: #5cb5a537;
+  --glass-rim: #a6e7d52b;
+  --glass-shadow: #020c0a40;
+  --material-light: #2ce1c52b;
+  --material-edge: #42e4cd;
+  background-image: radial-gradient(ellipse 65% 560px at 92% 7%, #16665755, transparent 75%), radial-gradient(ellipse 55% 480px at 16% 32%, #155a4938, transparent 80%);
+}
+.learning-workspace[data-ui-version] > .entry-header {
+  background: var(--glass-fill);
+  border-bottom-color: var(--glass-border);
+  box-shadow: inset 0 1px var(--glass-rim), 0 4px 20px var(--glass-shadow);
+}
+.learning-workspace[data-ui-version] .app-sidebar {
+  background: color-mix(in srgb, var(--glass-fill) 82%, transparent);
+  border-right-color: var(--glass-border);
+  box-shadow: inset -1px 0 var(--glass-rim);
+}
+.learning-workspace .glass-surface {
+  position: relative;
+  isolation: isolate;
+  border-color: var(--glass-border);
+  background: linear-gradient(130deg, var(--glass-sheen), transparent 55%), var(--glass-fill);
+  box-shadow: inset 0 1px 0 var(--glass-rim), 0 8px 28px -10px var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(12px)) {
+  .learning-workspace[data-ui-version] > .entry-header { backdrop-filter: blur(16px) saturate(130%); }
+  .learning-workspace[data-ui-version] .app-sidebar { backdrop-filter: blur(10px) saturate(120%); }
+  .learning-workspace .glass-surface { backdrop-filter: blur(12px) saturate(120%); }
+}
+@supports not (backdrop-filter: blur(12px)) {
+  .learning-workspace .glass-surface, .learning-workspace[data-ui-version] :is(.entry-header, .app-sidebar) { background: var(--bg-surface); }
+}
+.learning-workspace .glass-surface::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(360px circle at var(--light-x, 50%) var(--light-y, 0%), var(--material-light), transparent 75%);
+  opacity: var(--light-opacity, 0);
+  transition: opacity 180ms ease;
+}
+@supports (mask-composite: exclude) {
+  .learning-workspace .glass-surface::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(260px circle at var(--light-x, 50%) var(--light-y, 0%), var(--material-edge), transparent 75%);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    opacity: var(--light-opacity, 0);
+    transition: opacity 180ms ease;
+  }
+}
+.learning-workspace .glass-surface:focus-within { --light-opacity: .6; }
+.learning-workspace .learning-panel:not(.glass-surface) { box-shadow: inset 0 1px 0 var(--glass-rim); }
+.learning-workspace .identity-banner { border-color: var(--glass-border); box-shadow: 0 8px 28px -10px var(--glass-shadow); }
+.learning-workspace .identity-banner .learning-rail { background: linear-gradient(125deg, var(--glass-sheen), transparent 70%), var(--glass-fill); box-shadow: inset 0 1px 0 var(--glass-rim); }
+.learning-workspace[data-ui-version] .app-sidebar-link.is-active {
+  color: var(--primary-700);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--material-edge) 18%, transparent), var(--primary-50));
+  box-shadow: inset 2px 0 var(--material-edge), inset 0 1px 0 var(--glass-rim), 0 3px 12px -6px var(--material-edge);
+}
+.learning-workspace[data-ui-version] .app-sidebar-link:hover:not(.is-active) { background: color-mix(in srgb, var(--primary-100) 60%, transparent); }
+.learning-workspace .subject-section-nav a.is-active {
+  color: var(--primary-700);
+  box-shadow: inset 0 -2px var(--material-edge), 0 6px 10px -10px var(--material-edge);
+}
+.learning-workspace :is(.app-btn.is-primary, .learning-button:not(.is-outline)) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: linear-gradient(130deg, #ffffff14, transparent 55%);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 3px 9px -5px var(--primary-600);
+}
+.learning-workspace :is(.app-btn.is-primary, .learning-button:not(.is-outline))::after {
+  content: '';
+  position: absolute;
+  inset: -30% 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 25%, #ffffff30 50%, transparent 75%);
+  transform: translateX(-130%);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .learning-workspace :is(.app-btn.is-primary, .learning-button:not(.is-outline)):hover:not(:disabled)::after { transform: translateX(130%); transition: transform 550ms cubic-bezier(.16, 1, .3, 1); }
+}
+.learning-workspace :is(.profile-aside h2, .panel-heading, .learning-section-title) > svg { color: var(--primary-700); filter: drop-shadow(0 2px 5px var(--material-light)); }
+.learning-workspace .profile-details :is(.ea-input, .ea-textarea):focus {
+  border-color: var(--material-edge);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--material-edge) 15%, transparent);
+}
+.learning-workspace .quick-section > a { border-radius: 6px; transition: background-color 160ms ease, color 160ms ease; }
+.learning-workspace .quick-section > a:hover { background: color-mix(in srgb, var(--primary-50) 75%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .learning-workspace .glass-surface::before, .learning-workspace .glass-surface::after { transition: none; }
+  .learning-workspace :is(.app-btn.is-primary, .learning-button:not(.is-outline))::after { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .learning-workspace .glass-surface, .learning-workspace[data-ui-version] :is(.entry-header, .app-sidebar) { background: var(--bg-surface); backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .learning-workspace .glass-surface { background: Canvas; border-color: CanvasText; box-shadow: none; backdrop-filter: none; }
+  .learning-workspace .glass-surface::before, .learning-workspace .glass-surface::after { display: none; }
+}

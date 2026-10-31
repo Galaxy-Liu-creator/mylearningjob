@@ -122,20 +122,20 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
         <button type="button" class="learning-button is-outline" data-testid="dashboard-retry" @click="load">重新加载</button>
       </div>
       <section class="dashboard-stats" aria-label="学习统计">
-        <article class="learning-panel stat-card">
+        <article class="learning-panel stat-card glass-surface">
           <p class="stat-label"><FileText :size="20" aria-hidden="true" />累计答题</p>
           <p class="stat-value">{{ displayCount(stats?.totalAnswered) }} <small>题</small></p>
         </article>
-        <article class="learning-panel stat-card">
+        <article class="learning-panel stat-card glass-surface">
           <p class="stat-label"><Target :size="20" aria-hidden="true" />正确率</p>
           <p class="stat-value">{{ displayCount(stats?.accuracy) }} <small>%</small></p>
           <p class="stat-note">答对 {{ displayCount(stats?.totalCorrect) }} 题</p>
         </article>
-        <article class="learning-panel stat-card">
+        <article class="learning-panel stat-card glass-surface">
           <p class="stat-label"><CalendarDays :size="20" aria-hidden="true" />连续学习</p>
           <p class="stat-value">{{ displayCount(stats?.streakDays) }} <small>天</small></p>
         </article>
-        <article class="learning-panel stat-card">
+        <article class="learning-panel stat-card glass-surface">
           <p class="stat-label"><BookOpen :size="20" aria-hidden="true" />今日答题</p>
           <p class="stat-value">{{ displayCount(stats?.todayAnswered) }} <small>题</small></p>
         </article>
@@ -206,7 +206,7 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
         </div>
 
         <aside class="dashboard-side learning-panel" aria-label="练习与复习安排">
-        <RouterLink to="/study/review" class="learning-panel stat-card stat-review" :aria-label="`今日待复习 ${displayCount(todayReviewCount)} 题，开始复习`">
+        <RouterLink to="/study/review" class="learning-panel stat-card glass-surface stat-review" :aria-label="`今日待复习 ${displayCount(todayReviewCount)} 题，开始复习`">
           <p class="stat-label"><Clock3 :size="20" aria-hidden="true" />待复习<ArrowRight :size="14" class="stat-arrow" aria-hidden="true" /></p>
           <p class="stat-value">{{ displayCount(todayReviewCount) }} <small>题</small></p>
         </RouterLink>

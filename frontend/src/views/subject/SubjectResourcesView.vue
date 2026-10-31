@@ -67,7 +67,7 @@ function upload() { router.push({ path: '/import/upload', query: { subjectId: St
         <AppButton v-else @click="upload">上传资料</AppButton>
       </div>
     </template>
-    </div><aside v-if="subject" class="resource-overview learning-panel" aria-labelledby="resource-overview-title"><h2 id="resource-overview-title">学科概览</h2><AuthenticatedImage v-if="subject.coverUrl" :src="subject.coverUrl" alt="" class="subject-cover" /><BookOpen v-else :size="36" :stroke-width="1.4" aria-hidden="true" /><h3 class="font-display">{{ subject.name }}</h3><p v-if="subject.description">{{ subject.description }}</p><dl><div><dt>学习资源</dt><dd>{{ loading || error ? '—' : resources.length }}<small>篇</small></dd></div><div><dt>知识板块</dt><dd>{{ loading || error ? '—' : blockCount }}<small>个</small></dd></div><div><dt>题目数量</dt><dd>{{ subject.questionCount }}<small>道</small></dd></div></dl></aside></div>
+    </div><aside v-if="subject" class="resource-overview learning-panel glass-surface" aria-labelledby="resource-overview-title"><h2 id="resource-overview-title">学科概览</h2><AuthenticatedImage v-if="subject.coverUrl" :src="subject.coverUrl" alt="" class="subject-cover" /><BookOpen v-else :size="36" :stroke-width="1.4" aria-hidden="true" /><h3 class="font-display">{{ subject.name }}</h3><p v-if="subject.description">{{ subject.description }}</p><dl><div><dt>学习资源</dt><dd>{{ loading || error ? '—' : resources.length }}<small>篇</small></dd></div><div><dt>知识板块</dt><dd>{{ loading || error ? '—' : blockCount }}<small>个</small></dd></div><div><dt>题目数量</dt><dd>{{ subject.questionCount }}<small>道</small></dd></div></dl></aside></div>
   </div>
 </template>
 

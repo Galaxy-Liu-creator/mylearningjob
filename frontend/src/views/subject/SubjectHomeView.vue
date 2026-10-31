@@ -285,7 +285,7 @@ onMounted(() => {
       <div v-for="i in 9" :key="i" class="catalog-skeleton learning-panel"><el-skeleton :rows="3" /></div>
     </div>
     <div v-else-if="visibleSubjects.length" class="catalog-grid">
-      <article v-for="subject in visibleSubjects" :key="subject.id" class="catalog-card learning-panel">
+      <article v-for="subject in visibleSubjects" :key="subject.id" class="catalog-card learning-panel glass-surface">
         <div class="catalog-card-main">
           <span class="catalog-icon">
             <img v-if="subject.coverUrl && !failedCoverIds.has(subject.id)" :src="cardCover(subject)" alt="" @error="handleCoverError(subject.id)" />

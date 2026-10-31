@@ -136,7 +136,7 @@ onMounted(loadStats)
       </section>
     </section>
     <div class="profile-grid">
-      <section class="profile-details learning-panel" aria-labelledby="profile-details-title">
+      <section class="profile-details learning-panel glass-surface" aria-labelledby="profile-details-title">
         <h2 id="profile-details-title" class="font-display">基本资料</h2>
         <form id="profile-form" @submit.prevent="save">
           <div class="ea-field"><label class="ea-label" for="profile-nickname">展示昵称</label><input id="profile-nickname" v-model="form.nickname" class="ea-input" type="text" maxlength="50" placeholder="展示用昵称" :disabled="saving" aria-describedby="nickname-hint" /><p id="nickname-hint" class="field-hint">选填，最多 50 个字符；留空时显示用户名。</p></div>
@@ -145,8 +145,8 @@ onMounted(loadStats)
         </form>
       </section>
       <aside class="profile-aside" aria-label="学习与账号快捷入口">
-        <section class="quick-section learning-panel"><h2>快捷入口</h2><RouterLink to="/study/favorites"><BookMarked :size="17" aria-hidden="true" /><span>我的收藏</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/study/wrong-book"><CircleX :size="17" aria-hidden="true" /><span>错题本</span><span v-if="stats" class="quick-count">{{ stats.wrongCount }}</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/study/records"><History :size="17" aria-hidden="true" /><span>学习记录</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/import/upload"><Upload :size="17" aria-hidden="true" /><span>资料入库</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink></section>
-        <section class="security-note learning-panel"><h2><ShieldCheck :size="18" aria-hidden="true" />账号与安全</h2><dl><div><dt>账号角色</dt><dd>{{ roleName }}</dd></div><div><dt>邮箱绑定</dt><dd>{{ user?.email ? '已绑定' : '未绑定' }}</dd></div></dl><RouterLink to="/settings/security">管理账号安全<ArrowRight :size="14" aria-hidden="true" /></RouterLink><details><summary>账号信息</summary><dl><div><dt>用户标识</dt><dd>{{ user?.id ?? '—' }}</dd></div><div><dt>用户名</dt><dd>@{{ user?.username || '—' }}</dd></div></dl></details></section>
+        <section class="quick-section learning-panel glass-surface"><h2>快捷入口</h2><RouterLink to="/study/favorites"><BookMarked :size="17" aria-hidden="true" /><span>我的收藏</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/study/wrong-book"><CircleX :size="17" aria-hidden="true" /><span>错题本</span><span v-if="stats" class="quick-count">{{ stats.wrongCount }}</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/study/records"><History :size="17" aria-hidden="true" /><span>学习记录</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink><RouterLink to="/import/upload"><Upload :size="17" aria-hidden="true" /><span>资料入库</span><ArrowRight :size="14" aria-hidden="true" /></RouterLink></section>
+        <section class="security-note learning-panel glass-surface"><h2><ShieldCheck :size="18" aria-hidden="true" />账号与安全</h2><dl><div><dt>账号角色</dt><dd>{{ roleName }}</dd></div><div><dt>邮箱绑定</dt><dd>{{ user?.email ? '已绑定' : '未绑定' }}</dd></div></dl><RouterLink to="/settings/security">管理账号安全<ArrowRight :size="14" aria-hidden="true" /></RouterLink><details><summary>账号信息</summary><dl><div><dt>用户标识</dt><dd>{{ user?.id ?? '—' }}</dd></div><div><dt>用户名</dt><dd>@{{ user?.username || '—' }}</dd></div></dl></details></section>
       </aside>
     </div>
   </div>
@@ -156,7 +156,7 @@ onMounted(loadStats)
 .profile-page { padding: 24px clamp(24px, 2.7vw, 48px) 40px; max-width: 1480px; margin-inline: auto; }
 .identity-banner { overflow: hidden; border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); }
 .identity-person { display: flex; align-items: center; gap: 24px; min-height: 178px; padding: 32px; background: linear-gradient(90deg, #e8f0eecc, #edf4f033), url('/profile-art/mountains.png') center 46% / cover; }
-:global(html.dark) .identity-person { background-image: linear-gradient(90deg, #0b1917c9, #0b19174d), url('/profile-art/mountains.png'); }
+:global(html.dark .identity-person) { background-image: linear-gradient(90deg, #0b1917c9, #0b19174d), url('/profile-art/mountains.png'); }
 .avatar-wrap { position: relative; flex-shrink: 0; }
 .avatar-img, .avatar-fallback { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--bg-surface); }
 .avatar-img { object-fit: cover; }
@@ -166,9 +166,9 @@ onMounted(loadStats)
 .identity-copy { min-width: 0; }
 .identity-copy h1 { font-size: 28px; overflow-wrap: anywhere; }
 .identity-username { margin-top: 6px; color: var(--text-700); font-size: 13px; overflow-wrap: anywhere; }
-:global(html.dark) .identity-copy { color: #fff; }
-:global(html.dark) .identity-copy h1 { color: #fff; }
-:global(html.dark) .identity-username { color: #e7f0ed; }
+:global(html.dark .identity-copy) { color: #fff; }
+:global(html.dark .identity-copy h1) { color: #fff; }
+:global(html.dark .identity-username) { color: #e7f0ed; }
 .learning-rail { padding: 22px 12px; }
 .identity-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .learning-metric { display: flex; flex-direction: column-reverse; gap: 6px; min-width: 0; text-align: center; padding-inline: 10px; border-left: 1px solid var(--border-200); }
@@ -178,16 +178,19 @@ onMounted(loadStats)
 .learning-metric dd span { margin-left: 4px; font: 12px var(--font-body); }
 .stats-message { text-align: center; font-size: 13px; padding: 12px; }
 .stats-message button { margin-left: 10px; color: var(--primary-700); text-decoration: underline; }
-.profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 29%); gap: 20px; margin-top: 20px; align-items: start; }
-.profile-details { padding: 26px; min-width: 0; }
+.profile-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 29%); gap: 20px; margin-top: 20px; align-items: stretch; }
+.profile-details { display: flex; flex-direction: column; padding: 26px; min-width: 0; }
+.profile-details form { display: flex; flex-direction: column; flex: 1; }
+.profile-details .ea-field:has(textarea) { flex: 1; display: flex; flex-direction: column; }
+.profile-details textarea { flex: 1; min-height: 120px; }
 .profile-details h2 { font-size: 19px; margin-bottom: 24px; }
 .profile-details .ea-input, .profile-details .ea-textarea { background: var(--bg-surface); }
 .profile-details .ea-field { margin-bottom: 22px; }
 .field-hint, .bio-footer { font-size: 12px; color: var(--text-500); margin-top: 7px; }
 .bio-footer { text-align: right; }
-.form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: auto; }
 .unsaved-label { font-size: 12px; color: var(--workspace-gold); }
-.profile-aside { display: grid; gap: 18px; min-width: 0; }
+.profile-aside { display: grid; grid-template-rows: minmax(min-content, 1fr) auto; gap: 18px; min-width: 0; }
 .quick-section, .security-note { padding: 22px; }
 .profile-aside h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin-bottom: 12px; }
 .quick-section > a { display: flex; align-items: center; gap: 10px; padding-block: 12px; border-bottom: 1px solid var(--border-200); font-size: 13px; color: var(--text-700); }
@@ -204,7 +207,7 @@ onMounted(loadStats)
 .is-spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1180px) { .profile-page { padding-inline: 24px; } .profile-grid { grid-template-columns: minmax(0, 1fr) 240px; } .profile-details, .quick-section, .security-note { padding: 20px; } .learning-metric dd { font-size: 22px; } }
-@media (max-width: 880px) { .identity-person { padding: 24px; } .identity-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 0; } .learning-metric:nth-child(4) { border: 0; } .profile-grid { grid-template-columns: minmax(0, 1fr); } .profile-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 880px) { .identity-person { padding: 24px; } .identity-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 0; } .learning-metric:nth-child(4) { border: 0; } .profile-grid { grid-template-columns: minmax(0, 1fr); } .profile-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; } }
 @media (max-width: 620px) { .profile-aside { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
 </style>
