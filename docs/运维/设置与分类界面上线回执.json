@@ -1,0 +1,38 @@
+{
+  "date": "2026-10-31",
+  "purpose": "按三张参考图修改偏好设置、账号与安全、分类管理",
+  "commit": "b136eda72bd1defd9bed31467ccac1f92cc8be6e",
+  "previousFrontendCommit": "6935f8be51867a776844db8f72ddc1a2dbe0146a",
+  "backendCodeUnchanged": "8f16b3690f91b14c7f996c4ebfc6fa1060664496",
+  "deployedAt": "2026-10-31T12:44:36.477238+00:00",
+  "url": "https://150.158.179.219",
+  "sourceArchiveSha256": "6e2d97a97b0089527e4cf33b4f6b7dea9d929d72d1b749a8f0ce88a364bf71af",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "healthy": {
+    "frontend": "healthy",
+    "backend": "healthy",
+    "mysql": "healthy",
+    "redis": "healthy",
+    "clamav": "healthy"
+  },
+  "validation": {
+    "frontendTestsPassed": 124,
+    "typecheckAndBuild": "passed",
+    "browserChecksPassed": 95,
+    "browserChecksTotal": 95,
+    "axeGroupsPassed": 6,
+    "publicChecksPassed": 198,
+    "publicChecksTotal": 198,
+    "assets": 146,
+    "assetManifestSha256": "c03990a02790f99fda669d74d78022caecec4b6b6ae4091530c16077af83f19e"
+  },
+  "rollbackFrontend": "6935f8be51867a776844db8f72ddc1a2dbe0146a",
+  "gitTarget": {
+    "remote": "origin",
+    "repository": "Galaxy-Liu-creator/mylearningjob",
+    "branch": "codex/w0-w05-docker-test-baseline"
+  }
+}
