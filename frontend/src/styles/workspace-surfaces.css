@@ -1,0 +1,195 @@
+/* Workspace canvas and raised content surfaces.
+   Keep the explicit surface list here: controls, chart plots and chat messages
+   are not cards. All colors inherit the existing light/dark theme. */
+html .learning-workspace[data-ui-version] {
+  --workspace-canvas: #f0f5f2;
+  --workspace-card-fill: #ffffff;
+  --workspace-card-border: #c8d8d0;
+  --workspace-card-shadow: 0 2px 4px #173d2f08, 0 12px 28px -14px #173d2f38;
+  background: var(--workspace-canvas);
+}
+html.dark .learning-workspace[data-ui-version] {
+  --workspace-canvas: #0c1e19;
+  --workspace-card-fill: #172f28;
+  --workspace-card-border: #36594d;
+  --workspace-card-shadow: 0 2px 5px #020b0840, 0 14px 30px -12px #020b0899;
+  background: var(--workspace-canvas);
+}
+.learning-workspace[data-ui-version] .app-sidebar {
+  background: var(--workspace-canvas);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content,
+.learning-workspace[data-ui-version] :is(.subject-detail-view, .preference-settings, .security-settings, .admin-categories) {
+  background: transparent;
+}
+
+/* Existing cards and reading/table surfaces share a visible edge and elevation. */
+.learning-workspace[data-ui-version] .learning-workspace-content :is(
+  .workspace-card, .learning-panel, .dashboard-main > section, .identity-banner,
+  .toolbar-card, .table-card, .admin-sets-view > .el-table,
+  .favorites-list, .resource-list, .set-list, .question-list,
+  .subject-history .history-list, .history-empty,
+  .question-area, .palette-col, .exam-topbar,
+  .resource-document, .resource-block,
+  .result-summary, .answer-counts, .answer-distribution,
+  .preview-content, .upload-form, .upload-guide, .history-panel,
+  .preference-controls, .security-top, .binding-section, .login-section, .security-danger,
+  .category-directory, .category-detail, .recovery-content,
+  .learning-empty, .resource-empty
+) {
+  min-width: 0;
+  border: 1px solid var(--workspace-card-border);
+  border-radius: 12px;
+  background: var(--workspace-card-fill);
+  box-shadow: var(--workspace-card-shadow);
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .glass-surface {
+  backdrop-filter: none;
+}
+
+/* Keep nested summaries inside their parent card, with a single elevation. */
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.learning-panel, .dashboard-main > section) .learning-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.learning-panel, .dashboard-main > section) .learning-panel::before,
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.learning-panel, .dashboard-main > section) .learning-panel::after {
+  content: none;
+}
+
+/* Table headings and their lists form one surface, without nested shadows. */
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.favorites-list-heading, .resource-count) {
+  border: 1px solid var(--workspace-card-border);
+  border-radius: 12px 12px 0 0;
+  background: var(--workspace-card-fill);
+}
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.favorites-list, .resource-list) {
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .toolbar-card {
+  padding: 18px 20px;
+}
+
+/* Course history is one reading surface; rows retain their dividers. */
+.learning-workspace[data-ui-version] .learning-workspace-content .subject-history .history-list {
+  padding-inline: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .subject-history .history-list li:last-child a {
+  border-bottom: 0;
+}
+
+/* Former open reading sections gain their own surface and breathing room. */
+.learning-workspace[data-ui-version] .learning-workspace-content .question-list {
+  padding-inline: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .resource-document {
+  padding: 26px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .resource-block {
+  margin-top: 18px;
+  padding-inline: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.result-summary, .answer-counts, .answer-distribution) {
+  margin-top: 20px;
+  padding: 26px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .preview-content {
+  padding: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .action-bar {
+  background: var(--workspace-card-fill);
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .upload-grid {
+  gap: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.upload-form, .upload-guide, .history-panel) {
+  padding: 24px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .guide-section {
+  background: transparent;
+}
+
+/* Flush settings pages retain their internal layout within raised surfaces. */
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories) {
+  padding: 24px clamp(24px, 2.7vw, 48px) 40px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .preference-settings {
+  min-height: 0;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .preference-layout {
+  gap: 24px;
+  min-height: 0;
+  align-items: start;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .reading-preview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .preview-paper {
+  box-shadow: var(--workspace-card-shadow);
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .security-settings {
+  display: grid;
+  gap: 20px;
+  min-height: 0;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .category-workbench {
+  gap: 20px;
+  min-height: calc(100svh - 129px);
+}
+
+/* The question and palette float separately; feedback remains inside the paper. */
+.learning-workspace[data-ui-version] .learning-workspace-content .practice-page {
+  padding: 24px clamp(24px, 2.7vw, 48px) 40px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .exam-topbar {
+  margin-bottom: 20px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .exam-body {
+  gap: 20px;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .nav-row {
+  background: transparent;
+}
+
+/* AI assistant is an open conversation on the same canvas, with no outer card. */
+.learning-workspace[data-ui-version] .learning-workspace-content :is(.assistant-view, .session-panel, .assistant-conversation) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .assistant-head {
+  background: transparent;
+}
+.learning-workspace[data-ui-version] .learning-workspace-content .composer {
+  background: var(--workspace-card-fill);
+  border-color: var(--workspace-card-border);
+  box-shadow: none;
+}
+
+@media (max-width: 1180px) {
+  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories, .practice-page) {
+    padding: 24px;
+  }
+  .learning-workspace[data-ui-version] .learning-workspace-content :is(.resource-document, .preview-content, .upload-form, .upload-guide, .history-panel, .result-summary, .answer-counts, .answer-distribution) {
+    padding: 20px;
+  }
+}
+@media (max-width: 880px) {
+  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories, .practice-page) {
+    padding: 20px 18px 32px;
+  }
+  .learning-workspace[data-ui-version] .learning-workspace-content .question-list {
+    padding-inline: 18px;
+  }
+  .learning-workspace[data-ui-version] .learning-workspace-content .toolbar-card {
+    padding: 16px;
+  }
+}

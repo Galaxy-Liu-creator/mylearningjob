@@ -5,6 +5,7 @@ import PublicHeader from '@/components/PublicHeader.vue'
 import { useSurfaceLight } from '@/composables/useSurfaceLight'
 import '@/styles/learning-workspace.css'
 import '@/styles/workspace-materials.css'
+import '@/styles/workspace-surfaces.css'
 
 const workspace = ref<HTMLElement | null>(null)
 useSurfaceLight(workspace)
