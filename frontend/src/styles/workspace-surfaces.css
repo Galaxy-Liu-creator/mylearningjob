@@ -1,18 +1,19 @@
 /* Workspace canvas and raised content surfaces.
    Keep the explicit surface list here: controls, chart plots and chat messages
    are not cards. All colors inherit the existing light/dark theme. */
+/* Preserve the original sidebar tone; the main canvas follows it. */
 html .learning-workspace[data-ui-version] {
-  --workspace-canvas: #f0f5f2;
+  --workspace-canvas: #fbfcfc;
   --workspace-card-fill: #ffffff;
-  --workspace-card-border: #c8d8d0;
-  --workspace-card-shadow: 0 2px 4px #173d2f08, 0 12px 28px -14px #173d2f38;
+  --workspace-card-border: #dce5e1;
+  --workspace-card-shadow: 0 2px 6px #173d2f0d, 0 8px 20px -12px #173d2f26;
   background: var(--workspace-canvas);
 }
 html.dark .learning-workspace[data-ui-version] {
-  --workspace-canvas: #0c1e19;
+  --workspace-canvas: #0d2621;
   --workspace-card-fill: #172f28;
-  --workspace-card-border: #36594d;
-  --workspace-card-shadow: 0 2px 5px #020b0840, 0 14px 30px -12px #020b0899;
+  --workspace-card-border: #2d4b41;
+  --workspace-card-shadow: 0 2px 5px #020b0826, 0 8px 18px -10px #020b0866;
   background: var(--workspace-canvas);
 }
 .learning-workspace[data-ui-version] .app-sidebar {
