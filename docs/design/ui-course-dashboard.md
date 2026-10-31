@@ -12,4 +12,4 @@
 
 证据：[本轮目录](../../.impeccable/review/course-dashboard/)、[浏览器结果](../../.impeccable/review/course-dashboard/browser-checks.json)、[后台结果](../../.impeccable/review/course-dashboard/backend-results/)。本机缺 Gradle Wrapper 缓存，后台由云端隔离环境验证；构建保留既有 chunk/PURE 与 Gradle 废弃提示。自动质量检查中未配置项单独记为跳过。
 
-发布：验证完成后先切换后台并检查只读 API，再切换前端；保留上一版前端 `b9d0439` 和后端 `e98f435` 的镜像。数据服务及挂载原样保留，配置只更新发布版本。发布结果记录在交接与运维文档。
+发布：后台 `a8cfdc4` 与最终前端 `dcb19c5` 已上线；真实管理员只读接口 11/11、公网 191/191、真实浏览器认证跳转及运行检查3/3通过。五服务 healthy，147 个静态产物摘要一致。保留上一版前端 `b9d0439` 和后端 `e98f435` 的镜像；数据服务及挂载原样保留，配置只更新发布版本。[最终回执](../../.impeccable/review/course-dashboard/deploy-final/deployment-receipt.json)。
