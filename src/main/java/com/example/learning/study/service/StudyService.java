@@ -266,17 +266,27 @@ public class StudyService {
         long favoriteCount = favoriteRepository.countByUserId(userId);
         long wrongCount = wrongQuestionRepository.countByUserIdAndResolved(userId, 0);
 
-        // 近 30 天每日刷题量，缺失日期补 0
-        LocalDate from = today.minusDays(29);
-        Map<LocalDate, StudyStatsVO.DailyStat> dailyMap =
-                studyStatsMapper.selectDailyStats(userId, from.atStartOfDay()).stream()
-                        .collect(Collectors.toMap(StudyStatsVO.DailyStat::date, Function.identity()));
-        List<StudyStatsVO.DailyStat> daily = new ArrayList<>();
+        List<StudyStatsVO.DailyStat> daily = loadDailyStats(userId, today, 30);
+        return new StudyStatsVO(totalAnswered, totalCorrect, accuracy, totals.todayAnswered(),
+                streakDays, favoriteCount, wrongCount, daily);
+    }
+
+    /** Bounded, user-scoped daily series; fresh reads avoid adding a second cache invalidation contract. */
+    @Transactional(readOnly = true)
+    public List<StudyStatsVO.DailyStat> dailyStats(Long userId, int days) {
+        if (days < 1 || days > 366) throw new BusinessException(ErrorCode.PARAM_ERROR, "days 必须在 1 到 366 之间");
+        return loadDailyStats(userId, LocalDate.now(), days);
+    }
+
+    private List<StudyStatsVO.DailyStat> loadDailyStats(Long userId, LocalDate today, int days) {
+        LocalDate from = today.minusDays(days - 1L);
+        Map<LocalDate, StudyStatsVO.DailyStat> dailyMap = studyStatsMapper.selectDailyStats(userId, from.atStartOfDay())
+                .stream().collect(Collectors.toMap(StudyStatsVO.DailyStat::date, Function.identity()));
+        List<StudyStatsVO.DailyStat> daily = new ArrayList<>(days);
         for (LocalDate date = from; !date.isAfter(today); date = date.plusDays(1)) {
             daily.add(dailyMap.getOrDefault(date, new StudyStatsVO.DailyStat(date, 0L, 0L)));
         }
-        return new StudyStatsVO(totalAnswered, totalCorrect, accuracy, totals.todayAnswered(),
-                streakDays, favoriteCount, wrongCount, daily);
+        return daily;
     }
 
     // ===== helpers =====

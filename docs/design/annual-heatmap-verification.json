@@ -1,0 +1,60 @@
+{
+  "date": "2026-10-31",
+  "scope": "近12个月横向学习热力图、原卡片尺寸、真实年度统计；本轮用户图二为布局参考",
+  "frontend": {
+    "files": 17,
+    "tests": 124,
+    "failures": 0,
+    "typeAndBuild": "passed"
+  },
+  "backend": [
+    {
+      "name": "com.example.learning.study.service.StudyServiceTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.example.learning.study.service.AnnualStudyStatsIntegrationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.example.learning.admin.service.AdminWorkspaceIntegrationTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "browser": {
+    "passed": 168,
+    "failed": 0,
+    "axeGroups": 12,
+    "runtimeErrors": [],
+    "viewports": [
+      "1024×768",
+      "1440×900",
+      "1920×1080",
+      "1024×600",
+      "720×450有效200%缩放"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "cardAndAdjacentLayout": "unchanged",
+    "fixtures": "合成366天统计，包括稀疏/零值/近期密集、闰日、当前月仅一天、空/失败恢复"
+  },
+  "screenshots": [
+    "screenshots/annual-heatmap-light.png",
+    "screenshots/annual-heatmap-dark.png"
+  ],
+  "notes": [
+    "缩放后的瞬态宽度来自相邻ECharts旧canvas，50ms内完成尺寸重绘；最终检查等待canvas与容器一致，没有新增页面overflow隐藏。",
+    "年度接口缺日补0，越界400，匿名401，按当前用户隔离；默认30天及原缓存失效行为保留。"
+  ]
+}

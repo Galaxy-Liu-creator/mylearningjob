@@ -1,6 +1,8 @@
 package com.example.learning.study.controller;
 
 import com.example.learning.common.dto.PageQuery;
+import com.example.learning.common.exception.BusinessException;
+import com.example.learning.common.result.ErrorCode;
 import com.example.learning.common.result.PageResult;
 import com.example.learning.common.result.Result;
 import com.example.learning.security.SecurityUtils;
@@ -104,7 +106,10 @@ public class StudyController {
 
     /** 4.7 个人统计 */
     @GetMapping("/stats")
-    public Result<StudyStatsVO> stats() {
-        return Result.ok(studyService.stats(SecurityUtils.currentUserId()));
+    public Result<StudyStatsVO> stats(@RequestParam(defaultValue = "30") int days) {
+        if (days < 1 || days > 366) throw new BusinessException(ErrorCode.PARAM_ERROR, "days 必须在 1 到 366 之间");
+        Long userId = SecurityUtils.currentUserId();
+        StudyStatsVO snapshot = studyService.stats(userId);
+        return Result.ok(days == 30 ? snapshot : snapshot.withDaily(studyService.dailyStats(userId, days)));
     }
 }

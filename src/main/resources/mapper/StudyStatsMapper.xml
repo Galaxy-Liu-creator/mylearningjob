@@ -37,7 +37,7 @@
           and created_at >= #{from}
     </select>
 
-    <!-- 近 30 天每日刷题量与正确数 -->
+    <!-- 给定开始日期后的每日刷题量与正确数 -->
     <select id="selectDailyStats" resultMap="dailyStatMap">
         select date(created_at)                                            as stat_date,
                count(*)                                                    as answer_count,

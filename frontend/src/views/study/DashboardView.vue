@@ -69,7 +69,7 @@ async function load() {
   loading.value = true
   errors.value = []
   const results = await Promise.allSettled([
-    studyApi.getStudyStats(), studyApi.getRecords(1, 3), questionApi.getCategories(), reviewApi.getTodayReview(), reviewApi.getUpcomingReview(7),
+    studyApi.getStudyStats(366), studyApi.getRecords(1, 3), questionApi.getCategories(), reviewApi.getTodayReview(), reviewApi.getUpcomingReview(7),
   ])
   const [s, records, categories, review, upcoming] = results
   stats.value = s.status === 'fulfilled' ? s.value : null

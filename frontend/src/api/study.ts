@@ -64,7 +64,7 @@ export function getRecordSets(subjectId?: number): Promise<RecordSetGroupVO[]> {
   return get<RecordSetGroupVO[]>('/api/study/records/sets', { subjectId })
 }
 
-/** 4.7 学习统计 */
-export function getStudyStats(): Promise<StudyStatsVO> {
-  return get<StudyStatsVO>('/api/study/stats')
+/** 4.7 学习统计（days可选1–366，默认30天） */
+export function getStudyStats(days?: number): Promise<StudyStatsVO> {
+  return get<StudyStatsVO>('/api/study/stats', days === undefined ? undefined : { days })
 }

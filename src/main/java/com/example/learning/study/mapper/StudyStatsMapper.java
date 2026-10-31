@@ -23,7 +23,7 @@ public interface StudyStatsMapper {
     List<LocalDate> selectAnswerDates(@Param("userId") Long userId,
                                       @Param("from") LocalDateTime from);
 
-    /** 近 30 天每日刷题量与正确数（缺失日期 Java 端补 0） */
+    /** 给定开始日期后的每日刷题量与正确数（缺失日期 Java 端补 0） */
     List<StudyStatsVO.DailyStat> selectDailyStats(@Param("userId") Long userId,
                                                   @Param("from") LocalDateTime from);
 }

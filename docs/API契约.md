@@ -125,14 +125,16 @@ QuestionTypeCountVO = { type: QuestionType, count: number }
 | 4.4 | `GET /api/study/wrong-questions` | `page,size, sort?=recent\|most`、`resolved?=0\|1` | 分页 `{ id, questionId, type, content, categoryName, wrongCount, lastWrongAt, resolved }` |
 | 4.5 | `DELETE /api/study/wrong-questions/{questionId}` | - | `null`（移出错题本） |
 | 4.6 | `GET /api/study/records` | `page,size` | 分页 `{ id, questionId, type, content, correct: boolean\|null, userAnswer, timeSpent, createdAt }` |
-| 4.7 | `GET /api/study/stats` | - | 见下 `StudyStatsVO` |
+| 4.7 | `GET /api/study/stats` | `days?=30`（整数1–366） | 见下 `StudyStatsVO` |
 
 ```ts
 StudyStatsVO = { totalAnswered, totalCorrect, accuracy /*0-100一位小数*/,
                  todayAnswered, streakDays /*连续打卡天数*/,
                  favoriteCount, wrongCount /*未解决错题数*/,
-                 daily: [{ date: "2026-06-11", count, correct }] /*近30天，缺日补0*/ }
+                 daily: [{ date: "2026-06-11", count, correct }] /*近days天（默认30），按日期升序，缺日补0*/ }
 ```
+
+学习统计仅返回当前已认证账号的数据。`days` 越界返回400/40000，匿名返回401；默认30天保持原响应及缓存行为。年度视图请求366天的有界每日序列，每日序列实时聚合，沿用原总览缓存与答题失效机制。返回字段、记录查询和写入接口保持兼容。
 
 ## 5. 管理后台 `/api/admin`（全部需 ADMIN）
 
