@@ -218,7 +218,7 @@ async function keyboard(event: KeyboardEvent, key: string) {
 .heat-body { display:flex; gap:6px; width:100%; }
 .heat-weekdays { width:9px; flex-shrink:0; display:grid; grid-template-rows:repeat(7,minmax(0,1fr)); gap:2px; align-items:center; color:var(--text-700); font-size:8px; line-height:1; }
 .heat-grid { flex:1; min-width:0; display:grid; grid-auto-flow:column; grid-template-columns:repeat(var(--heat-weeks),minmax(7px,1fr)); grid-template-rows:repeat(7,1fr); gap:2px; }
-.heat-grid button { position:relative; aspect-ratio:1; min-width:0; min-height:0; padding:0; border-radius:2px; }
+.heat-grid button { position:relative; aspect-ratio:3 / 4; min-width:0; min-height:0; padding:0; border-radius:2px; }
 .heat-grid button[data-intensity='0'] { background:color-mix(in srgb,var(--text-700) 7%,var(--bg-surface)); }
 .heat-grid button:disabled { background:transparent; border:1px dashed var(--border-200); cursor:default; }
 .heat-grid button.is-outside-period { visibility:hidden; }
