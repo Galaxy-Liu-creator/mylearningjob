@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 .metric-card h2 { font-size:13px; font-weight:400; margin:0 0 6px; color:var(--text-700); }
 .metric-card strong { display:block; color:var(--text-900); font:600 29px/1.3 var(--font-display); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .metric-card small { margin-left:5px; font:12px var(--font-body); color:var(--text-500); }
-.dashboard-panels { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:20px; align-items:start; }
+.dashboard-panels { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:20px; align-items:stretch; }
 .dashboard-panels > section { min-width:0; padding:22px; }
 .dashboard-panels h2 { margin:0 0 18px; color:var(--text-900); font-size:16px; font-weight:600; }
 .dashboard-panels h2 span { margin-left:4px; font:12px var(--font-body); color:var(--text-500); }
