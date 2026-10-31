@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.learning.admin.mapper.AdminWorkspaceMapper">
+    <resultMap id="categoryCount" type="com.example.learning.admin.dto.AdminWorkspaceVO$CategoryCount">
+        <constructor>
+            <arg column="subject_id" javaType="_long"/>
+            <arg column="category_id" javaType="_long"/>
+            <arg column="question_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="recentImport" type="com.example.learning.admin.dto.AdminWorkspaceVO$RecentImport">
+        <constructor>
+            <arg column="task_id" javaType="_long"/>
+            <arg column="file_name" javaType="java.lang.String"/>
+            <arg column="subject_id" javaType="java.lang.Long"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="import_type" javaType="java.lang.String"/>
+            <arg column="question_count" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+    <!-- Stable source IDs, distinct questions: shared category names and duplicate
+         task/source references never inflate a course's chapter counts. -->
+    <select id="courseCategoryCounts" resultMap="categoryCount">
+        select t.subject_id, q.category_id, count(distinct q.id) as question_count
+        from document_import_task t
+        join question q on q.source_stored_file_id = t.stored_file_id and q.status = 1
+        join subject s on s.id = t.subject_id
+        where t.import_type = 'QUESTION_BANK' and t.status = 'PUBLISHED'
+        group by t.subject_id, q.category_id
+    </select>
+    <select id="pendingImportCount" resultType="_long">
+        select
+            (select count(*) from document_import_task
+             where status in ('UPLOADED','PARSING','AI_EXTRACTING','REVIEWING'))
+          + (select count(*) from import_upload
+             where task_id is null and status in ('UPLOADING','VERIFYING','QUEUED','RUNNING'))
+    </select>
+    <select id="recentImports" resultMap="recentImport">
+        select t.id as task_id, t.file_name, t.subject_id, t.status, t.import_type,
+               case when t.status = 'PUBLISHED' and t.import_type = 'QUESTION_BANK'
+                    then coalesce(q.question_count, 0) else null end as question_count
+        from document_import_task t
+        left join (
+            select source_stored_file_id, count(*) as question_count from question
+            where status = 1 and source_stored_file_id is not null
+            group by source_stored_file_id
+        ) q on q.source_stored_file_id = t.stored_file_id
+        order by t.created_at desc, t.id desc
+        limit 5
+    </select>
+</mapper>

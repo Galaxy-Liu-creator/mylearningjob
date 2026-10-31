@@ -177,6 +177,18 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 | 5.3.2 | `GET /api/admin/stats/trend` | `days=30(≤90)` | `{ dates: string[], registrations: number[], answers: number[] }`（等长，缺日补0） |
 | 5.3.3 | `GET /api/admin/stats/top-wrong` | `limit=10(≤50)` | `[{ questionId, content/*截断*/, type, categoryName, wrongCount, wrongRate /*0-100*/ }]` |
 
+
+### 5.4 课程分类与管理工作区
+
+`GET /api/admin/workspace`（仅 `ROLE_ADMIN`，匿名 401、普通账号 403）返回 `{ courses, unassignedCategories, pendingImportCount, recentImports }`，只读，无请求参数。已有分类 CRUD、统计接口与返回字段保持兼容。
+
+- `courses`: 实际学科列表，按 `sort,id` 排序；每项 `{ id, name, description, sort, status, questionCount, chapters: CategoryVO[] }`。根节点是课程，章节通过已发布 `QUESTION_BANK` 的 `subject_id`、`stored_file_id = question.source_stored_file_id` 关联启用题目；共享分类按各课程分别计数，改名不改变归属。空课程保留。只在其他课程出现的非空子分类不混入本课程。
+- `unassignedCategories`: 尚未通过已发布题库确定课程归属的原分类树，供原分类管理流程继续维护；本接口不写入或推断名称关联。课程根节点使用独立的前端键，不传给分类修改/删除接口。
+- `pendingImportCount`: 待处理任务（UPLOADED/PARSING/AI_EXTRACTING/REVIEWING），加尚未关联任务的活跃上传；一个工作流只计一次。
+- `recentImports`: 按创建时间、ID 倒序最多 5 项 `{ taskId, fileName, subjectId, status, importType, questionCount }`；仅已发布题库返回启用题量，其余 `questionCount=null`。不返回原文、AI 提取内容或存储凭据。
+
+看板保留整组上次成功数据；任一统计/工作区请求失败时显示错误并在下一分钟重试。接口无数据库迁移，回滚应用即可恢复旧展示。
+
 ## 6. 文件 `/api/files` 与受控公开图片
 
 | # | 方法&路径 | 请求 | 响应 data |
