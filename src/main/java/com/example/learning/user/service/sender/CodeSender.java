@@ -6,4 +6,8 @@ import com.example.learning.user.dto.BindingChannel;
 public interface CodeSender {
 
     void send(BindingChannel channel, String target, String code);
+
+    default void send(BindingChannel channel, String target, String code, java.time.Duration validity) {
+        send(channel, target, code);
+    }
 }

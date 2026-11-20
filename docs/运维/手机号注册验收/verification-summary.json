@@ -1,0 +1,99 @@
+{
+  "date": "2026-11-04",
+  "timezone": "Asia/Taipei",
+  "frontend": {
+    "full_unit_suite": {
+      "files": 18,
+      "tests": 135,
+      "failures": 0
+    },
+    "final_registration_recheck": {
+      "tests": 11,
+      "failures": 0
+    },
+    "typecheck": "passed",
+    "production_build": "passed",
+    "browser": {
+      "tests": 5,
+      "failures": 0,
+      "desktop_sizes": [
+        "1024x768",
+        "1440x900",
+        "1920x1080",
+        "1440x600"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "zoom": 1.25,
+      "axe": "passed",
+      "sms_and_email_api": "mocked"
+    },
+    "public_browser": {
+      "tests": 5,
+      "failures": 0,
+      "functional_flows": 4,
+      "layout_matrix": 1,
+      "execution": "4 functional flows passed, then final targeted layout matrix passed",
+      "desktop_sizes": [
+        "1024x768",
+        "1440x900",
+        "1920x1080",
+        "1440x600"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "zoom": 1.25,
+      "axe": "passed",
+      "authentication_requests": "mocked; real PNVS registration separately verified on isolated production copy",
+      "dictionary_readiness": "explicit asynchronous loading wait; password thresholds unchanged",
+      "layout_navigation": "one page load, then all viewport/theme/method/zoom states checked"
+    },
+    "post_deployment_typecheck": "passed"
+  },
+  "compose_config": "passed using .env.example and synthetic configuration",
+  "dotenv": {
+    "existing_content_preserved": true,
+    "mode": "0600",
+    "secrets_written": false,
+    "enabled_by_default": false,
+    "current_enabled": true,
+    "credentials_configured_by_user": true
+  },
+  "backend_evidence": "backend-summary.json",
+  "production_deployed": true,
+  "real_sms": {
+    "send_api_calls": 1,
+    "user_received_code": true,
+    "provider_verification": "passed",
+    "registration": "passed",
+    "idempotent_retry": "passed",
+    "username_login": "passed",
+    "phone_login": "passed",
+    "environment": "isolated copy restored from production backup",
+    "production_test_account_created": false
+  },
+  "files_sha256": {
+    "frontend/src/views/auth/RegisterView.vue": "f3f4de06ebf510fec1900c667f83843a8ca3e7d90a4ec85331edcba2cb455aff",
+    "frontend/src/api/auth.ts": "361d844ff65e2e245b0afc9c61f823ba26ab24318c74464cb1cecd315f562d9e",
+    "frontend/src/tests/邮箱注册.spec.ts": "81c7429d994f410f597a12027f5bc4bf6f0ab04323aa55fa64610796709a5de4",
+    "frontend/tests/e2e/email-registration.spec.ts": "da6397265b27562e571398ef39ccc8b97692dc1ae3f0a146bb3931ca5af649d4",
+    "src/main/resources/db/migration/V14_9__phone_registration.sql": "f98963463d388c47503ff104e69f0a5f52a23081bd03eaf574818dbd54f57b7a"
+  },
+  "quality_hook": {
+    "backend_auto_tasks": "not run: build.gradle fingerprint changed; fixed_tasks empty; trust database left unchanged",
+    "manual_verification": "12 backend classes/96 tests, JAR build, 135 frontend tests, 5 browser flows, compose config",
+    "whitespace": "task-scope added-line check passed; global diff --check contains pre-existing CRLF differences"
+  },
+  "deployment_evidence": "deployment-receipt.json",
+  "public_evidence": "public-verification.json",
+  "post_deployment_fix": {
+    "asset_directory_modes": "0755",
+    "asset_file_modes": "0644",
+    "nginx_user_readability": "passed",
+    "runtime_image_rebuilt": true
+  }
+}

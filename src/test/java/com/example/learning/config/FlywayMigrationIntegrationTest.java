@@ -40,10 +40,43 @@ class FlywayMigrationIntegrationTest {
 
         flyway.migrate();
 
-        assertEquals("14.6", flyway.info().current().getVersion().getVersion());
+        assertEquals("14.10", flyway.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              ResultSet resultSet = connection.getMetaData().getColumns(null, null, "question", "source_stored_file_id")) {
             assertEquals(true, resultSet.next(), "V11 的题目来源文件 ID 列必须存在");
+        }
+    }
+
+    @Test
+    void emailMigrationRejectsNormalizedDuplicatesBeforeChangingUserData() throws Exception {
+        flyway("14.7").migrate();
+        try (Connection c = connection(); var insert = c.prepareStatement(
+                "INSERT INTO `user` (username,password,nickname,email,role,status,deleted,created_at) "
+                        + "VALUES (?, 'synthetic', '测试', ?, 'ROLE_USER', 1, 0, NOW())")) {
+            insert.setString(1, "email_duplicate_a"); insert.setString(2, " First@Example.test "); insert.executeUpdate();
+            insert.setString(1, "email_duplicate_b"); insert.setString(2, "first@example.test"); insert.executeUpdate();
+        }
+        assertThrows(org.flywaydb.core.api.FlywayException.class, () -> flyway(null).migrate());
+        try (Connection c = connection(); var q = c.prepareStatement("SELECT email FROM `user` WHERE username = 'email_duplicate_a'");
+             var result = q.executeQuery()) {
+            assertEquals(true, result.next());
+            assertEquals(" First@Example.test ", result.getString(1));
+        }
+    }
+
+    @Test
+    void phoneMigrationRejectsNormalizedDuplicatesBeforeChangingUserData() throws Exception {
+        flyway("14.8").migrate();
+        try (Connection c = connection(); var insert = c.prepareStatement(
+                "INSERT INTO `user` (username,password,phone,role,status,deleted,created_at) "
+                        + "VALUES (?, 'synthetic', ?, 'ROLE_USER', 1, 0, NOW())")) {
+            insert.setString(1, "phone_duplicate_a"); insert.setString(2, " 13800000000 "); insert.executeUpdate();
+            insert.setString(1, "phone_duplicate_b"); insert.setString(2, "13800000000"); insert.executeUpdate();
+        }
+        assertThrows(org.flywaydb.core.api.FlywayException.class, () -> flyway(null).migrate());
+        try (Connection c = connection(); var q = c.prepareStatement("SELECT phone FROM `user` WHERE username='phone_duplicate_a'");
+             var result = q.executeQuery()) {
+            assertEquals(true, result.next()); assertEquals(" 13800000000 ", result.getString(1));
         }
     }
 
@@ -56,7 +89,7 @@ class FlywayMigrationIntegrationTest {
         Flyway latest = flyway(null);
         latest.migrate();
 
-        assertEquals("14.6", latest.info().current().getVersion().getVersion());
+        assertEquals("14.10", latest.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
                      "select source_stored_file_id from question where id = 3001");

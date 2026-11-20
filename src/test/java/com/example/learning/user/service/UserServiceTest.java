@@ -207,7 +207,8 @@ class UserServiceTest {
         assertEquals(0, u.getStatus());
         assertEquals("alice#deleted7", u.getUsername());
         assertEquals("a@qq.com#deleted7", u.getEmail());
-        assertEquals("13800000000#deleted7", u.getPhone());
+        assertNull(u.getPhone());
+        assertFalse(u.getPhoneVerified());
         verify(authSessionService).revokeAll(7L);
         verify(sessionVersionService).evict(7L);
     }

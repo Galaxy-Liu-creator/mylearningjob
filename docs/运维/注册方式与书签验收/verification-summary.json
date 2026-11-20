@@ -1,0 +1,101 @@
+{
+  "release_tag": "regtabs20261101bd59204aec7c",
+  "source_sha256": "bd59204aec7cf8e90434fd494b25f62c150ed8ed32486400a690b856cb786bfa",
+  "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+  "previous_release_tag": "email2026110192e50b4b102f",
+  "git_email_committed": false,
+  "verification_scope": "auth registration, login, binding, recovery, HTTP contracts and Flyway; real isolated MySQL/Redis",
+  "tests": 87,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "test_classes": 12,
+  "test_exit": 0,
+  "result_directory": "/tmp/learning-registration-tabs-verify/results-1793542053640994487",
+  "suites": [
+    {
+      "name": "com.example.learning.user.service.sender.SmtpCodeSenderTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.EmailRegistrationIntegrationTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.RedisVerificationCodeStoreIntegrationTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.VerifyCodeServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.config.FlywayMigrationIntegrationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.AuthServiceTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.PasswordResetServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.UserServiceTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.EmailDeliveryRateLimiterTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.EmailAddressTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.RegistrationCodeStoreTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.security.http.SecurityHttpContractTest",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-31",
+  "assets": [
+    {
+      "path": "frontend/public/profile-art/mountains.png",
+      "use": "个人资料身份区山景背景，文字与头像由真实前端叠加",
+      "generationMode": "built-in image_gen",
+      "source": "/home/liuhan/.codex/generated_images/01a18be6-73cf-7282-bd47-8fbfb3d5cd81/exec-75a57bf2-de3e-489c-a379-99b87d6f3bce.png",
+      "reference": "Stitch设计稿/高级感UI/V3 第 01 张已确认资料页画板",
+      "referenceRole": "视觉与构图参考，生成独立背景素材",
+      "size": [
+        2172,
+        724
+      ],
+      "bytes": 1918483,
+      "sha256": "29255b527df13b76c7e74e021af649f0622b24e2b22fa1bcb50f82aa2525d023",
+      "copy": "项目文件与工具原始输出摘要一致",
+      "transparentBackground": false,
+      "promptRecord": {
+        "kind": "提示词要点复述",
+        "text": "生成用于正式前端页面的纯山景背景，约 3:1 横幅；参考已确认资料页的青玉色雾气与层叠中式山脉，左侧低对比留出头像和资料区域。仅生成风景，无文字、界面、头像或水印。"
+      }
+    }
+  ]
+}

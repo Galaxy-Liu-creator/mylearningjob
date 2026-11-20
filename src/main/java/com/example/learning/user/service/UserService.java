@@ -68,7 +68,9 @@ public class UserService {
             user.setEmail(user.getEmail() + suffix);
         }
         if (user.getPhone() != null) {
-            user.setPhone(user.getPhone() + suffix);
+            // Phone is only 20 chars; suffixing an account ID can overflow it.
+            user.setPhone(null);
+            user.setPhoneVerified(false);
         }
         userRepository.save(user);
         revokeAllSessions(userId);
@@ -129,28 +131,28 @@ public class UserService {
 
     /** 发送绑定验证码（channel 决定 target 格式校验） */
     public void sendBindingCode(Long userId, SendVerifyCodeRequest request) {
-        validateTarget(request.channel(), request.target());
-        verifyCodeService.send(request.channel(), request.target());
+        String target = normalizedTarget(request.channel(), request.target());
+        verifyCodeService.send(request.channel(), target);
     }
 
     /** 校验验证码并绑定/更换（覆盖旧值，置 verified） */
     @Transactional
     public UserVO bind(Long userId, BindAccountRequest request) {
-        validateTarget(request.channel(), request.target());
-        verifyCodeService.verify(request.channel(), request.target(), request.code());
+        String target = normalizedTarget(request.channel(), request.target());
+        verifyCodeService.verify(request.channel(), target, request.code());
         boolean taken = request.channel() == BindingChannel.EMAIL
-                ? userRepository.existsByEmailAndIdNot(request.target(), userId)
-                : userRepository.existsByPhoneAndIdNot(request.target(), userId);
+                ? userRepository.existsByEmailAndIdNot(target, userId)
+                : userRepository.existsByPhoneAndIdNot(target, userId);
         if (taken) {
             throw new BusinessException(ErrorCode.CONFLICT,
                     request.channel() == BindingChannel.EMAIL ? "该邮箱已被其他账号绑定" : "该手机号已被其他账号绑定");
         }
         User user = getUser(userId);
         if (request.channel() == BindingChannel.EMAIL) {
-            user.setEmail(request.target());
+            user.setEmail(target);
             user.setEmailVerified(true);
         } else {
-            user.setPhone(request.target());
+            user.setPhone(target);
             user.setPhoneVerified(true);
         }
         return UserVO.from(userRepository.save(user));
@@ -168,6 +170,12 @@ public class UserService {
             user.setPhoneVerified(false);
         }
         return UserVO.from(userRepository.save(user));
+    }
+
+    private String normalizedTarget(BindingChannel channel, String target) {
+        if (channel == BindingChannel.EMAIL) return EmailAddress.normalize(target);
+        validateTarget(channel, target);
+        return target;
     }
 
     private void validateTarget(BindingChannel channel, String target) {

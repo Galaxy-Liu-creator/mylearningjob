@@ -13,6 +13,7 @@ const props = defineProps<{
   accountInfoOk: boolean
   characterCount: number
   unavailable?: boolean
+  compact?: boolean
 }>()
 
 const visible = computed(() => props.characterCount > 0)
@@ -24,7 +25,7 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
 </script>
 
 <template>
-  <section v-if="visible" class="password-strength" :class="scoreClass" aria-label="密码健壮性检查">
+  <section v-if="visible" class="password-strength" :class="[scoreClass, { 'is-compact': compact }]" aria-label="密码健壮性检查">
     <div class="strength-heading">
       <span class="strength-caption">
         <ShieldCheck :size="15" :stroke-width="1.9" aria-hidden="true" />
@@ -56,7 +57,7 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
 
     <p class="strength-feedback" aria-live="polite">{{ feedback || '正在加载本地安全词典…' }}</p>
 
-    <div class="strength-checks" aria-label="密码要求">
+    <div v-if="!compact" class="strength-checks" aria-label="密码要求">
       <span :class="{ passed: lengthOk }">
         <Check v-if="lengthOk" :size="13" :stroke-width="2.4" aria-hidden="true" />
         <Circle v-else :size="11" :stroke-width="2" aria-hidden="true" />
@@ -171,6 +172,9 @@ const scoreClass = computed(() => (props.score === null ? 'score-pending' : `sco
 .strength-checks .passed { color: var(--primary-600); }
 .strength-checks .server-check { flex-basis: 100%; }
 .strength-spinner { animation: strength-spin 0.8s linear infinite; }
+.is-compact { margin-top: 7px; }
+.is-compact .strength-heading { margin-bottom: 4px; }
+.is-compact .strength-feedback { margin-top: 4px; }
 
 @keyframes strength-spin {
   to { transform: rotate(360deg); }

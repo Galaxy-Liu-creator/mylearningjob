@@ -57,9 +57,25 @@ mybatis:
     map-underscore-to-camel-case: true
 
 app:
+  sms:
+    enabled: ${SMS_ENABLED:false}
+    access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID:}
+    access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET:}
+    # Select a CURRENT system-provided PNVS signature and its login/registration template.
+    sign-name: ${SMS_SIGN_NAME:}
+    template-code: ${SMS_TEMPLATE_CODE:100001}
+    scheme-name: ${SMS_SCHEME_NAME:learning-register}
+    per-phone-hour: ${SMS_LIMIT_PER_PHONE_HOUR:5}
+    per-phone-day: ${SMS_LIMIT_PER_PHONE_DAY:10}
+    per-ip-hour: ${SMS_LIMIT_PER_IP_HOUR:20}
+    global-day: ${SMS_LIMIT_GLOBAL_DAY:100}
   mail:
     # true 时启用 QQ SMTP 真实发码（需 MAIL_USERNAME/MAIL_AUTH_CODE），否则验证码打印到日志
     enabled: ${MAIL_ENABLED:false}
+    limits:
+      per-address-hour: ${MAIL_LIMIT_PER_ADDRESS_HOUR:5}
+      per-address-day: ${MAIL_LIMIT_PER_ADDRESS_DAY:10}
+      global-day: ${MAIL_LIMIT_GLOBAL_DAY:500}
   jwt:
     # HS256 密钥（必须至少 32 字节）。生产环境通过环境变量 JWT_SECRET 注入。
     secret: ${JWT_SECRET:}

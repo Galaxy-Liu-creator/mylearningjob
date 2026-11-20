@@ -9,7 +9,6 @@ import com.example.learning.security.session.AuthSessionService;
 import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
-import com.example.learning.user.dto.RegisterRequest;
 import com.example.learning.user.dto.TokenVO;
 import com.example.learning.user.dto.UserVO;
 import com.example.learning.user.entity.User;
@@ -18,7 +17,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -53,43 +51,45 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
     }
 
-    @Transactional
-    public void register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.username())) {
-            throw new BusinessException(ErrorCode.CONFLICT, "用户名已存在");
-        }
-        passwordPolicyService.validateUserPassword(request.password(), request.username(), request.nickname(), null);
-        User user = new User();
-        user.setUsername(request.username());
-        user.setPassword(passwordEncoder.encode(request.password()));
-        user.setNickname(request.nickname() == null || request.nickname().isBlank()
-                ? request.username() : request.nickname());
-        user.setRole("ROLE_USER");
-        user.setStatus(1);
-        userRepository.save(user);
-    }
-
     public LoginVO login(LoginRequest request, String ip, String userAgent) {
-        rateLimiter.assertLoginAllowed(request.username(), ip);
-        User user = userRepository.findByUsername(request.username()).orElse(null);
+        String identifier = request.username().strip();
+        if (identifier.contains("@")) identifier = EmailAddress.normalize(identifier);
+        rateLimiter.assertLoginAllowed(identifier, ip);
+        User user = resolveLoginUser(identifier);
+        String account = user == null ? identifier : user.getUsername();
+        if (user != null && !account.equals(identifier)) rateLimiter.assertLoginAllowed(account, ip);
         if (user == null) {
-            rateLimiter.recordLoginFailure(request.username(), ip);
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+            rateLimiter.recordLoginFailure(account, ip);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "账号或密码错误");
         }
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            rateLimiter.recordLoginFailure(request.username(), ip);
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+            rateLimiter.recordLoginFailure(account, ip);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "账号或密码错误");
         }
         if (Integer.valueOf(1).equals(user.getDeleted())) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "账号或密码错误");
         }
         if (user.getStatus() == null || user.getStatus() == 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已被封禁");
         }
-        rateLimiter.clearLoginFailures(request.username());
+        rateLimiter.clearLoginFailures(account);
         TokenVO tokens = issueTokens(user, ip, userAgent);
         recordLogin(user.getId(), ip, userAgent);
         return new LoginVO(tokens.accessToken(), tokens.refreshToken(), UserVO.from(user));
+    }
+
+    private User resolveLoginUser(String identifier) {
+        if (identifier.contains("@")) {
+            return userRepository.findByEmailAndEmailVerifiedTrue(identifier).orElse(null);
+        }
+        User named = userRepository.findByUsername(identifier).orElse(null);
+        if (!identifier.matches("1[3-9][0-9]{9}")) return named;
+        var phones = userRepository.findTop2ByPhoneAndPhoneVerifiedTrue(identifier);
+        // Legacy numeric usernames and duplicate bindings must never select another account.
+        if (phones.size() > 1) return null;
+        if (phones.isEmpty()) return named;
+        User phone = phones.getFirst();
+        return named == null || named.getId().equals(phone.getId()) ? phone : null;
     }
 
     private void recordLogin(Long userId, String ip, String userAgent) {

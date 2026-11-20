@@ -75,6 +75,15 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void smtpFailureIsReportedAndItsUndeliveredCodeIsRemoved() {
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(activeUser()));
+        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.INTERNAL_ERROR, "邮件发送失败"))
+                .when(codeSender).send(any(), anyString(), anyString());
+        assertThrows(BusinessException.class, () -> service.request("user@example.com", "127.0.0.1"));
+        verify(redis).delete("security:password-reset:code:" + sha256("user@example.com"));
+    }
+
+    @Test
     void requestKeepsUniformResponseForUnverifiedEmail() {
         User user = activeUser();
         user.setEmailVerified(false);

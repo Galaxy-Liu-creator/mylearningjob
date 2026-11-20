@@ -1,0 +1,17 @@
+{
+  "url": "https://150.158.179.219",
+  "release_tag": "phoneslider20261105508336826950",
+  "tls_validated": true,
+  "checks": {
+    "/": 200,
+    "/register": 200,
+    "/login": 200,
+    "/healthz": 200,
+    "/api/subjects": 200,
+    "sms_disabled": true,
+    "account_signup_without_proof_rejected": true,
+    "fabricated_slider_proof_rejected": true
+  },
+  "static_files_verified": 145,
+  "production_test_account_created": false
+}

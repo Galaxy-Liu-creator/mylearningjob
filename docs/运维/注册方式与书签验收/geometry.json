@@ -1,0 +1,602 @@
+[
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      512,
+      512
+    ],
+    "documentHeight": 768,
+    "viewportHeight": 768,
+    "documentWidth": 1024,
+    "viewportWidth": 1024,
+    "panelHeight": 712,
+    "contentHeight": 712,
+    "button": {
+      "top": 604.75,
+      "bottom": 650.75
+    },
+    "footer": {
+      "top": 660.75,
+      "bottom": 686.75
+    }
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      512,
+      512
+    ],
+    "documentHeight": 768,
+    "viewportHeight": 768,
+    "documentWidth": 1024,
+    "viewportWidth": 1024,
+    "panelHeight": 712,
+    "contentHeight": 712,
+    "button": {
+      "top": 612.75,
+      "bottom": 658.75
+    },
+    "footer": {
+      "top": 668.75,
+      "bottom": 694.75
+    }
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      512,
+      512
+    ],
+    "documentHeight": 768,
+    "viewportHeight": 768,
+    "documentWidth": 1024,
+    "viewportWidth": 1024,
+    "panelHeight": 712,
+    "contentHeight": 712,
+    "button": {
+      "top": 604.75,
+      "bottom": 650.75
+    },
+    "footer": {
+      "top": 660.75,
+      "bottom": 686.75
+    }
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      512,
+      512
+    ],
+    "documentHeight": 768,
+    "viewportHeight": 768,
+    "documentWidth": 1024,
+    "viewportWidth": 1024,
+    "panelHeight": 712,
+    "contentHeight": 712,
+    "button": {
+      "top": 612.75,
+      "bottom": 658.75
+    },
+    "footer": {
+      "top": 668.75,
+      "bottom": 694.75
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 828,
+    "contentHeight": 828,
+    "button": {
+      "top": 663.71875,
+      "bottom": 709.71875
+    },
+    "footer": {
+      "top": 723.71875,
+      "bottom": 749.71875
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 828,
+    "contentHeight": 828,
+    "button": {
+      "top": 671.71875,
+      "bottom": 717.71875
+    },
+    "footer": {
+      "top": 731.71875,
+      "bottom": 757.71875
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 828,
+    "contentHeight": 828,
+    "button": {
+      "top": 663.71875,
+      "bottom": 709.71875
+    },
+    "footer": {
+      "top": 723.71875,
+      "bottom": 749.71875
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 828,
+    "contentHeight": 828,
+    "button": {
+      "top": 671.71875,
+      "bottom": 717.71875
+    },
+    "footer": {
+      "top": 731.71875,
+      "bottom": 757.71875
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      960,
+      960
+    ],
+    "documentHeight": 1080,
+    "viewportHeight": 1080,
+    "documentWidth": 1920,
+    "viewportWidth": 1920,
+    "panelHeight": 1008,
+    "contentHeight": 1008,
+    "button": {
+      "top": 668.484375,
+      "bottom": 714.484375
+    },
+    "footer": {
+      "top": 728.484375,
+      "bottom": 754.484375
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      960,
+      960
+    ],
+    "documentHeight": 1080,
+    "viewportHeight": 1080,
+    "documentWidth": 1920,
+    "viewportWidth": 1920,
+    "panelHeight": 1008,
+    "contentHeight": 1008,
+    "button": {
+      "top": 676.484375,
+      "bottom": 722.484375
+    },
+    "footer": {
+      "top": 736.484375,
+      "bottom": 762.484375
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      960,
+      960
+    ],
+    "documentHeight": 1080,
+    "viewportHeight": 1080,
+    "documentWidth": 1920,
+    "viewportWidth": 1920,
+    "panelHeight": 1008,
+    "contentHeight": 1008,
+    "button": {
+      "top": 668.484375,
+      "bottom": 714.484375
+    },
+    "footer": {
+      "top": 728.484375,
+      "bottom": 754.484375
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      960,
+      960
+    ],
+    "documentHeight": 1080,
+    "viewportHeight": 1080,
+    "documentWidth": 1920,
+    "viewportWidth": 1920,
+    "panelHeight": 1008,
+    "contentHeight": 1008,
+    "button": {
+      "top": 676.484375,
+      "bottom": 722.484375
+    },
+    "footer": {
+      "top": 736.484375,
+      "bottom": 762.484375
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 600,
+    "viewportHeight": 600,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 552,
+    "contentHeight": 552,
+    "button": {
+      "top": 518,
+      "bottom": 558
+    },
+    "footer": {
+      "top": 564,
+      "bottom": 582
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 600,
+    "viewportHeight": 600,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 552,
+    "contentHeight": 552,
+    "button": {
+      "top": 526,
+      "bottom": 566
+    },
+    "footer": {
+      "top": 572,
+      "bottom": 590
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 600,
+    "viewportHeight": 600,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 552,
+    "contentHeight": 552,
+    "button": {
+      "top": 518,
+      "bottom": 558
+    },
+    "footer": {
+      "top": 564,
+      "bottom": 582
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      720,
+      720
+    ],
+    "documentHeight": 600,
+    "viewportHeight": 600,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 552,
+    "contentHeight": 552,
+    "button": {
+      "top": 526,
+      "bottom": 566
+    },
+    "footer": {
+      "top": 572,
+      "bottom": 590
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 648,
+    "contentHeight": 648,
+    "button": {
+      "top": 677.5,
+      "bottom": 727.5
+    },
+    "footer": {
+      "top": 735,
+      "bottom": 757.5
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 648,
+    "contentHeight": 648,
+    "button": {
+      "top": 687.5,
+      "bottom": 737.5
+    },
+    "footer": {
+      "top": 745,
+      "bottom": 767.5
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 648,
+    "contentHeight": 648,
+    "button": {
+      "top": 677.5,
+      "bottom": 727.5
+    },
+    "footer": {
+      "top": 735,
+      "bottom": 757.5
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 900,
+    "viewportHeight": 900,
+    "documentWidth": 1440,
+    "viewportWidth": 1440,
+    "panelHeight": 648,
+    "contentHeight": 648,
+    "button": {
+      "top": 687.5,
+      "bottom": 737.5
+    },
+    "footer": {
+      "top": 745,
+      "bottom": 767.5
+    }
+  },
+  {
+    "width": 1152,
+    "height": 720,
+    "zoom": 1,
+    "dark": false,
+    "method": "邮箱注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "documentWidth": 1152,
+    "viewportWidth": 1152,
+    "panelHeight": 664,
+    "contentHeight": 664,
+    "button": {
+      "top": 526,
+      "bottom": 566
+    },
+    "footer": {
+      "top": 572,
+      "bottom": 590
+    }
+  },
+  {
+    "width": 1152,
+    "height": 720,
+    "zoom": 1,
+    "dark": false,
+    "method": "手机号注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "documentWidth": 1152,
+    "viewportWidth": 1152,
+    "panelHeight": 664,
+    "contentHeight": 664,
+    "button": {
+      "top": 534,
+      "bottom": 574
+    },
+    "footer": {
+      "top": 580,
+      "bottom": 598
+    }
+  },
+  {
+    "width": 1152,
+    "height": 720,
+    "zoom": 1,
+    "dark": true,
+    "method": "邮箱注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "documentWidth": 1152,
+    "viewportWidth": 1152,
+    "panelHeight": 664,
+    "contentHeight": 664,
+    "button": {
+      "top": 526,
+      "bottom": 566
+    },
+    "footer": {
+      "top": 572,
+      "bottom": 590
+    }
+  },
+  {
+    "width": 1152,
+    "height": 720,
+    "zoom": 1,
+    "dark": true,
+    "method": "手机号注册",
+    "columns": [
+      576,
+      576
+    ],
+    "documentHeight": 720,
+    "viewportHeight": 720,
+    "documentWidth": 1152,
+    "viewportWidth": 1152,
+    "panelHeight": 664,
+    "contentHeight": 664,
+    "button": {
+      "top": 534,
+      "bottom": 574
+    },
+    "footer": {
+      "top": 580,
+      "bottom": 598
+    }
+  }
+]

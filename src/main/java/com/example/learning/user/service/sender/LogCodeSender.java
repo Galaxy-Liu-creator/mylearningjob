@@ -14,6 +14,13 @@ import org.springframework.context.annotation.Profile;
 public class LogCodeSender implements CodeSender {
 
     @Override
+    public void send(BindingChannel channel, String target, String code, java.time.Duration validity) {
+        throw new com.example.learning.common.exception.BusinessException(
+                com.example.learning.common.result.ErrorCode.INVALID_OPERATION,
+                "邮箱注册需要配置真实SMTP发信服务");
+    }
+
+    @Override
     public void send(BindingChannel channel, String target, String code) {
         log.info("[MOCK-VERIFY] channel={} target={} code={}", channel, target, code);
     }

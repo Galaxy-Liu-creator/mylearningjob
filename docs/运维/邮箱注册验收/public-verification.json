@@ -1,0 +1,18 @@
+{
+  "observed_at_utc": "2026-11-01T13:02:03.316668+00:00",
+  "origin": "https://150.158.179.219",
+  "ssl_verification": true,
+  "checks": {
+    "/healthz": 200,
+    "/": 200,
+    "/login": 200,
+    "/register": 200,
+    "/settings/security": 200,
+    "subjects_api": "passed",
+    "anonymous_private_api": 401,
+    "email_required": 400,
+    "public_static_assets_verified": 135,
+    "http_to_https": "passed"
+  },
+  "failed_checks": 0
+}

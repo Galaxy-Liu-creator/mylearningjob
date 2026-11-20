@@ -1,0 +1,81 @@
+{
+  "date": "2026-11-01",
+  "timezone": "Asia/Taipei",
+  "scope": "邮箱验证码注册、邮箱登录、SMTP发送及相关恢复/绑定规则",
+  "frontend": {
+    "typecheck": "passed",
+    "production_build": "passed",
+    "unit_test_files": 18,
+    "unit_tests_passed": 130
+  },
+  "browser": {
+    "engine": "installed Chrome / Playwright",
+    "tests_passed": 2,
+    "desktop_theme_layout_groups": 20,
+    "viewports": [
+      "1024x768",
+      "1440x900",
+      "1920x1080",
+      "1440x600"
+    ],
+    "css_zoom": "125%",
+    "mail_api": "test responses; no real delivery"
+  },
+  "design_detector": {
+    "status": "passed",
+    "findings": 0
+  },
+  "backend": {
+    "environment": "cloud isolated MySQL/Redis; cached Docker/Gradle dependencies",
+    "full_build": "passed; bootJar and production runtime image built",
+    "targeted_test_classes": 12,
+    "targeted_tests_passed": 84,
+    "full_test_classes": 92,
+    "full_tests": 439,
+    "full_tests_passed": 436,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 3,
+    "skipped_reason": "StudySetScaleIntegrationTest requires W0_SCALE_REVIEW=true",
+    "default_excluded_suites": "AI and ClamAV tagged suites were not rerun",
+    "mysql_redis_integration": "passed",
+    "tested_jar_sha256": "dacccc65bd55cd29e5b9d543a3efd79afbc1b4ebee20cb3a7cb92fda581fbcfc",
+    "runtime_jar_matches_tested_artifact": true
+  },
+  "smtp_live_delivery": {
+    "authentication": "passed",
+    "controlled_test_mail": "accepted_by_smtp",
+    "production_registration_api": {
+      "http": 200,
+      "expires_in": 300,
+      "redis_ttl": 299
+    },
+    "inbox_confirmation": "user acceptance",
+    "real_account_registration_and_recovery": "not performed on production; rules covered by automated regression"
+  },
+  "deployment": {
+    "status": "deployed",
+    "origin": "https://150.158.179.219",
+    "release_tag": "email2026110192e50b4b102f",
+    "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+    "source_sha256": "92e50b4b102f3616136145e54d87a90c0e2ebf29677d73f8530b677b5f6511c5",
+    "email_git_committed": false,
+    "git_push_performed": false,
+    "health": "five services healthy",
+    "data_services_and_all_mounts_preserved": true,
+    "public_assets_verified": 135,
+    "public_verification_failed_checks": 0,
+    "receipt": "邮箱注册上线回执.json"
+  },
+  "migration": {
+    "version": "14.8",
+    "production_applied": true,
+    "production_duplicate_email_groups": 0,
+    "isolated_production_copy_rehearsal": "passed",
+    "existing_tables_row_counts_preserved": 27,
+    "old_migration_validation": "passed",
+    "backup": "/home/ubuntu/learning-deploy/backups/email2026110192e50b4b102f/database-before-email.sql.gz",
+    "rollback_release_tag": "1fa6e34b3ad81d7db4939266d9deb349f48e4a95"
+  },
+  "validation_status": "DEPLOYED_AUTOMATED_REGRESSION_AND_SMTP_ACCEPTED"
+}

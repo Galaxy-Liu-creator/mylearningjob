@@ -1,0 +1,8 @@
+{
+  "backup_restored": true,
+  "schema_before": "14.10",
+  "schema_after": "14.10",
+  "existing_counts_preserved": true,
+  "candidate_readiness": true,
+  "sms_disabled": true
+}

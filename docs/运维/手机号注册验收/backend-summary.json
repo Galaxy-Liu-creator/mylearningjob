@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-04",
+  "timezone": "Asia/Taipei",
+  "classes": [
+    {
+      "name": "com.example.learning.config.DotenvEnvironmentPostProcessorTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.config.FlywayMigrationIntegrationTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.security.http.SecurityHttpContractTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.AliyunPnvsClientTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.AuthServiceTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.EmailRegistrationIntegrationTest",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.PasswordResetServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.PhoneRegistrationIntegrationTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.RegistrationCodeStoreTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.UserServiceTest",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.VerifyCodeServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "name": "com.example.learning.user.service.sender.SmtpCodeSenderTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "totals": {
+    "tests": 96,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "source_archive_sha256": "ee32c93fc1011c4e18498ead03b79381c6134130e3c91f88bc5edec38c206f8a",
+  "jar_sha256": "657927a8f368b6619385d248f5b70499a57859698e97a732d78c7fc8303e5388",
+  "build": "compileJava + compileTestJava + bootJar successful",
+  "test_backend": "isolated MySQL 8.0.46 and Redis 8.2.1; no production volumes",
+  "external_pnvs": "mocked; no real SMS sent",
+  "production_deployed": false
+}

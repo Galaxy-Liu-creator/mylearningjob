@@ -44,6 +44,27 @@ public class SecurityRateLimiter {
         }
     }
 
+    public void consumeRegistrationCodeRequest(String ip) {
+        consumeEmailCodeRequest(ip);
+    }
+
+    public void consumeEmailCodeRequest(String ip) {
+        incrementAndAssert("mail:ip:" + digest(ip), 20, Duration.ofHours(1), "email_code_request");
+    }
+
+    public void consumeRegistrationAttempt(String ip) {
+        incrementAndAssert("register:attempt:" + digest(ip), 30, Duration.ofMinutes(15), "registration_attempt");
+    }
+
+    public void consumeSliderChallenge(String ip) {
+        incrementAndAssert("slider:create:ip:" + digest(ip), 60, Duration.ofMinutes(15), "slider_create");
+        incrementAndAssert("slider:create:global", 2000, Duration.ofMinutes(15), "slider_create");
+    }
+
+    public void consumeSliderVerification(String ip) {
+        incrementAndAssert("slider:verify:ip:" + digest(ip), 120, Duration.ofMinutes(15), "slider_verify");
+    }
+
     public void consumePasswordResetRequest(String identifier, String ip) {
         incrementAndAssert("reset:account:" + digest(identifier), 3, Duration.ofHours(1), "reset_request");
         incrementAndAssert("reset:ip:" + digest(ip), 10, Duration.ofHours(1), "reset_request");

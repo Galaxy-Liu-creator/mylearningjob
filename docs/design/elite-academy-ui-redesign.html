@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>精英学院 EliteAcademy · 前端 UI 美化重构设计方案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================
+       精英学院 EliteAcademy · 现代化美学设计系统 (Design Tokens)
+       ========================================================= */
+    :root {
+      --bg-page: #0B1917;
+      --bg-surface: #102623;
+      --bg-card: #14302C;
+      --bg-hover: #193D38;
+      --border-subtle: #1D3D38;
+      --border-strong: #2A544E;
+      
+      --ink-900: #071210;
+      --ink-800: #0D201D;
+      
+      --primary-600: #3BAE9C;
+      --primary-500: #2F9788;
+      --primary-100: #183A34;
+      --primary-50:  #122B27;
+      
+      --accent-500: #D9AC5C;
+      --accent-100: #3A2F1B;
+      
+      --text-900: #F2F7F5;
+      --text-700: #CAD8D5;
+      --text-500: #8FAEA8;
+      --text-muted: #5C7A74;
+
+      --danger-500: #E06C62;
+      --danger-100: #3B1B18;
+      --success-500: #48BB78;
+      --success-100: #143322;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+
+      --font-serif: "Noto Serif SC", serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+      --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.25);
+      --shadow-glow: 0 0 24px rgba(59, 174, 156, 0.15);
+    }
+
+    html.light {
+      --bg-page: #F6F8F7;
+      --bg-surface: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --bg-hover: #F0F4F2;
+      --border-subtle: #E2E9E7;
+      --border-strong: #CCD7D4;
+      
+      --ink-900: #0B2422;
+      --ink-800: #103834;
+      
+      --primary-600: #19685F;
+      --primary-500: #2A8074;
+      --primary-100: #DCEBE8;
+      --primary-50:  #EEF5F3;
+      
+      --accent-500: #C99845;
+      --accent-100: #F5E9D4;
+      
+      --text-900: #15211F;
+      --text-700: #3D514D;
+      --text-500: #6B807C;
+      --text-muted: #95A9A5;
+
+      --danger-500: #C2483F;
+      --danger-100: #FBF0EF;
+      --success-500: #2E7D5B;
+      --success-100: #EDF6F1;
+
+      --shadow-sm: 0 1px 3px rgba(11, 36, 34, 0.05);
+      --shadow-md: 0 6px 20px rgba(11, 36, 34, 0.08);
+      --shadow-glow: 0 0 24px rgba(25, 104, 95, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-700);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 顶部控制台导航条 (演示控制) */
+    .top-controller-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(12px);
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--primary-600), var(--ink-800));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--text-900);
+      letter-spacing: 0.5px;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: var(--primary-100);
+      color: var(--primary-600);
+    }
+
+    .screen-switcher {
+      display: flex;
+      background: var(--bg-hover);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-500);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-900);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-900);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .actions-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .theme-toggle-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-700);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--primary-600);
+      color: var(--primary-600);
+    }
+
+    /* 容器主区 */
+    .viewport-container {
+      max-width: 1360px;
+      margin: 24px auto;
+      padding: 0 24px 60px;
+    }
+
+    /* =========================================================
+       设计稿展示视窗 (Screen 1: 沉浸式做题工作台)
+       ========================================================= */
+    .screen-view {
+      display: none;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    .screen-view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 顶部元信息条 */
+    .workspace-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .subject-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .subject-name {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-900);
+    }
+
+    .question-progress-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-bar-wrap {
+      width: 140px;
+      height: 6px;
+      background: var(--border-subtle);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 68%;
+      background: linear-gradient(90deg, var(--primary-600), var(--accent-500));
+      border-radius: 3px;
+    }
+
+    .progress-text {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-900);
+    }
+
+    .workspace-timer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent-500);
+      background: var(--accent-100);
+      padding: 6px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(217, 172, 92, 0.2);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-700);
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+      color: var(--text-900);
+    }
+
+    .btn-primary {
+      background: var(--primary-600);
+      border: 1px solid transparent;
+      color: #FFF;
+      padding: 8px 18px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+      box-shadow: 0 2px 10px rgba(59, 174, 156, 0.25);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    /* 做题双栏布局 */
+    .practice-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+    }
+
+    .question-main-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 32px 36px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .question-tag-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tag-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .tag-type {
+      background: var(--primary-100);
+      color: var(--primary-600);
+    }
+
+    .tag-diff {
+      background: var(--bg-hover);
+      color: var(--text-500);
+    }
+
+    .btn-flag {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-500);
+      border-radius: var(--radius-sm);
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .btn-flag.flagged {
+      background: var(--danger-100);
+      border-color: var(--danger-500);
+      color: var(--danger-500);
+    }
+
+    .question-stem {
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--text-900);
+      line-height: 1.7;
+      margin-bottom: 24px;
+    }
+
+    .question-code-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-700);
+      margin-bottom: 28px;
+      overflow-x: auto;
+    }
+
+    /* 选项组 */
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .option-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+      user-select: none;
+    }
+
+    .option-card:hover {
+      border-color: var(--primary-500);
+      background: var(--bg-hover);
+      transform: translateX(2px);
+    }
+
+    .option-card.selected {
+      background: var(--primary-50);
+      border-color: var(--primary-600);
+      box-shadow: 0 0 0 1px var(--primary-600);
+    }
+
+    .option-letter {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-700);
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .option-card.selected .option-letter {
+      background: var(--primary-600);
+      border-color: var(--primary-600);
+      color: #FFF;
+    }
+
+    .option-content {
+      font-size: 15px;
+      color: var(--text-900);
+      flex-grow: 1;
+    }
+
+    .option-key-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* 底部题内操作区 */
+    .question-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 20px;
+    }
+
+    .ai-assist-trigger {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--primary-600);
+      cursor: pointer;
+      background: var(--primary-50);
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(59, 174, 156, 0.2);
+      transition: all 0.2s;
+    }
+
+    .ai-assist-trigger:hover {
+      background: var(--primary-100);
+    }
+
+    /* 右侧答题卡微缩矩阵面板 */
+    .exam-side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .side-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .side-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-900);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .palette-node {
+      height: 38px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-700);
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+
+    .palette-node:hover {
+      border-color: var(--primary-500);
+      color: var(--primary-600);
+    }
+
+    .palette-node.answered {
+      background: var(--primary-100);
+      color: var(--primary-600);
+      border-color: rgba(59, 174, 156, 0.3);
+      font-weight: 600;
+    }
+
+    .palette-node.current {
+      border: 2px solid var(--primary-600);
+      color: var(--text-900);
+      font-weight: 700;
+    }
+
+    .palette-node.flagged::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 6px;
+      height: 6px;
+      background: var(--danger-500);
+      border-radius: 50%;
+    }
+
+    .palette-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-500);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    /* =========================================================
+       设计稿展示视窗 (Screen 2: 学习总览与数据驾驶舱)
+       ========================================================= */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s;
+    }
+
+    .stat-metric-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .metric-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .metric-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-500);
+    }
+
+    .metric-delta {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--success-500);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .metric-value {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-900);
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .metric-subtext {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 驾驶舱中部图表区 */
+    .dashboard-mid-split {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-header-inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .panel-headline {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-900);
+    }
+
+    .pill-filter-group {
+      display: flex;
+      background: var(--bg-hover);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      gap: 3px;
+    }
+
+    .pill-filter-item {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-500);
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .pill-filter-item.active {
+      background: var(--bg-surface);
+      color: var(--text-900);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* 仿真实微图表呈现 (CSS Bar Graph) */
+    .chart-bars-wrap {
+      height: 200px;
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      padding-top: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .bar-rect {
+      width: 100%;
+      max-width: 44px;
+      background: var(--bg-card);
+      border-radius: 6px 6px 2px 2px;
+      position: relative;
+      transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      cursor: pointer;
+    }
+
+    .bar-rect:hover {
+      background: var(--primary-600);
+      filter: brightness(1.2);
+    }
+
+    .bar-rect.highlight {
+      background: linear-gradient(180deg, var(--primary-600), var(--primary-500));
+    }
+
+    .bar-val-bubble {
+      position: absolute;
+      top: -24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-700);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .bar-rect:hover .bar-val-bubble {
+      opacity: 1;
+    }
+
+    .bar-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* 艾宾浩斯复习告警卡 */
+    .review-radar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .review-item-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s;
+    }
+
+    .review-item-card:hover {
+      border-color: var(--primary-600);
+    }
+
+    .review-subject-meta h4 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-900);
+      margin-bottom: 4px;
+    }
+
+    .review-urgency {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .urgency-high {
+      background: var(--danger-100);
+      color: var(--danger-500);
+    }
+
+    .urgency-medium {
+      background: var(--accent-100);
+      color: var(--accent-500);
+    }
+
+    /* =========================================================
+       设计稿展示视窗 (Screen 3: AI 助教与智能入库流水线)
+       ========================================================= */
+    .ai-split-layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 20px;
+    }
+
+    .doc-ingestion-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dropzone-box {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 36px 20px;
+      text-align: center;
+      background: var(--bg-card);
+      margin-bottom: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .dropzone-box:hover {
+      border-color: var(--primary-600);
+      background: var(--primary-50);
+    }
+
+    .dropzone-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      color: var(--primary-600);
+    }
+
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-900);
+      margin-bottom: 4px;
+    }
+
+    .dropzone-desc {
+      font-size: 13px;
+      color: var(--text-500);
+    }
+
+    .pipeline-step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pipeline-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .file-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .file-icon-box {
+      width: 32px;
+      height: 32px;
+      background: var(--primary-100);
+      color: var(--primary-600);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .file-name-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-900);
+    }
+
+    .file-size-text {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pipeline-status-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-done {
+      background: var(--success-100);
+      color: var(--success-500);
+    }
+
+    .status-running {
+      background: var(--primary-100);
+      color: var(--primary-600);
+    }
+
+    /* 右侧 AI 助教对话舱 */
+    .ai-chat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      height: 620px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .ai-chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+
+    .ai-model-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-900);
+    }
+
+    .model-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success-500);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--success-500);
+    }
+
+    .chat-messages-container {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-right: 6px;
+    }
+
+    .msg-bubble {
+      max-width: 88%;
+      padding: 14px 18px;
+      border-radius: var(--radius-lg);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .msg-bubble.user {
+      align-self: flex-end;
+      background: var(--primary-600);
+      color: #FFF;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-bubble.assistant {
+      align-self: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-900);
+      border-bottom-left-radius: 4px;
+    }
+
+    .assistant-ref-tag {
+      margin-top: 8px;
+      padding: 6px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--primary-600);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chat-input-bar {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+    }
+
+    .chat-input-box {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-900);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-send-btn {
+      background: var(--primary-600);
+      border: none;
+      color: #FFF;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: filter 0.15s;
+    }
+
+    .chat-send-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    /* 优化设计核心设计指南与批注卡 */
+    .redesign-guide-banner {
+      background: var(--bg-card);
+      border-left: 4px solid var(--primary-600);
+      padding: 16px 20px;
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .guide-title {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-900);
+      margin-bottom: 2px;
+    }
+
+    .guide-desc {
+      font-size: 13px;
+      color: var(--text-500);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部控制条 (支持在 3 个设计场景自由切换、明暗主题实时预览) -->
+  <header class="top-controller-bar">
+    <div class="brand-cluster">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
+          <path d="M6 6h10"/>
+          <path d="M6 10h10"/>
+        </svg>
+      </div>
+      <div class="brand-title">EliteAcademy · 精英学院</div>
+      <span class="brand-badge">UI 重构方案 v4.0</span>
+    </div>
+
+    <!-- 视窗切换 -->
+    <nav class="screen-switcher">
+      <button class="tab-btn active" onclick="switchScreen('practice')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        沉浸答题工作台
+      </button>
+      <button class="tab-btn" onclick="switchScreen('dashboard')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+        学情数据驾驶舱
+      </button>
+      <button class="tab-btn" onclick="switchScreen('ai-tutor')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.3 2.1 6.1 5 7.3V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2.7c2.9-1.2 5-4 5-7.3a8 8 0 0 0-8-8Z"/><path d="m9 9 2 2 4-4"/></svg>
+        AI助教与资料入库
+      </button>
+    </nav>
+
+    <!-- 主题切换 -->
+    <div class="actions-cluster">
+      <button class="theme-toggle-btn" onclick="toggleTheme()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <span id="theme-label">墨绿夜间</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主内容视窗容器 -->
+  <main class="viewport-container">
+
+    <!-- 顶部优化设计理念说明 -->
+    <div class="redesign-guide-banner">
+      <div>
+        <div class="guide-title">✨ 本项目专属 UI 美化与重构重点（借鉴 Linear / Frappe LMS / LobeChat 质感）</div>
+        <div class="guide-desc">删去繁琐装饰与重复标题，采用 1px 微边框、衬线体数字、高对比度选项状态与无缝抽屉式 AI 交互，兼顾专业感与护眼专注度。</div>
+      </div>
+      <div style="font-family: var(--font-mono); font-size: 12px; color: var(--text-500);">
+        按 1/2/3/4 可快捷选中选项
+      </div>
+    </div>
+
+    <!-- ==========================================
+         场景 1: 沉浸式做题/练习工作台
+         ========================================== -->
+    <section id="screen-practice" class="screen-view active">
+      <!-- 顶部工作条 -->
+      <div class="workspace-header">
+        <div class="subject-info">
+          <span class="subject-name">高等数学与数据结构 · 期末模拟冲刺套题（A卷）</span>
+          <span class="tag tag-type">单选题</span>
+        </div>
+
+        <div class="question-progress-indicator">
+          <span class="progress-text">第 24 / 35 题</span>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="workspace-timer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>00:42:18</span>
+        </div>
+
+        <div class="header-actions">
+          <button class="btn-secondary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+            退出查看
+          </button>
+          <button class="btn-primary">交卷核对</button>
+        </div>
+      </div>
+
+      <!-- 双栏做题区 -->
+      <div class="practice-layout">
+        <!-- 左侧核心题目主卡片 -->
+        <article class="question-main-card">
+          <div class="question-tag-bar">
+            <div class="tag-group">
+              <span class="tag tag-type">单项选择题</span>
+              <span class="tag tag-diff">难度: 4.0 / 5.0</span>
+              <span class="tag tag-diff">分值: 3 分</span>
+            </div>
+            <button id="flagBtn" class="btn-flag" onclick="toggleFlag()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+              <span id="flagText">标记此题</span>
+            </button>
+          </div>
+
+          <div class="question-stem">
+            在平衡二叉树（AVL 树）中，若插入新节点导致节点失衡，且失衡节点的平衡因子为 2，其左子树的平衡因子为 -1。为了恢复 AVL 树的平衡性质，应该采用哪种旋转调整策略？
+          </div>
+
+          <div class="question-code-block">
+// 节点失衡状态示意 (Left-Right Heavy Case)
+Node(Key: 18, BalanceFactor: +2)
+  └─ LeftChild(Key: 10, BalanceFactor: -1)
+       └─ RightGrandChild(Key: 14)
+          </div>
+
+          <!-- 选项列表 -->
+          <div class="options-list">
+            <div class="option-card" onclick="selectOption(this, 'A')">
+              <div class="option-letter">A</div>
+              <div class="option-content">先进行一次单向左旋（LL 调整）</div>
+              <span class="option-key-hint">1</span>
+            </div>
+            <div class="option-card selected" onclick="selectOption(this, 'B')">
+              <div class="option-letter">B</div>
+              <div class="option-content">先对左子节点进行左旋，再对失衡根节点进行右旋（LR 调整）</div>
+              <span class="option-key-hint">2</span>
+            </div>
+            <div class="option-card" onclick="selectOption(this, 'C')">
+              <div class="option-letter">C</div>
+              <div class="option-content">先对右子节点进行右旋，再对失衡根节点进行左旋（RL 调整）</div>
+              <span class="option-key-hint">3</span>
+            </div>
+            <div class="option-card" onclick="selectOption(this, 'D')">
+              <div class="option-letter">D</div>
+              <div class="option-content">直接对根节点进行一次单向右旋（RR 调整）</div>
+              <span class="option-key-hint">4</span>
+            </div>
+          </div>
+
+          <!-- 题内底部操作条 -->
+          <div class="question-footer-bar">
+            <div class="ai-assist-trigger" onclick="switchScreen('ai-tutor')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.3 2.1 6.1 5 7.3V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2.7c2.9-1.2 5-4 5-7.3a8 8 0 0 0-8-8Z"/></svg>
+              <span>召唤 AI 助教解析本题思路</span>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+              <button class="btn-secondary">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+                上一题
+              </button>
+              <button class="btn-primary">
+                下一题
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 右侧答题卡矩阵 -->
+        <aside class="exam-side-panel">
+          <div class="side-card">
+            <div class="side-card-title">
+              <span>答题卡总览</span>
+              <span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-500);">已答 23 / 35</span>
+            </div>
+
+            <div class="palette-grid">
+              <div class="palette-node answered">1</div>
+              <div class="palette-node answered">2</div>
+              <div class="palette-node answered">3</div>
+              <div class="palette-node answered flagged">4</div>
+              <div class="palette-node answered">5</div>
+              <div class="palette-node answered">6</div>
+              <div class="palette-node answered">7</div>
+              <div class="palette-node answered">8</div>
+              <div class="palette-node answered">9</div>
+              <div class="palette-node answered">10</div>
+              <div class="palette-node answered">11</div>
+              <div class="palette-node answered">12</div>
+              <div class="palette-node answered">13</div>
+              <div class="palette-node answered">14</div>
+              <div class="palette-node answered">15</div>
+              <div class="palette-node answered">16</div>
+              <div class="palette-node answered">17</div>
+              <div class="palette-node answered">18</div>
+              <div class="palette-node answered">19</div>
+              <div class="palette-node answered">20</div>
+              <div class="palette-node answered">21</div>
+              <div class="palette-node answered">22</div>
+              <div class="palette-node answered">23</div>
+              <div class="palette-node current flagged">24</div>
+              <div class="palette-node">25</div>
+              <div class="palette-node">26</div>
+              <div class="palette-node">27</div>
+              <div class="palette-node">28</div>
+              <div class="palette-node">29</div>
+              <div class="palette-node">30</div>
+            </div>
+
+            <div class="palette-legend">
+              <div class="legend-item"><div class="legend-dot" style="background: var(--primary-100);"></div> 已作答</div>
+              <div class="legend-item"><div class="legend-dot" style="background: var(--bg-card); border: 1px solid var(--border-subtle);"></div> 未作答</div>
+              <div class="legend-item"><div class="legend-dot" style="background: var(--danger-500); border-radius: 50%;"></div> 标记题</div>
+            </div>
+          </div>
+
+          <div class="side-card" style="background: var(--bg-card);">
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-900); margin-bottom: 8px;">快捷键盘支持</div>
+            <p style="font-size: 12px; color: var(--text-500); line-height: 1.6;">
+              <kbd style="font-family: var(--font-mono); background: var(--bg-surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-subtle);">1-4</kbd> 选择选项，
+              <kbd style="font-family: var(--font-mono); background: var(--bg-surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-subtle);">← / →</kbd> 切换题目，
+              <kbd style="font-family: var(--font-mono); background: var(--bg-surface); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-subtle);">F</kbd> 标记当前题。
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         场景 2: 学情数据驾驶舱 (Dashboard)
+         ========================================== -->
+    <section id="screen-dashboard" class="screen-view">
+      <!-- 4 组微质感指标卡 -->
+      <div class="dashboard-grid">
+        <div class="stat-metric-card">
+          <div class="metric-meta">
+            <span class="metric-label">累计刷题量</span>
+            <span class="metric-delta">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+              +142 今日
+            </span>
+          </div>
+          <div class="metric-value">1,428</div>
+          <div class="metric-subtext">完成度位于全站前 8.5%</div>
+        </div>
+
+        <div class="stat-metric-card">
+          <div class="metric-meta">
+            <span class="metric-label">综合正确率</span>
+            <span class="metric-delta">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+              +2.4% 本周
+            </span>
+          </div>
+          <div class="metric-value">86.2%</div>
+          <div class="metric-subtext">错题消除率达 74%</div>
+        </div>
+
+        <div class="stat-metric-card">
+          <div class="metric-meta">
+            <span class="metric-label">连续学习打卡</span>
+            <span class="metric-delta" style="color: var(--accent-500);">
+              🔥 持续突破
+            </span>
+          </div>
+          <div class="metric-value">18 <span style="font-size: 16px; font-weight: normal; color: var(--text-500);">天</span></div>
+          <div class="metric-subtext">当前目标：冲刺 30 天勋章</div>
+        </div>
+
+        <div class="stat-metric-card">
+          <div class="metric-meta">
+            <span class="metric-label">今日待复习错题</span>
+            <span class="metric-delta" style="color: var(--danger-500);">
+              需紧急巩固
+            </span>
+          </div>
+          <div class="metric-value">12 <span style="font-size: 16px; font-weight: normal; color: var(--text-500);">道</span></div>
+          <div class="metric-subtext">遗忘临界期题目占比 65%</div>
+        </div>
+      </div>
+
+      <!-- 中部微图表与艾宾浩斯复习告警 -->
+      <div class="dashboard-mid-split">
+        <!-- 7日学习趋势柱图 -->
+        <div class="chart-panel-card">
+          <div class="panel-header-inline">
+            <div>
+              <div class="panel-headline">近 7 日做题与正确率曲线</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">每 60 秒自动同步最新答题记录</div>
+            </div>
+            <div class="pill-filter-group">
+              <button class="pill-filter-item active">7天</button>
+              <button class="pill-filter-item">30天</button>
+              <button class="pill-filter-item">本学期</button>
+            </div>
+          </div>
+
+          <div class="chart-bars-wrap">
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 45%;">
+                <span class="bar-val-bubble">42题</span>
+              </div>
+              <span class="bar-label">周一</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 60%;">
+                <span class="bar-val-bubble">58题</span>
+              </div>
+              <span class="bar-label">周二</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 35%;">
+                <span class="bar-val-bubble">30题</span>
+              </div>
+              <span class="bar-label">周三</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 85%;">
+                <span class="bar-val-bubble">96题</span>
+              </div>
+              <span class="bar-label">周四</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 70%;">
+                <span class="bar-val-bubble">75题</span>
+              </div>
+              <span class="bar-label">周五</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect" style="height: 95%;">
+                <span class="bar-val-bubble">120题</span>
+              </div>
+              <span class="bar-label">周六</span>
+            </div>
+            <div class="bar-col">
+              <div class="bar-rect highlight" style="height: 100%;">
+                <span class="bar-val-bubble">142题</span>
+              </div>
+              <span class="bar-label" style="color: var(--primary-600); font-weight: 600;">今日</span>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 12px; color: var(--text-500);">
+            <span>平均单题作答耗时: <strong>54秒</strong></span>
+            <span>最高掌握度模块: <strong>动态规划与树状数组 (94%)</strong></span>
+          </div>
+        </div>
+
+        <!-- 艾宾浩斯复习雷达预警卡 -->
+        <div class="chart-panel-card">
+          <div class="panel-header-inline">
+            <div class="panel-headline">艾宾浩斯错题预警</div>
+            <span class="tag tag-type">智能算法调度</span>
+          </div>
+
+          <div class="review-radar-list">
+            <div class="review-item-card">
+              <div class="review-subject-meta">
+                <h4>红黑树性质与平衡调整</h4>
+                <div style="font-size: 12px; color: var(--text-500);">上次做错: 3 天前 · 累计错 2 次</div>
+              </div>
+              <span class="review-urgency urgency-high">遗忘临界</span>
+            </div>
+
+            <div class="review-item-card">
+              <div class="review-subject-meta">
+                <h4>多元函数微分学拉格朗日乘数</h4>
+                <div style="font-size: 12px; color: var(--text-500);">上次做错: 7 天前 · 累计错 1 次</div>
+              </div>
+              <span class="review-urgency urgency-medium">今日复习</span>
+            </div>
+
+            <div class="review-item-card">
+              <div class="review-subject-meta">
+                <h4>TCP 三次握手及 SYN Flood</h4>
+                <div style="font-size: 12px; color: var(--text-500);">上次做错: 12 天前 · 待巩固</div>
+              </div>
+              <span class="review-urgency urgency-medium">低优先级</span>
+            </div>
+          </div>
+
+          <button class="btn-primary" style="width: 100%; margin-top: 18px; justify-content: center;">
+            一键进入错题巩固练习 (12题)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         场景 3: AI 助教与智能入库流水线
+         ========================================== -->
+    <section id="screen-ai-tutor" class="screen-view">
+      <div class="ai-split-layout">
+        <!-- 左侧: 资料智能解析入库流水线 -->
+        <div class="doc-ingestion-card">
+          <div class="panel-headline" style="margin-bottom: 6px;">智能学习资料入库引擎</div>
+          <p style="font-size: 13px; color: var(--text-500); margin-bottom: 18px;">
+            支持上传 Word、PDF、Markdown 与 Excel 考卷，通过 LLM 视觉与自然语言提取结构化题目。
+          </p>
+
+          <div class="dropzone-box">
+            <div class="dropzone-icon">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            </div>
+            <div class="dropzone-title">拖拽试卷或讲义至此，或点击本地选取</div>
+            <div class="dropzone-desc">支持 .docx, .pdf, .md, .xlsx 格式（单文件最大 50MB，自动通过 ClamAV 杀毒）</div>
+          </div>
+
+          <div style="font-size: 14px; font-weight: 600; color: var(--text-900); margin-bottom: 12px;">近期处理流水线历史</div>
+          <div class="pipeline-step-list">
+            <div class="pipeline-item">
+              <div class="file-meta-row">
+                <div class="file-icon-box">PDF</div>
+                <div>
+                  <div class="file-name-text">2026年数据结构期末考试真题与解析.pdf</div>
+                  <div class="file-size-text">4.2 MB · 识别出 38 道题目 · 置信度 99.4%</div>
+                </div>
+              </div>
+              <span class="pipeline-status-badge status-done">已入库</span>
+            </div>
+
+            <div class="pipeline-item">
+              <div class="file-meta-row">
+                <div class="file-icon-box" style="background: rgba(217, 172, 92, 0.2); color: var(--accent-500);">DOCX</div>
+                <div>
+                  <div class="file-name-text">高等数学下册经典例题集锦.docx</div>
+                  <div class="file-size-text">12.8 MB · 向量检索切片完成 · 正在提取公式</div>
+                </div>
+              </div>
+              <span class="pipeline-status-badge status-running">正在解析...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧: AI 助教交互式对话舱 -->
+        <div class="ai-chat-card">
+          <div class="ai-chat-header">
+            <div class="ai-model-status">
+              <div class="model-dot"></div>
+              <span>精英学院 AI 助教 (DeepSeek-V3 引擎驱动)</span>
+            </div>
+            <span style="font-size: 12px; color: var(--text-500);">延迟: 180ms · 流式响应</span>
+          </div>
+
+          <div class="chat-messages-container" id="chatMsgs">
+            <div class="msg-bubble user">
+              请帮我详细讲讲 AVL 树的 LR 型双旋转究竟是如何推导的？为什么需要先左旋再右旋？
+            </div>
+
+            <div class="msg-bubble assistant">
+              你好！很高兴为你剖析 AVL 树的 <strong>LR 双旋转原理</strong>：
+              <br><br>
+              1. <strong>失衡根源</strong>：当在节点 A 的左子树 B 的<strong>右子树 C</strong> 中插入新节点时，A 的平衡因子变为 <code>+2</code>，而其左子树 B 的平衡因子为 <code>-1</code>。此时单纯对 A 进行一次右旋无法恢复平衡，因为子树 C 依然会偏向错误侧。
+              <br><br>
+              2. <strong>两步调整过程</strong>：
+              <ul style="padding-left: 20px; margin-top: 6px;">
+                <li><strong>第一步（局部左旋）</strong>：以 B 为根节点进行左旋，将孙子节点 C 抬升为 B 的父节点，将 LR 状态转化为标准的 <strong>LL 状态</strong>。</li>
+                <li><strong>第二步（整体右旋）</strong>：以失衡节点 A 为根节点执行右旋，将 C 提升为该子树的全新根节点，A 降为其右子节点。</li>
+              </ul>
+              <div class="assistant-ref-tag">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                知识点溯源：《数据结构》教材第 7 章 · 树形查找与自平衡树
+              </div>
+            </div>
+          </div>
+
+          <div class="chat-input-bar">
+            <input type="text" id="aiInput" class="chat-input-box" placeholder="向 AI 助教提问题目考点、解题思路或知识点..." onkeydown="handleChatEnter(event)">
+            <button class="chat-send-btn" onclick="sendAiMsg()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // 视窗切换逻辑
+    function switchScreen(screenId) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.screen-view').forEach(view => view.classList.remove('active'));
+
+      if (screenId === 'practice') {
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+        document.getElementById('screen-practice').classList.add('active');
+      } else if (screenId === 'dashboard') {
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        document.getElementById('screen-dashboard').classList.add('active');
+      } else if (screenId === 'ai-tutor') {
+        document.querySelectorAll('.tab-btn')[2].classList.add('active');
+        document.getElementById('screen-ai-tutor').classList.add('active');
+      }
+    }
+
+    // 主题切换逻辑
+    let isDark = true;
+    function toggleTheme() {
+      isDark = !isDark;
+      const html = document.documentElement;
+      const label = document.getElementById('theme-label');
+      if (isDark) {
+        html.className = 'dark';
+        label.innerText = '墨绿夜间';
+      } else {
+        html.className = 'light';
+        label.innerText = '纸感日间';
+      }
+    }
+
+    // 选项选中效果
+    function selectOption(el, letter) {
+      document.querySelectorAll('.option-card').forEach(card => card.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    // 题目标记切换
+    let isFlagged = false;
+    function toggleFlag() {
+      isFlagged = !isFlagged;
+      const btn = document.getElementById('flagBtn');
+      const text = document.getElementById('flagText');
+      if (isFlagged) {
+        btn.classList.add('flagged');
+        text.innerText = '已标记';
+      } else {
+        btn.classList.remove('flagged');
+        text.innerText = '标记此题';
+      }
+    }
+
+    // 快捷键 1-4
+    window.addEventListener('keydown', (e) => {
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const idx = parseInt(e.key) - 1;
+        const options = document.querySelectorAll('.option-card');
+        if (options[idx]) {
+          options[idx].click();
+        }
+      }
+    });
+
+    // 模拟 AI 助教提问
+    function handleChatEnter(e) {
+      if (e.key === 'Enter') {
+        sendAiMsg();
+      }
+    }
+
+    function sendAiMsg() {
+      const input = document.getElementById('aiInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chatMsgs = document.getElementById('chatMsgs');
+      const userBubble = document.createElement('div');
+      userBubble.className = 'msg-bubble user';
+      userBubble.innerText = text;
+      chatMsgs.appendChild(userBubble);
+      input.value = '';
+
+      chatMsgs.scrollTop = chatMsgs.scrollHeight;
+
+      // 模拟助教回复
+      setTimeout(() => {
+        const aiBubble = document.createElement('div');
+        aiBubble.className = 'msg-bubble assistant';
+        aiBubble.innerHTML = `收到你的提问："${text}"。<br>这属于高频考查知识点，建议结合错题本中第 4 题与对应知识切片同步进行专项强化巩固！`;
+        chatMsgs.appendChild(aiBubble);
+        chatMsgs.scrollTop = chatMsgs.scrollHeight;
+      }, 500);
+    }
+  </script>
+</body>
+</html>

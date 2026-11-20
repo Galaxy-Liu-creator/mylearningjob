@@ -9,7 +9,6 @@ import com.example.learning.security.password.PasswordPolicyService;
 import com.example.learning.security.session.AuthSessionService;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
-import com.example.learning.user.dto.RegisterRequest;
 import com.example.learning.user.dto.TokenVO;
 import com.example.learning.user.entity.User;
 import com.example.learning.user.repository.UserRepository;
@@ -84,46 +83,18 @@ class AuthServiceTest {
         return user;
     }
 
-    // ===== 注册 =====
-
     @Test
-    void register_duplicateUsername_throwsConflict() {
-        when(userRepository.existsByUsername("alice")).thenReturn(true);
-
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> authService.register(new RegisterRequest("alice", "pw123456", null)));
-
-        assertEquals(ErrorCode.CONFLICT, ex.getErrorCode());
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void register_encodesPasswordAndAppliesDefaults() {
-        when(userRepository.existsByUsername("alice")).thenReturn(false);
-        when(passwordEncoder.encode("pw123456")).thenReturn("ENCODED");
-
-        authService.register(new RegisterRequest("alice", "pw123456", null));
-
-        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
-        User saved = captor.getValue();
-        assertEquals("ENCODED", saved.getPassword());
-        assertEquals("alice", saved.getUsername());
-        assertEquals("alice", saved.getNickname()); // 昵称缺省回落到用户名
-        assertEquals("ROLE_USER", saved.getRole());
-        assertEquals(1, saved.getStatus());
-    }
-
-    @Test
-    void register_keepsProvidedNickname() {
-        when(userRepository.existsByUsername("bob")).thenReturn(false);
-        when(passwordEncoder.encode("pw123456")).thenReturn("ENCODED");
-
-        authService.register(new RegisterRequest("bob", "pw123456", "小博"));
-
-        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
-        assertEquals("小博", captor.getValue().getNickname());
+    void verifiedEmailLoginUsesTheExistingUsernameLockoutAndSessionIdentity() {
+        User user = user(1L, "alice", 1);
+        user.setEmail("student@example.test");
+        user.setEmailVerified(true);
+        when(userRepository.findByEmailAndEmailVerifiedTrue("student@example.test")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("pw123456", "ENCODED")).thenReturn(true);
+        when(jwtTokenProvider.getRefreshTokenTtl()).thenReturn(REFRESH_TTL);
+        authService.login(new LoginRequest(" Student@Example.test ", "pw123456"), "1.2.3.4", "TestUA");
+        verify(rateLimiter).assertLoginAllowed("alice", "1.2.3.4");
+        verify(rateLimiter).clearLoginFailures("alice");
+        verify(userRepository, never()).findByUsername("student@example.test");
     }
 
     // ===== 登录 =====

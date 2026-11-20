@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>精英学院 EliteAcademy · 旗舰级系统重构方案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================
+       精英学院 EliteAcademy · 旗舰级设计规范 (Design Tokens)
+       深墨绿 (#061412 / #0B2422) + 碧青主色 (#3BAE9C / #19685F) + 香槟暖金 (#D9AC5C / #C99845)
+       ========================================================= */
+    :root {
+      --bg-base: #061311;
+      --bg-surface: #0A1E1B;
+      --bg-surface-elevated: #102925;
+      --bg-surface-hover: #153631;
+      
+      --border-subtle: rgba(76, 192, 174, 0.14);
+      --border-medium: rgba(76, 192, 174, 0.28);
+      --border-highlight: rgba(76, 192, 174, 0.6);
+      
+      --ink-900: #040D0C;
+      --ink-800: #071916;
+      
+      --primary-700: #4CC0AE;
+      --primary-600: #3BAE9C;
+      --primary-500: #2F9788;
+      --primary-200: rgba(59, 174, 156, 0.25);
+      --primary-100: rgba(59, 174, 156, 0.15);
+      --primary-50:  rgba(59, 174, 156, 0.08);
+
+      --accent-600: #E6B865;
+      --accent-500: #D9AC5C;
+      --accent-400: #C99845;
+      --accent-100: rgba(217, 172, 92, 0.16);
+      --accent-50:  rgba(217, 172, 92, 0.08);
+
+      --danger-500: #E26D65;
+      --danger-100: rgba(226, 109, 101, 0.16);
+      --success-500: #48BB78;
+      --success-100: rgba(72, 187, 120, 0.16);
+
+      --text-main: #F4F7F6;
+      --text-regular: #D1DFDC;
+      --text-muted: #9BB8B2;
+      --text-dim: #6E8F89;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --shadow-glow: 0 0 24px rgba(59, 174, 156, 0.2);
+    }
+
+    html.light {
+      --bg-base: #F5F7F6;
+      --bg-surface: #FFFFFF;
+      --bg-surface-elevated: #F9FBFA;
+      --bg-surface-hover: #EEF3F1;
+
+      --border-subtle: #E1E8E6;
+      --border-medium: #CBD7D4;
+      --border-highlight: #19685F;
+
+      --ink-900: #0B2422;
+      --ink-800: #103834;
+
+      --primary-700: #14554E;
+      --primary-600: #19685F;
+      --primary-500: #2A8074;
+      --primary-200: #C7E0DB;
+      --primary-100: #DCEBE8;
+      --primary-50:  #F0F6F5;
+
+      --accent-600: #B58434;
+      --accent-500: #C99845;
+      --accent-400: #D9AC5C;
+      --accent-100: #F7EEDB;
+      --accent-50:  #FAF5EB;
+
+      --danger-500: #C2483F;
+      --danger-100: #FBF0EF;
+      --success-500: #2E7D5B;
+      --success-100: #EDF6F1;
+
+      --text-main: #13201E;
+      --text-regular: #364B47;
+      --text-muted: #5A7470;
+      --text-dim: #8BA29E;
+
+      --shadow-sm: 0 1px 3px rgba(11, 36, 34, 0.05);
+      --shadow-md: 0 8px 25px rgba(11, 36, 34, 0.08);
+      --shadow-glow: 0 0 24px rgba(25, 104, 95, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-regular);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .app-root-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* 顶部全局导航栏 (PublicHeader) */
+    .app-header {
+      height: 52px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(16px);
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .brand-icon-wrap {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--primary-600), var(--ink-800));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name-cn {
+      font-family: "Noto Serif SC", serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .brand-name-en {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--accent-500);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .top-global-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .top-nav-link {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .top-nav-link:hover {
+      color: var(--text-main);
+      background: var(--bg-surface-hover);
+    }
+
+    .top-nav-link.active {
+      color: var(--primary-600);
+      font-weight: 600;
+      background: var(--primary-50);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-date-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg-surface-elevated);
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .theme-toggle-switch {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-regular);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .theme-toggle-switch:hover {
+      border-color: var(--primary-600);
+      color: var(--primary-600);
+    }
+
+    .user-profile-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px 3px 3px;
+      border-radius: 20px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+    }
+
+    .user-avatar-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-500), var(--accent-400));
+      color: #FFF;
+      font-family: "Noto Serif SC", serif;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .user-name-text {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .admin-pill-tag {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--primary-100);
+      color: var(--primary-600);
+    }
+
+    /* 主体工作区 */
+    .app-workspace-body {
+      display: flex;
+      flex: 1;
+      position: relative;
+    }
+
+    /* 侧边栏 (AppSidebar) */
+    .app-sidebar {
+      width: 210px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      padding: 14px 10px;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .sidebar-group {
+      margin-bottom: 18px;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      padding: 0 10px 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: var(--text-regular);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .sidebar-item:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-main);
+    }
+
+    .sidebar-item.active {
+      background: var(--primary-100);
+      color: var(--primary-600);
+      font-weight: 600;
+    }
+
+    .sidebar-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      bottom: 5px;
+      width: 3px;
+      background: var(--primary-600);
+      border-radius: 0 3px 3px 0;
+    }
+
+    /* 主内容视窗 */
+    .app-main-content {
+      flex: 1;
+      padding: 10px 20px 20px;
+      max-width: 1440px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .view-page {
+      display: none;
+      animation: viewFade 0.2s ease-out;
+    }
+
+    .view-page.active {
+      display: block;
+    }
+
+    @keyframes viewFade {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================================
+       1. 数据看板 (Bento Grid Dashboard)
+       ========================================================= */
+    .dashboard-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .page-main-heading {
+      font-family: "Noto Serif SC", serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .dashboard-time-pills {
+      display: flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 2px;
+      border-radius: 6px;
+      gap: 2px;
+    }
+
+    .time-pill-btn {
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .time-pill-btn.active {
+      background: var(--primary-100);
+      color: var(--primary-600);
+      font-weight: 600;
+    }
+
+    /* 4 组横向横排指标卡 */
+    .metrics-four-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .metric-card-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s;
+    }
+
+    .metric-card-box:hover {
+      border-color: var(--border-medium);
+      transform: translateY(-1px);
+    }
+
+    .metric-meta-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .metric-name-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .metric-trend-tag {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .metric-number-display {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .metric-unit-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* 标尺与微刻度 */
+    .metric-track-scale {
+      height: 5px;
+      background: var(--bg-surface-elevated);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+
+    .metric-track-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--primary-600), var(--primary-700));
+    }
+
+    .metric-scale-endpoints {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* 中排异构网格：左侧环形仪表 + 右侧双色平滑趋势图 */
+    .dashboard-mid-split {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .card-panel-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-headline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .panel-headline-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* 环形仪表盘 */
+    .gauge-display-cluster {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: 12px 0;
+    }
+
+    .gauge-svg-circle {
+      transform: rotate(-90deg);
+    }
+
+    .gauge-ring-bg {
+      stroke: var(--bg-surface-elevated);
+      stroke-width: 10;
+      fill: none;
+    }
+
+    .gauge-ring-val {
+      stroke: var(--primary-600);
+      stroke-width: 10;
+      stroke-linecap: round;
+      fill: none;
+      stroke-dasharray: 440;
+      stroke-dashoffset: 72; /* 83.5% */
+    }
+
+    .gauge-label-inner {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .gauge-hero-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1;
+    }
+
+    .gauge-hero-unit {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .gauge-legend-footer {
+      display: flex;
+      justify-content: space-around;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .gauge-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-bullet {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* 30天面积图 */
+    .chart-container-inner {
+      height: 200px;
+      width: 100%;
+      position: relative;
+      margin-top: 6px;
+    }
+
+    .chart-legend-top {
+      display: flex;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 底排：365天刷题沉浸热力图 */
+    .heatmap-panel {
+      padding: 16px 20px;
+    }
+
+    .heatmap-cells-scroll {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 8px 0 2px;
+    }
+
+    .heat-cell-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .heat-square {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      background: var(--bg-surface-elevated);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .heat-square:hover {
+      outline: 1px solid var(--primary-600);
+      transform: scale(1.15);
+    }
+
+    .heat-l1 { background: rgba(59, 174, 156, 0.28); }
+    .heat-l2 { background: rgba(59, 174, 156, 0.52); }
+    .heat-l3 { background: rgba(59, 174, 156, 0.78); }
+    .heat-l4 { background: #3BAE9C; box-shadow: 0 0 6px rgba(59, 174, 156, 0.35); }
+
+    /* =========================================================
+       2. 沉浸式做题工作台 (一屏免滚动 100% 完整可视优化)
+       ========================================================= */
+    .exam-hud-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hud-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 3px 6px;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+
+    .hud-back-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-surface-hover);
+    }
+
+    .hud-exam-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-left: 8px;
+    }
+
+    .hud-center-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-progress-track {
+      width: 90px;
+      height: 4px;
+      background: var(--bg-surface-elevated);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .hud-progress-meter-fill {
+      height: 100%;
+      width: 45%;
+      background: linear-gradient(90deg, var(--primary-600), var(--accent-500));
+    }
+
+    .hud-progress-digits {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .hud-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-timer-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent-500);
+      background: var(--accent-50);
+      border: 1px solid rgba(217, 172, 92, 0.3);
+      padding: 2px 7px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-submit-btn {
+      background: linear-gradient(135deg, var(--accent-500), var(--accent-400));
+      color: #040D0C;
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 4px 12px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: filter 0.15s;
+    }
+
+    .hud-submit-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    /* 答题双栏 (高度收敛以实现全屏免滚) */
+    .practice-grid-split {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .question-panel-main {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .question-headline-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .q-badge-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .q-badge-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .q-type { background: var(--primary-100); color: var(--primary-600); }
+    .q-idx { background: var(--bg-surface-elevated); color: var(--text-main); font-family: "JetBrains Mono", monospace; }
+
+    .btn-flag-review {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .btn-flag-review.is-flagged {
+      background: var(--danger-100);
+      border-color: var(--danger-500);
+      color: var(--danger-500);
+    }
+
+    .question-text-stem {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+
+    .question-code-topology {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 6px 10px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text-regular);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    /* 选项组 (4项紧凑且触感高亮，100% 完整首屏展示) */
+    .options-group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .option-card-row {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+
+    .option-card-row:hover {
+      border-color: var(--primary-600);
+      background: var(--bg-surface-hover);
+      transform: translateX(2px);
+    }
+
+    .option-card-row.is-selected {
+      background: var(--primary-50);
+      border-color: var(--primary-600);
+      box-shadow: 0 0 0 1px var(--primary-600);
+    }
+
+    .option-key-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-regular);
+      flex-shrink: 0;
+    }
+
+    .option-card-row.is-selected .option-key-circle {
+      background: var(--primary-600);
+      border-color: var(--primary-600);
+      color: #FFF;
+    }
+
+    .option-title-content {
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 500;
+      flex: 1;
+    }
+
+    .option-synced-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--primary-600);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .option-card-row.is-selected .option-synced-pill {
+      opacity: 1;
+    }
+
+    .option-kbd-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px;
+      color: var(--text-dim);
+      border: 1px solid var(--border-subtle);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    /* 题内底部操作 */
+    .question-footer-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 8px;
+    }
+
+    .ai-copilot-btn {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      background: var(--primary-50);
+      border: 1px solid rgba(59, 174, 156, 0.3);
+      color: var(--primary-600);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .ai-copilot-btn:hover {
+      background: var(--primary-100);
+    }
+
+    .nav-arrow-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-step-arrow {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-step-arrow:hover {
+      border-color: var(--primary-600);
+    }
+
+    /* 右侧双模多功能浮窗 */
+    .exam-side-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-floating-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .side-tab-toggle {
+      display: flex;
+      background: var(--bg-surface-elevated);
+      padding: 2px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .tab-toggle-pill {
+      flex: 1;
+      padding: 3px 0;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-align: center;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-toggle-pill.active {
+      background: var(--bg-surface);
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* 答题卡图例 (所见即所得，与矩阵真实状态 100% 一致) */
+    .palette-legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .legend-status-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-box-marker {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      position: relative;
+    }
+
+    .marker-saved { background: var(--primary-600); }
+    .marker-unanswered { background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); }
+    .marker-flagged {
+      background: var(--primary-600);
+    }
+    .marker-flagged::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--danger-500);
+    }
+    .marker-current {
+      background: var(--bg-surface-elevated);
+      box-shadow: 0 0 0 1.5px var(--accent-500);
+    }
+
+    /* 4x5 答题卡节点 */
+    .palette-nodes-matrix {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .node-cell-btn {
+      height: 27px;
+      border-radius: 3px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-regular);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.15s;
+    }
+
+    .node-cell-btn:hover {
+      border-color: var(--primary-600);
+    }
+
+    .node-cell-btn.node-saved {
+      background: var(--primary-600);
+      border-color: var(--primary-600);
+      color: #FFF;
+    }
+
+    .node-cell-btn.node-current {
+      box-shadow: 0 0 0 1.5px var(--accent-500);
+      font-weight: 700;
+    }
+
+    .node-cell-btn.node-flagged::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--danger-500);
+    }
+
+    /* AI 思维链面板 */
+    .ai-thought-box {
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--text-regular);
+    }
+
+    .thought-step-card {
+      background: var(--bg-surface-elevated);
+      border-left: 3px solid var(--primary-600);
+      border-radius: 0 5px 5px 0;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+    }
+
+    .thought-step-tag {
+      font-weight: 700;
+      font-size: 10.5px;
+      color: var(--primary-600);
+      margin-bottom: 2px;
+    }
+
+    /* =========================================================
+       3. 学科中心 (Subject Hub)
+       ========================================================= */
+    .subject-cards-stack {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .subject-card-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s;
+    }
+
+    .subject-card-item:hover {
+      border-color: var(--primary-600);
+      transform: translateY(-2px);
+    }
+
+    .subject-banner-cover {
+      height: 90px;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--ink-800), var(--primary-700));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .subject-badge-pill {
+      align-self: flex-start;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: rgba(0,0,0,0.35);
+      color: #FFF;
+    }
+
+    .subject-name-h3 {
+      font-family: "Noto Serif SC", serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #FFF;
+    }
+
+    .subject-info-body {
+      padding: 14px 16px;
+    }
+
+    .subject-row-stat {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .stat-strong {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-root-shell">
+
+  <!-- 全局真实顶栏 (PublicHeader) -->
+  <header class="app-header">
+    <div class="header-left">
+      <a class="brand-box" href="javascript:void(0)">
+        <div class="brand-icon-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
+            <path d="M6 6h10M6 10h10"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name-cn">精英学院</span>
+          <span class="brand-name-en">EliteAcademy</span>
+        </div>
+      </a>
+
+      <nav class="top-global-nav">
+        <a class="top-nav-link" id="topNavSubjects" onclick="switchNavPage('subjects')">学科中心</a>
+        <a class="top-nav-link active" id="topNavDashboard" onclick="switchNavPage('dashboard')">数据看板</a>
+        <a class="top-nav-link" id="topNavPractice" onclick="switchNavPage('practice')">做题空间</a>
+      </nav>
+    </div>
+
+    <div class="header-right">
+      <div class="header-date-badge">2026.10.31 周六</div>
+      
+      <button class="theme-toggle-switch" onclick="toggleAppTheme()" title="切换明暗主题">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+      </button>
+
+      <div class="user-profile-badge">
+        <div class="user-avatar-circle">李</div>
+        <span class="user-name-text">李翰</span>
+        <span class="admin-pill-tag">管理员</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体工作区 (AppSidebar + MainContent) -->
+  <div class="app-workspace-body">
+    
+    <!-- 全局侧边栏 (AppSidebar) -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-group">
+        <div class="nav-group-title">学习空间</div>
+        <a class="sidebar-item" id="sideItemSubjects" onclick="switchNavPage('subjects')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+          <span>学科中心</span>
+        </a>
+        <a class="sidebar-item" id="sideItemPractice" onclick="switchNavPage('practice')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>在线做题</span>
+        </a>
+        <a class="sidebar-item" href="javascript:void(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+          <span>我的收藏</span>
+        </a>
+        <a class="sidebar-item" href="javascript:void(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+          <span>错题本</span>
+        </a>
+        <a class="sidebar-item" href="javascript:void(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>今日复习</span>
+        </a>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="nav-group-title">管理后台</div>
+        <a class="sidebar-item active" id="sideItemDashboard" onclick="switchNavPage('dashboard')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <span>数据看板</span>
+        </a>
+        <a class="sidebar-item" href="javascript:void(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16"/></svg>
+          <span>题目管理</span>
+        </a>
+        <a class="sidebar-item" href="javascript:void(0)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>用户管理</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- 主展示区 -->
+    <main class="app-main-content">
+
+      <!-- ==========================================
+           视窗 1：数据看板 (Bento Grid Dashboard)
+           ========================================== -->
+      <div id="pageDashboard" class="view-page active">
+        <div class="dashboard-top-row">
+          <div class="page-main-heading">学情监控与核心指标看板</div>
+          <div class="dashboard-time-pills">
+            <button class="time-pill-btn active">近 30 天</button>
+            <button class="time-pill-btn">近 7 天</button>
+            <button class="time-pill-btn">本学期</button>
+          </div>
+        </div>
+
+        <!-- 顶排 4 组横向指标卡 -->
+        <div class="metrics-four-grid">
+          
+          <div class="metric-card-box">
+            <div class="metric-meta-top">
+              <span class="metric-name-title">注册学员总量</span>
+              <span class="metric-trend-tag" style="background: var(--success-100); color: var(--success-500);">+12%</span>
+            </div>
+            <div class="metric-number-display">
+              128 <span class="metric-unit-text">人</span>
+            </div>
+            <div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 85%;"></div>
+              </div>
+              <div class="metric-scale-endpoints">
+                <span>0</span>
+                <span>目标: 150</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-card-box">
+            <div class="metric-meta-top">
+              <span class="metric-name-title">题目库总量</span>
+              <span class="metric-trend-tag" style="background: var(--primary-100); color: var(--primary-600);">正常</span>
+            </div>
+            <div class="metric-number-display">
+              260 <span class="metric-unit-text">题</span>
+            </div>
+            <div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 86.6%;"></div>
+              </div>
+              <div class="metric-scale-endpoints">
+                <span>0</span>
+                <span>目标: 300</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-card-box">
+            <div class="metric-meta-top">
+              <span class="metric-name-title">今日活跃学员</span>
+              <span class="metric-trend-tag" style="background: var(--accent-100); color: var(--accent-500);">高峰</span>
+            </div>
+            <div class="metric-number-display">
+              18 <span class="metric-unit-text">人</span>
+            </div>
+            <div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 90%; background: var(--accent-500);"></div>
+              </div>
+              <div class="metric-scale-endpoints">
+                <span>0</span>
+                <span>上限: 20</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-card-box">
+            <div class="metric-meta-top">
+              <span class="metric-name-title">今日答题提交</span>
+              <span class="metric-trend-tag" style="background: var(--success-100); color: var(--success-500);">+34 次</span>
+            </div>
+            <div class="metric-number-display">
+              92 <span class="metric-unit-text">次</span>
+            </div>
+            <div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 92%;"></div>
+              </div>
+              <div class="metric-scale-endpoints">
+                <span>0</span>
+                <span>日均: 100</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 中排：左侧环形仪表 + 右侧双色平滑面积折线图 -->
+        <div class="dashboard-mid-split">
+          
+          <!-- 左侧：正确率环形仪表 -->
+          <div class="card-panel-wrap">
+            <div class="panel-headline-row">
+              <span class="panel-headline-text">全站综合正确率</span>
+              <span class="admin-pill-tag">达标率 94.2%</span>
+            </div>
+
+            <div class="gauge-display-cluster">
+              <svg class="gauge-svg-circle" width="150" height="150" viewBox="0 0 160 160">
+                <circle class="gauge-ring-bg" cx="80" cy="80" r="70" />
+                <circle class="gauge-ring-val" cx="80" cy="80" r="70" />
+              </svg>
+
+              <div class="gauge-label-inner">
+                <span class="gauge-hero-val">83.5</span>
+                <span class="gauge-hero-unit">% 正确率</span>
+              </div>
+            </div>
+
+            <div class="gauge-legend-footer">
+              <div class="gauge-legend-item">
+                <div class="legend-bullet" style="background: var(--primary-600);"></div>
+                <span>已答正确: 1,523 题</span>
+              </div>
+              <div class="gauge-legend-item">
+                <div class="legend-bullet" style="background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);"></div>
+                <span>待巩固: 301 题</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：近 30 天双色平滑面积图 -->
+          <div class="card-panel-wrap">
+            <div class="panel-headline-row">
+              <div>
+                <span class="panel-headline-text">近 30 天注册与答题趋势</span>
+              </div>
+              <div class="chart-legend-top">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <div class="legend-bullet" style="background: var(--primary-600);"></div>
+                  <span>新增注册</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <div class="legend-bullet" style="background: var(--accent-500);"></div>
+                  <span>答题提交</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-container-inner">
+              <svg width="100%" height="100%" viewBox="0 0 680 180" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="gold-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--accent-500)" stop-opacity="0.3"/>
+                    <stop offset="100%" stop-color="var(--accent-500)" stop-opacity="0.0"/>
+                  </linearGradient>
+                  <linearGradient id="teal-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--primary-600)" stop-opacity="0.25"/>
+                    <stop offset="100%" stop-color="var(--primary-600)" stop-opacity="0.0"/>
+                  </linearGradient>
+                </defs>
+
+                <line x1="0" y1="30" x2="680" y2="30" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+                <line x1="0" y1="80" x2="680" y2="80" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+                <line x1="0" y1="130" x2="680" y2="130" stroke="var(--border-subtle)" stroke-dasharray="4"/>
+
+                <!-- 答题次数 (金黄色升腾面积图) -->
+                <path d="M 20 160 Q 180 120 340 90 T 520 50 T 660 20 L 660 170 L 20 170 Z" fill="url(#gold-fill)"/>
+                <path d="M 20 160 Q 180 120 340 90 T 520 50 T 660 20" fill="none" stroke="var(--accent-500)" stroke-width="2.5" stroke-linecap="round"/>
+
+                <!-- 新增注册 (青碧色平稳折线) -->
+                <path d="M 20 150 Q 180 145 340 140 T 520 135 T 660 130 L 660 170 L 20 170 Z" fill="url(#teal-fill)"/>
+                <path d="M 20 150 Q 180 145 340 140 T 520 135 T 660 130" fill="none" stroke="var(--primary-600)" stroke-width="2" stroke-linecap="round"/>
+
+                <circle cx="660" cy="20" r="4" fill="var(--accent-500)" stroke="#FFF" stroke-width="2"/>
+                <circle cx="660" cy="130" r="4" fill="var(--primary-600)" stroke="#FFF" stroke-width="2"/>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 底排：365天刷题沉浸热力图 -->
+        <div class="card-panel-wrap heatmap-panel">
+          <div class="panel-headline-row">
+            <span class="panel-headline-text">学员刷题连续打卡热力图</span>
+            <span style="font-size: 11px; color: var(--text-dim);">近 365 天累计记录</span>
+          </div>
+
+          <div class="heatmap-cells-scroll">
+            <div class="heat-cell-col"><div class="heat-square heat-l1"></div><div class="heat-square heat-l2"></div><div class="heat-square heat-l4"></div><div class="heat-square"></div><div class="heat-square heat-l1"></div></div>
+            <div class="heat-cell-col"><div class="heat-square"></div><div class="heat-square heat-l3"></div><div class="heat-square heat-l2"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l3"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l2"></div><div class="heat-square heat-l4"></div><div class="heat-square"></div><div class="heat-square heat-l1"></div><div class="heat-square heat-l2"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l3"></div><div class="heat-square heat-l1"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l3"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l2"></div><div class="heat-square"></div><div class="heat-square heat-l1"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l1"></div><div class="heat-square heat-l2"></div><div class="heat-square heat-l3"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l3"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l2"></div><div class="heat-square heat-l1"></div><div class="heat-square heat-l3"></div><div class="heat-square heat-l2"></div><div class="heat-square heat-l1"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l4"></div><div class="heat-square heat-l3"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div></div>
+            <div class="heat-cell-col"><div class="heat-square heat-l2"></div><div class="heat-square heat-l2"></div><div class="heat-square heat-l3"></div><div class="heat-square heat-l4"></div><div class="heat-square heat-l4"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==========================================
+           视窗 2：沉浸式做题工作台 (一屏免滚动 100% 完整可视优化)
+           ========================================== -->
+      <div id="pagePractice" class="view-page">
+        <!-- 顶置 HUD 状态条 -->
+        <div class="exam-hud-bar">
+          <div style="display: flex; align-items: center;">
+            <button class="hud-back-btn" onclick="switchNavPage('subjects')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+              <span>退出查看</span>
+            </button>
+            <span class="hud-exam-title">计算机网络与信息安全 · 网络层核心专项练习</span>
+          </div>
+
+          <div class="hud-center-progress">
+            <div class="hud-progress-track">
+              <div class="hud-progress-meter-fill"></div>
+            </div>
+            <span class="hud-progress-digits">第 9 / 20 题</span>
+          </div>
+
+          <div class="hud-actions-right">
+            <div class="hud-timer-badge">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>00:14:38</span>
+            </div>
+            <button class="hud-submit-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              交卷核对
+            </button>
+          </div>
+        </div>
+
+        <!-- 答题双栏工作区 -->
+        <div class="practice-grid-split">
+          
+          <!-- 左侧：题目卡片主体 (一屏零滚动，A B C D 与底栏全部完整显示) -->
+          <div class="question-panel-main">
+            <div class="question-headline-meta">
+              <div class="q-badge-group">
+                <span class="q-badge-pill q-type">单项选择题</span>
+                <span class="q-badge-pill q-idx">第 9 题</span>
+                <span style="font-size: 11px; color: var(--text-muted);">难度: 4.0 / 5.0 · 3分</span>
+              </div>
+
+              <button class="btn-flag-review" id="btnFlag" onclick="toggleFlagReview()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+                <span id="txtFlag">标记复查</span>
+              </button>
+            </div>
+
+            <div class="question-text-stem">
+              在基于距离-向量路由协议（如 RIP）的网络拓扑中，当某条链路断开时，可能发生相邻路由器之间互相学习虚假距离而导致度量值无限累加的现象。这种现象通常被称为：
+            </div>
+
+            <div class="question-code-topology">
+              <span>拓扑场景: Router-A [Metric=1] ↔ Router-B [Metric=2] (Link断开触发)</span>
+              <span style="color: var(--accent-500); font-size: 11px; font-weight: 600;">核心考点：Count-to-Infinity 陷阱</span>
+            </div>
+
+            <!-- 4 个大点击热区选项卡片 (单选即无感自动云端保存，支持快捷键 1-4) -->
+            <div class="options-group-list">
+              <div class="option-card-row is-selected" onclick="selectCardOption(this, 'A')">
+                <div class="option-key-circle">A</div>
+                <div class="option-title-content">路由环路与计数到无穷大（Count-to-Infinity）问题</div>
+                <span class="option-synced-pill">✓ 已自动保存</span>
+                <span class="option-kbd-badge">1</span>
+              </div>
+
+              <div class="option-card-row" onclick="selectCardOption(this, 'B')">
+                <div class="option-key-circle">B</div>
+                <div class="option-title-content">广播风暴与 ARP 缓存中毒</div>
+                <span class="option-synced-pill">✓ 已自动保存</span>
+                <span class="option-kbd-badge">2</span>
+              </div>
+
+              <div class="option-card-row" onclick="selectCardOption(this, 'C')">
+                <div class="option-key-circle">C</div>
+                <div class="option-title-content">链路状态数据库失步震荡与拓扑分区</div>
+                <span class="option-synced-pill">✓ 已自动保存</span>
+                <span class="option-kbd-badge">3</span>
+              </div>
+
+              <div class="option-card-row" onclick="selectCardOption(this, 'D')">
+                <div class="option-key-circle">D</div>
+                <div class="option-title-content">TCP 拥塞窗口收缩与慢开始重传机制</div>
+                <span class="option-synced-pill">✓ 已自动保存</span>
+                <span class="option-kbd-badge">4</span>
+              </div>
+            </div>
+
+            <!-- 底部导航条 -->
+            <div class="question-footer-nav">
+              <button class="ai-copilot-btn" onclick="openAiThought()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.3 2.1 6.1 5 7.3V20a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2.7c2.9-1.2 5-4 5-7.3a8 8 0 0 0-8-8Z"/></svg>
+                <span>✨ 呼叫 AI 助教深入推导本题思路</span>
+              </button>
+
+              <div class="nav-arrow-btns">
+                <button class="btn-step-arrow">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+                  上一题
+                </button>
+                <button class="btn-step-arrow" style="background: var(--primary-600); border-color: var(--primary-600); color: #FFF;">
+                  下一题
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：双模多功能浮窗 (答题卡 / AI 思维链) -->
+          <div class="exam-side-column">
+            <div class="side-floating-card">
+              
+              <div class="side-tab-toggle">
+                <button class="tab-toggle-pill active" id="tabPalette" onclick="toggleSideMode('palette')">
+                  答题卡 (20题)
+                </button>
+                <button class="tab-toggle-pill" id="tabAi" onclick="toggleSideMode('ai')">
+                  ✨ AI 思维链
+                </button>
+              </div>
+
+              <!-- 状态 1: 所见即所得的答题卡 (图例严格匹配实物) -->
+              <div id="viewPalette">
+                <div class="palette-legend-grid">
+                  <div class="legend-status-row"><div class="legend-box-marker marker-saved"></div> 已作答</div>
+                  <div class="legend-status-row"><div class="legend-box-marker marker-unanswered"></div> 未作答</div>
+                  <div class="legend-status-row"><div class="legend-box-marker marker-flagged"></div> 标记题</div>
+                  <div class="legend-status-row"><div class="legend-box-marker marker-current"></div> 当前题</div>
+                </div>
+
+                <div class="palette-nodes-matrix">
+                  <div class="node-cell-btn node-saved">1</div>
+                  <div class="node-cell-btn node-saved">2</div>
+                  <div class="node-cell-btn node-saved">3</div>
+                  <div class="node-cell-btn node-saved node-flagged">4</div>
+                  <div class="node-cell-btn node-saved">5</div>
+                  <div class="node-cell-btn node-saved">6</div>
+                  <div class="node-cell-btn node-saved">7</div>
+                  <div class="node-cell-btn node-saved">8</div>
+                  <div class="node-cell-btn node-saved node-current">9</div>
+                  <div class="node-cell-btn">10</div>
+                  <div class="node-cell-btn">11</div>
+                  <div class="node-cell-btn">12</div>
+                  <div class="node-cell-btn">13</div>
+                  <div class="node-cell-btn">14</div>
+                  <div class="node-cell-btn">15</div>
+                  <div class="node-cell-btn">16</div>
+                  <div class="node-cell-btn">17</div>
+                  <div class="node-cell-btn">18</div>
+                  <div class="node-cell-btn">19</div>
+                  <div class="node-cell-btn">20</div>
+                </div>
+              </div>
+
+              <!-- 状态 2: AI 思维链解析 -->
+              <div id="viewAi" style="display: none;">
+                <div class="ai-thought-box">
+                  <div class="thought-step-card">
+                    <div class="thought-step-tag">1. 核心考点剖析</div>
+                    <p>距离-向量路由算法（Bellman-Ford）收敛缓慢，“坏消息传得慢”容易导致两台相邻路由器相互错误信任更新，即经典的 <strong>Count-to-Infinity</strong>。</p>
+                  </div>
+                  <div class="thought-step-card">
+                    <div class="thought-step-tag">2. 抑制与解决机制</div>
+                    <p>常用 <strong>水平分割（Split Horizon）</strong> 和 <strong>毒性逆转（Poison Reverse）</strong> 机制，并将最大跳数限制为 15（16即不可达）。</p>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-dim); margin-top: 6px;">
+                    教材溯源：《计算机网络》第 4 章 · 网络层路由机制
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ==========================================
+           视窗 3：学科中心 (Subject Hub)
+           ========================================== -->
+      <div id="pageSubjects" class="view-page">
+        <div class="dashboard-top-row">
+          <div class="page-main-heading">学科中心与知识图谱全览</div>
+          <span style="font-size: 12px; color: var(--text-muted);">共 3 个核心学科 · 38 套权威模拟题</span>
+        </div>
+
+        <div class="subject-cards-stack">
+          
+          <div class="subject-card-item" onclick="switchNavPage('practice')">
+            <div class="subject-banner-cover">
+              <span class="subject-badge-pill">工科核心</span>
+              <div class="subject-name-h3">计算机网络与信息安全</div>
+            </div>
+            <div class="subject-info-body">
+              <div class="subject-row-stat">
+                <span>总题数</span>
+                <span class="stat-strong">260 题</span>
+              </div>
+              <div class="subject-row-stat">
+                <span>综合掌握度</span>
+                <span class="stat-strong" style="color: var(--primary-600);">86.4%</span>
+              </div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 86.4%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="subject-card-item">
+            <div class="subject-banner-cover" style="background: linear-gradient(135deg, #102438, #1E5080);">
+              <span class="subject-badge-pill">考研公共课</span>
+              <div class="subject-name-h3">高等数学（理工类强化）</div>
+            </div>
+            <div class="subject-info-body">
+              <div class="subject-row-stat">
+                <span>总题数</span>
+                <span class="stat-strong">412 题</span>
+              </div>
+              <div class="subject-row-stat">
+                <span>综合掌握度</span>
+                <span class="stat-strong" style="color: var(--accent-500);">72.8%</span>
+              </div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 72.8%; background: var(--accent-500);"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="subject-card-item">
+            <div class="subject-banner-cover" style="background: linear-gradient(135deg, #1E1228, #5A2E7A);">
+              <span class="subject-badge-pill">算法专项</span>
+              <div class="subject-name-h3">数据结构与算法分析</div>
+            </div>
+            <div class="subject-info-body">
+              <div class="subject-row-stat">
+                <span>总题数</span>
+                <span class="stat-strong">320 题</span>
+              </div>
+              <div class="subject-row-stat">
+                <span>综合掌握度</span>
+                <span class="stat-strong" style="color: var(--success-500);">91.2%</span>
+              </div>
+              <div class="metric-track-scale">
+                <div class="metric-track-fill" style="width: 91.2%; background: var(--success-500);"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script>
+  // 页面导航切换与严格状态联动
+  function switchNavPage(pageId) {
+    document.querySelectorAll('.view-page').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.top-nav-link').forEach(el => el.classList.remove('active'));
+
+    if (pageId === 'dashboard') {
+      document.getElementById('pageDashboard').classList.add('active');
+      document.getElementById('sideItemDashboard').classList.add('active');
+      document.getElementById('topNavDashboard').classList.add('active');
+    } else if (pageId === 'practice') {
+      document.getElementById('pagePractice').classList.add('active');
+      document.getElementById('sideItemPractice').classList.add('active');
+      document.getElementById('topNavPractice').classList.add('active');
+    } else if (pageId === 'subjects') {
+      document.getElementById('pageSubjects').classList.add('active');
+      document.getElementById('sideItemSubjects').classList.add('active');
+      document.getElementById('topNavSubjects').classList.add('active');
+    }
+  }
+
+  // 明暗主题切换
+  let isDarkMode = true;
+  function toggleAppTheme() {
+    isDarkMode = !isDarkMode;
+    document.documentElement.className = isDarkMode ? 'dark' : 'light';
+  }
+
+  // 选项点击即静默保存
+  function selectCardOption(el, letter) {
+    document.querySelectorAll('.option-card-row').forEach(c => c.classList.remove('is-selected'));
+    el.classList.add('is-selected');
+  }
+
+  // 标记复查切换
+  let isFlagged = false;
+  function toggleFlagReview() {
+    isFlagged = !isFlagged;
+    const btn = document.getElementById('btnFlag');
+    const txt = document.getElementById('txtFlag');
+    if (isFlagged) {
+      btn.classList.add('is-flagged');
+      txt.innerText = '已标记';
+    } else {
+      btn.classList.remove('is-flagged');
+      txt.innerText = '标记复查';
+    }
+  }
+
+  // 侧栏双模切换 (答题卡 / AI)
+  function toggleSideMode(mode) {
+    const tabPal = document.getElementById('tabPalette');
+    const tabAi = document.getElementById('tabAi');
+    const viewPal = document.getElementById('viewPalette');
+    const viewAi = document.getElementById('viewAi');
+
+    if (mode === 'palette') {
+      tabPal.classList.add('active');
+      tabAi.classList.remove('active');
+      viewPal.style.display = 'block';
+      viewAi.style.display = 'none';
+    } else {
+      tabAi.classList.add('active');
+      tabPal.classList.remove('active');
+      viewPal.style.display = 'none';
+      viewAi.style.display = 'block';
+    }
+  }
+
+  function openAiThought() {
+    toggleSideMode('ai');
+  }
+
+  // 键盘快捷键 1-4
+  window.addEventListener('keydown', (e) => {
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      const idx = parseInt(e.key) - 1;
+      const cards = document.querySelectorAll('.option-card-row');
+      if (cards[idx]) {
+        cards[idx].click();
+      }
+    }
+  });
+</script>
+</body>
+</html>

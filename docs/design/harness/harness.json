@@ -1,0 +1,43 @@
+{
+  "_readme": "共享 harness 的默认配置。版本专属的东西（额外断言、交互回归）不要写在这里，写 checks/<版本>.mjs。",
+  "playwrightRequireFrom": "frontend/package.json",
+  "chrome": {
+    "executablePath": "/opt/google/chrome/chrome",
+    "args": ["--no-sandbox", "--disable-dev-shm-usage"]
+  },
+  "urlTemplate": "/index.html?capture=1&screen={screen}#{screen}",
+  "viewports": [
+    [1024, 768],
+    [1440, 900],
+    [1920, 1080],
+    [1280, 640]
+  ],
+  "screenshotSkipHeights": [640],
+  "screens": ["security", "preference", "categories", "edit"],
+  "checksFrom": {
+    "v7": "v6"
+  },
+  "menuLabels": {
+    "security": "账号与安全",
+    "preference": "偏好设置",
+    "categories": "分类管理",
+    "edit": "分类管理"
+  },
+  "selectors": {
+    "screen": ".screen:not([hidden])",
+    "side": ".side",
+    "header": ".topbar",
+    "workspace": ".workbench",
+    "panes": ".directory-pane,.detail-pane",
+    "menuActive": ".side a.on"
+  },
+  "invariants": {
+    "noHorizontalOverflow": true,
+    "joinedChrome": true,
+    "workspaceIsNotCard": true,
+    "sidebarHeightMatches": true,
+    "equalPanes": true,
+    "offscreenInteractive": true,
+    "noUndefinedVars": true
+  }
+}

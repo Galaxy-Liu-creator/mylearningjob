@@ -1,0 +1,70 @@
+{
+  "classes": 15,
+  "tests": 113,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "suites": [
+    {
+      "name": "com.example.learning.user.service.SliderRegistrationIntegrationTest",
+      "tests": 10
+    },
+    {
+      "name": "com.example.learning.user.service.sender.SmtpCodeSenderTest",
+      "tests": 3
+    },
+    {
+      "name": "com.example.learning.user.service.EmailRegistrationIntegrationTest",
+      "tests": 11
+    },
+    {
+      "name": "com.example.learning.user.service.VerifyCodeServiceTest",
+      "tests": 8
+    },
+    {
+      "name": "com.example.learning.config.FlywayMigrationIntegrationTest",
+      "tests": 4
+    },
+    {
+      "name": "com.example.learning.user.service.AliyunPnvsClientTest",
+      "tests": 3
+    },
+    {
+      "name": "com.example.learning.user.service.AuthServiceTest",
+      "tests": 14
+    },
+    {
+      "name": "com.example.learning.user.service.PasswordResetServiceTest",
+      "tests": 8
+    },
+    {
+      "name": "com.example.learning.user.service.SliderCaptchaServiceTest",
+      "tests": 1
+    },
+    {
+      "name": "com.example.learning.config.DotenvEnvironmentPostProcessorTest",
+      "tests": 1
+    },
+    {
+      "name": "com.example.learning.user.service.UserServiceTest",
+      "tests": 14
+    },
+    {
+      "name": "com.example.learning.user.service.PhoneRegistrationIntegrationTest",
+      "tests": 9
+    },
+    {
+      "name": "com.example.learning.user.service.RegistrationCodeStoreTest",
+      "tests": 2
+    },
+    {
+      "name": "com.example.learning.security.http.SecurityHttpContractTest",
+      "tests": 20
+    },
+    {
+      "name": "com.example.learning.security.SecurityRateLimiterTest",
+      "tests": 5
+    }
+  ],
+  "jar_sha256": "2d3c6ab8afa1e9acae1a36a85bea51acf933ed075b0026e7eaae6e7b6a5467fd"
+}

@@ -1,0 +1,8 @@
+{
+  "observed_at_utc": "2026-11-01T14:55:15.333386+00:00",
+  "runtime_jar_matches_tested_artifact": true,
+  "backend_startup_error_records": 0,
+  "public_asset_count": 135,
+  "new_migration": false,
+  "schema_version": "14.8"
+}

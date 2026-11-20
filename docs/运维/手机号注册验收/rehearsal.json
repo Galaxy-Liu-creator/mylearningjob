@@ -1,0 +1,8 @@
+{
+  "backup_restored": true,
+  "from": "14.8",
+  "to": "14.9",
+  "existing_table_counts_preserved": true,
+  "new_registration_rows": 0,
+  "candidate_readiness": true
+}

@@ -1,30 +1,320 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { ArrowRight, BookOpen, Bot, ChartNoAxesCombined, CircleCheck, Layers3, NotebookPen, RefreshCw, Sparkles } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { Bot, ChevronLeft, ChevronRight, FolderUp, History, PenLine, RefreshCw } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
-import { getSubjects } from '@/api/subject'
-import HeroJourneyArt from '@/components/HeroJourneyArt.vue'
+import { usePreferenceStore } from '@/stores/preference'
+import { getSubjects, type SubjectVO } from '@/api/subject'
+import { resolveSubjectVisual } from '@/utils/subjectVisual'
 
-const router = useRouter()
+interface ShowcaseSlide {
+  key: 'overview' | 'practice' | 'review' | 'preview' | 'assistant'
+  tab: string
+  title: string
+  desc: string
+  alt: string
+}
+
+const AUTO_ADVANCE_MS = 2000
+
+const SLIDES: readonly ShowcaseSlide[] = [
+  {
+    key: 'overview',
+    tab: '学习总览',
+    title: '学习总览 · 366 天学习轨迹与每日目标',
+    desc: '累计答题、正确率、连续打卡、学习月历与 7/30 天活跃走势一览无余。',
+    alt: '精英学院学习总览工作区：含四项统计卡片、学习月历每日题量、今日目标进度环与活动走势图',
+  },
+  {
+    key: 'practice',
+    tab: '套题练习',
+    title: '套题与随机练习 · 即时判题与答题卡',
+    desc: '单选、多选、判断与简答全覆盖，交卷或单题提交后即时判定并展开题目解析。',
+    alt: '精英学院套题练习工作区：含倒计时、题目批改反馈、题目解析及右侧实时答题卡',
+  },
+  {
+    key: 'review',
+    tab: '错题复习',
+    title: 'SM-2 今日复习 · 四档记忆反馈调度',
+    desc: '按遗忘曲线推送待巩固题目，作答后依据重来、困难、良好、简单四档动态排期。',
+    alt: '精英学院 SM-2 错题复习工作区：含多选题提交批改反馈与四档掌握程度评分按钮',
+  },
+  {
+    key: 'preview',
+    tab: '资料入库',
+    title: 'AI 资料入库 · 结构化预览与校核发布',
+    desc: '上传 PDF 或 Word 自动提取知识板块与结构化试题，核对难易度与知识点后发布。',
+    alt: '精英学院 AI 资料入库预览工作区：含章节知识点标签与结构化试题校对列表',
+  },
+  {
+    key: 'assistant',
+    tab: 'AI 助教',
+    title: 'AI 学科助教 · 基于讲义溯源的流式问答',
+    desc: '保留历史对话会话，AI 回答自动关联本学科已发布讲义片段并附带编号引用溯源。',
+    alt: '精英学院 AI 学科助教工作区：含左侧历史会话栏、引用讲义溯源标签与多轮答疑对话',
+  },
+]
+
+const CORE_CARDS = [
+  {
+    key: 'import',
+    icon: FolderUp,
+    title: 'AI 资料入库',
+    desc: '上传 PDF / Word / TXT 文档，经安全查杀与后台抽取，预览校核后发布为知识板块或套题。',
+    meta: '支持后台历史追踪',
+    action: '上传资料 →',
+    to: '/import/upload',
+    slideIndex: 3,
+    delay: '0ms',
+  },
+  {
+    key: 'practice',
+    icon: PenLine,
+    title: '套题与随机练习',
+    desc: '整套模考与按题型配比随机抽题并行，覆盖单选、多选、判断与简答，配备答题卡与 AI 逐题解析。',
+    meta: '自动判分与草稿暂存',
+    action: '浏览题库 →',
+    to: '/subjects',
+    slideIndex: 1,
+    delay: '60ms',
+  },
+  {
+    key: 'review',
+    icon: History,
+    title: 'SM-2 错题复习',
+    desc: '错题按套题自动归档区分「待攻克 / 已解决」，依据遗忘曲线每日推送待复习队列并动态排期。',
+    meta: '四档记忆反馈调节',
+    action: '今日复习 →',
+    to: '/study/review',
+    slideIndex: 2,
+    delay: '120ms',
+  },
+  {
+    key: 'assistant',
+    icon: Bot,
+    title: 'AI 助教与学情档案',
+    desc: '学科内引用知识块流式问答，沉淀 366 天横向学习热力图与双轴正确率曲线，支持导出 HTML 报告。',
+    meta: '支持离线报告存档',
+    action: '进入总览 →',
+    to: '/study/dashboard',
+    slideIndex: 4,
+    delay: '180ms',
+  },
+] as const
+
 const userStore = useUserStore()
-const subjects = ref<Awaited<ReturnType<typeof getSubjects>>>([])
-const contentState = ref<'loading' | 'ready' | 'error'>('loading')
-const enabledSubjects = computed(() => subjects.value.filter(subject => subject.status === 1))
-const featured = computed(() => enabledSubjects.value
-  .filter(subject => (subject.questionCount ?? 0) > 0 || (subject.resourceCount ?? 0) > 0)
-  .sort((a, b) => (b.questionCount ?? 0) - (a.questionCount ?? 0))
-  .slice(0, 3))
-const questionCount = computed(() => enabledSubjects.value.reduce((sum, subject) => sum + (subject.questionCount ?? 0), 0))
-const resourceCount = computed(() => enabledSubjects.value.reduce((sum, subject) => sum + (subject.resourceCount ?? 0), 0))
-const tutorPath = computed(() => featured.value[0] ? `/subjects/${featured.value[0].id}/assistant` : '/subjects')
-const learningFeatures = computed(() => [
-  { icon: NotebookPen, index: '01', label: 'QUESTION BANK', title: '结构化题库', text: '按学科与章节组织知识，结合答案解析与针对性练习，把重点学得更扎实。', action: '探索题库资源', to: '/subjects' },
-  { icon: Bot, index: '02', label: 'AI TUTOR', title: 'AI 助教', text: '在学习中随时提问，梳理知识要点、拆解解题思路，让每一次探索都有回应。', action: '体验 AI 助教', to: tutorPath.value },
-  { icon: ChartNoAxesCombined, index: '03', label: 'PROGRESS', title: '复习与进步', text: '记录你的学习轨迹，整理错题、回顾练习，在持续积累中看见自己的成长。', action: '查看学习总览', to: '/study/dashboard' },
-])
+const preferenceStore = usePreferenceStore()
 
-async function loadSubjects() {
+const landingRef = ref<HTMLElement | null>(null)
+const carouselShellRef = ref<HTMLElement | null>(null)
+
+const subjects = ref<SubjectVO[]>([])
+const contentState = ref<'loading' | 'ready' | 'error'>('loading')
+
+const enabledSubjects = computed(() =>
+  subjects.value
+    .filter((subject) => subject.status === 1)
+    .sort((a, b) => {
+      const aHas = (a.questionCount ?? 0) + (a.resourceCount ?? 0) > 0 ? 1 : 0
+      const bHas = (b.questionCount ?? 0) + (b.resourceCount ?? 0) > 0 ? 1 : 0
+      if (aHas !== bHas) return bHas - aHas
+      return (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id
+    }),
+)
+const featured = computed(() => enabledSubjects.value.slice(0, 4))
+
+// ---------- 多幕实景工作区轮播 ----------
+const activeIndex = ref(0)
+const progressKey = ref(0)
+const skipTransition = ref<boolean[]>(SLIDES.map(() => false))
+const isHovering = ref(false)
+const hasFocusVisible = ref(false)
+const isDocumentHidden = ref(typeof document !== 'undefined' ? document.hidden : false)
+const isCarouselInView = ref(true)
+const reducedMotion = ref(
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false,
+)
+
+let autoTimer: number | null = null
+let carouselObserver: IntersectionObserver | null = null
+let revealObserver: IntersectionObserver | null = null
+let motionMediaQuery: MediaQueryList | null = null
+const hasMotion = ref(false)
+
+const isCarouselPaused = computed(
+  () =>
+    reducedMotion.value ||
+    isDocumentHidden.value ||
+    isHovering.value ||
+    hasFocusVisible.value ||
+    !isCarouselInView.value,
+)
+
+const activeSlide = computed(() => SLIDES[activeIndex.value])
+
+function slideImageSrc(slide: ShowcaseSlide): string {
+  return `/showcase/${slide.key}-${preferenceStore.effectiveDark ? 'dark' : 'light'}.jpg`
+}
+
+function getRelPos(idx: number, baseIndex = activeIndex.value): number {
+  const total = SLIDES.length
+  let diff = (idx - baseIndex + total) % total
+  if (diff > total / 2) diff -= total
+  return diff
+}
+
+function slideClassName(idx: number): string[] {
+  const diff = getRelPos(idx)
+  const posClass =
+    diff === 0
+      ? 'is-center'
+      : diff === -1
+        ? 'is-prev'
+        : diff === 1
+          ? 'is-next'
+          : diff < -1
+            ? 'is-far-left'
+            : 'is-far-right'
+  return skipTransition.value[idx] ? [posClass, 'is-no-anim'] : [posClass]
+}
+
+function isPeekSlide(idx: number): boolean {
+  const diff = getRelPos(idx)
+  return diff === -1 || diff === 1
+}
+
+function peekBadgeText(idx: number): string {
+  const diff = getRelPos(idx)
+  if (diff === -1) return `← ${SLIDES[idx].tab}`
+  if (diff === 1) return `${SLIDES[idx].tab} →`
+  return ''
+}
+
+function slideAriaLabel(idx: number): string | undefined {
+  const diff = getRelPos(idx)
+  if (diff === -1) return `点击切换上一张：${SLIDES[idx].title}`
+  if (diff === 1) return `点击切换下一张：${SLIDES[idx].title}`
+  return undefined
+}
+
+async function setActiveSlide(nextIdx: number, userTriggered: boolean): Promise<void> {
+  const total = SLIDES.length
+  const prevBase = activeIndex.value
+  const target = (nextIdx + total) % total
+  if (target === prevBase) {
+    if (userTriggered) {
+      progressKey.value++
+      restartAutoTimer()
+    }
+    return
+  }
+
+  // 若隐藏侧从最左直接翻到最右（或反向），单帧关闭过渡以免从中央划过
+  const crossing = SLIDES.map((_, i) => {
+    const prevDiff = getRelPos(i, prevBase)
+    const nextDiff = getRelPos(i, target)
+    return (prevDiff < -1 && nextDiff > 1) || (prevDiff > 1 && nextDiff < -1)
+  })
+  skipTransition.value = crossing
+  activeIndex.value = target
+  progressKey.value++
+
+  if (crossing.some(Boolean)) {
+    await nextTick()
+    if (carouselShellRef.value) {
+      void carouselShellRef.value.offsetWidth
+    }
+    skipTransition.value = SLIDES.map(() => false)
+  }
+
+  if (userTriggered) restartAutoTimer()
+}
+
+function clearAutoTimer(): void {
+  if (autoTimer !== null) {
+    window.clearInterval(autoTimer)
+    autoTimer = null
+  }
+}
+
+function restartAutoTimer(): void {
+  clearAutoTimer()
+  if (!isCarouselPaused.value) {
+    autoTimer = window.setInterval(() => {
+      void setActiveSlide(activeIndex.value + 1, false)
+    }, AUTO_ADVANCE_MS)
+  }
+}
+
+function handleSlideClick(idx: number): void {
+  if (isPeekSlide(idx)) {
+    void setActiveSlide(idx, true)
+  }
+}
+
+function handleSlideKeydown(event: KeyboardEvent, idx: number): void {
+  if ((event.key === 'Enter' || event.key === ' ') && isPeekSlide(idx)) {
+    event.preventDefault()
+    void setActiveSlide(idx, true)
+  }
+}
+
+function syncFocusState(): void {
+  hasFocusVisible.value = Boolean(carouselShellRef.value?.querySelector(':focus-visible'))
+}
+
+function handleFocusOut(): void {
+  window.setTimeout(() => {
+    syncFocusState()
+  }, 0)
+}
+
+function handleVisibilityChange(): void {
+  isDocumentHidden.value = document.hidden
+}
+
+function handleMotionChange(event: MediaQueryListEvent): void {
+  reducedMotion.value = event.matches
+  hasMotion.value = !event.matches
+}
+
+watch(isCarouselPaused, (paused) => {
+  if (paused) {
+    clearAutoTimer()
+  } else if (autoTimer === null) {
+    progressKey.value++
+    restartAutoTimer()
+  }
+})
+
+// ---------- 双向滚动渐出动效 ----------
+function observeReveals(): void {
+  const root = landingRef.value
+  if (!root || reducedMotion.value || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+    return
+  }
+  hasMotion.value = true
+  revealObserver?.disconnect()
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement
+        if (entry.isIntersecting) {
+          el.setAttribute('data-reveal', 'visible')
+        } else {
+          const aboveTop = entry.boundingClientRect.bottom < 80
+          el.setAttribute('data-reveal', aboveTop ? 'up-exit' : '')
+        }
+      }
+    },
+    { threshold: [0.08], rootMargin: '-24px 0px -36px 0px' },
+  )
+  root.querySelectorAll('[data-reveal]').forEach((el) => revealObserver?.observe(el))
+}
+
+async function loadSubjects(): Promise<void> {
   contentState.value = 'loading'
   try {
     subjects.value = await getSubjects()
@@ -33,129 +323,969 @@ async function loadSubjects() {
     contentState.value = 'error'
   }
 }
-onMounted(loadSubjects)
-function formatCount(value: number) { return contentState.value === 'ready' ? value.toLocaleString('zh-CN') : contentState.value === 'loading' ? '…' : '—' }
-function startJourney() { router.push(userStore.isLoggedIn ? '/subjects' : '/register') }
+
+watch([contentState, () => featured.value.length], async () => {
+  await nextTick()
+  observeReveals()
+})
+
+onMounted(() => {
+  void loadSubjects()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    motionMediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    reducedMotion.value = motionMediaQuery.matches
+    hasMotion.value = !motionMediaQuery.matches
+    motionMediaQuery.addEventListener('change', handleMotionChange)
+  }
+
+  if (typeof window !== 'undefined' && 'IntersectionObserver' in window && carouselShellRef.value) {
+    carouselObserver = new IntersectionObserver(
+      (entries) => {
+        isCarouselInView.value = Boolean(entries[0]?.isIntersecting)
+      },
+      { threshold: 0.25 },
+    )
+    carouselObserver.observe(carouselShellRef.value)
+  }
+
+  observeReveals()
+  restartAutoTimer()
+})
+
+onBeforeUnmount(() => {
+  clearAutoTimer()
+  carouselObserver?.disconnect()
+  revealObserver?.disconnect()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  motionMediaQuery?.removeEventListener('change', handleMotionChange)
+})
 </script>
 
 <template>
-  <div class="landing">
-    <section class="landing-hero" aria-labelledby="landing-title">
-      <HeroJourneyArt class="hero-art" />
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <p class="hero-eyebrow">LEARN <span>//</span> GROW <span>//</span> ACHIEVE</p>
-          <h1 id="landing-title" class="font-display">提升您的智慧，<br /><em>掌握您的未来</em></h1>
-          <p class="hero-description">精英学院致力于为学习者提供高质量的学科资源、智能化的学习工具与系统化的题库训练，帮助您在专业学习与考试中建立扎实的知识体系，稳步迈向更广阔的未来。</p>
-          <div class="hero-actions">
-            <button type="button" class="landing-button landing-button--primary" @click="startJourney"><Sparkles :size="22" :stroke-width="1.6" aria-hidden="true" />立即开始学习<ArrowRight :size="19" aria-hidden="true" /></button>
-            <RouterLink to="/subjects" class="landing-button landing-button--secondary"><BookOpen :size="22" :stroke-width="1.6" aria-hidden="true" />浏览题库</RouterLink>
+  <div ref="landingRef" class="landing" :class="{ 'has-motion': hasMotion }">
+    <!-- A. 居中克制 Hero + 5 幕实景工作区轮播 -->
+    <section id="top" class="hero-section" aria-labelledby="landing-title">
+      <div class="hero-copy">
+        <h1 id="landing-title" class="font-display">把学科讲义、题库与复习，收进一间安静书斋</h1>
+        <p class="hero-subtitle">上传资料自动拆解知识板块与练习套题，配合套题模考、错题归集与 SM-2 记忆复习。</p>
+
+        <div v-if="userStore.isLoggedIn" class="hero-ctas">
+          <RouterLink to="/study/dashboard" class="cta-primary">进入学习总览</RouterLink>
+          <RouterLink to="/import/upload" class="cta-secondary">上传资料入库</RouterLink>
+        </div>
+        <div v-else class="hero-ctas">
+          <RouterLink to="/register" class="cta-primary">免费注册并开始</RouterLink>
+          <RouterLink to="/subjects" class="cta-secondary">浏览公开学科</RouterLink>
+        </div>
+      </div>
+
+      <div id="showcase" class="showcase-wrap" data-reveal="visible">
+        <div
+          ref="carouselShellRef"
+          class="carousel-shell"
+          :class="{ 'is-paused': isCarouselPaused }"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="系统真实工作区多窗口展示"
+          @mouseenter="isHovering = true"
+          @mouseleave="isHovering = false"
+          @focusin="syncFocusState"
+          @focusout="handleFocusOut"
+        >
+          <div class="carousel-stage">
+            <div class="stage-fade is-left" aria-hidden="true" />
+            <div class="stage-fade is-right" aria-hidden="true" />
+            <div class="carousel-viewport">
+              <div class="carousel-spacer" aria-hidden="true" />
+              <figure
+                v-for="(slide, idx) in SLIDES"
+                :key="slide.key"
+                class="carousel-slide"
+                :class="slideClassName(idx)"
+                :tabindex="isPeekSlide(idx) ? 0 : -1"
+                :role="isPeekSlide(idx) ? 'button' : undefined"
+                :aria-label="slideAriaLabel(idx)"
+                @click="handleSlideClick(idx)"
+                @keydown="handleSlideKeydown($event, idx)"
+              >
+                <div class="slide-frame">
+                  <div class="slide-clip">
+                    <img
+                      class="slide-img"
+                      :src="slideImageSrc(slide)"
+                      :alt="slide.alt"
+                      width="1152"
+                      height="702"
+                      loading="eager"
+                    />
+                  </div>
+                </div>
+                <span v-if="isPeekSlide(idx)" class="slide-peek-badge" aria-hidden="true">
+                  {{ peekBadgeText(idx) }}
+                </span>
+              </figure>
+            </div>
           </div>
-          <ul class="hero-benefits" aria-label="学习特色">
-            <li><CircleCheck :size="19" aria-hidden="true" />学科体系题库</li>
-            <li><BookOpen :size="19" aria-hidden="true" />智能学习工具</li>
-            <li><ChartNoAxesCombined :size="19" aria-hidden="true" />清晰的学习进度</li>
-          </ul>
+
+          <div class="carousel-controls">
+            <div class="carousel-nav-row">
+              <button
+                type="button"
+                class="carousel-arrow"
+                aria-label="切换至上一张工作区窗口"
+                @click="setActiveSlide(activeIndex - 1, true)"
+              >
+                <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" />
+              </button>
+
+              <div class="carousel-pills" role="tablist" aria-label="工作区真实截图导航">
+                <button
+                  v-for="(slide, idx) in SLIDES"
+                  :key="slide.key"
+                  type="button"
+                  class="c-pill"
+                  :class="{ 'is-on': idx === activeIndex }"
+                  role="tab"
+                  :aria-selected="idx === activeIndex ? 'true' : 'false'"
+                  @click="setActiveSlide(idx, true)"
+                >
+                  <span>{{ slide.tab }}</span>
+                  <span v-if="idx === activeIndex" class="slide-progress-track" aria-hidden="true">
+                    <i
+                      :key="progressKey"
+                      class="slide-progress-fill"
+                      :class="{ 'is-ticking': !reducedMotion }"
+                      :style="{ '--slide-duration': AUTO_ADVANCE_MS + 'ms' }"
+                    />
+                  </span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="carousel-arrow"
+                aria-label="切换至下一张工作区窗口"
+                @click="setActiveSlide(activeIndex + 1, true)"
+              >
+                <ChevronRight :size="16" :stroke-width="2" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p class="carousel-caption" aria-live="polite">
+              <strong>{{ activeSlide.title }}</strong>
+              <span>{{ activeSlide.desc }}</span>
+            </p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="learning-features" aria-label="从学习到成长">
-      <article v-for="feature in learningFeatures" :key="feature.index" class="learning-feature">
-        <div class="feature-index"><span>{{ feature.index }}</span><i aria-hidden="true" /><small>{{ feature.label }}</small></div>
-        <div class="feature-content">
-          <span class="feature-icon"><component :is="feature.icon" :size="34" :stroke-width="1.65" aria-hidden="true" /></span>
-          <div class="feature-copy"><h2 class="font-display">{{ feature.title }}</h2><p>{{ feature.text }}</p><RouterLink :to="feature.to">{{ feature.action }}<ArrowRight :size="16" aria-hidden="true" /></RouterLink></div>
+    <!-- B. 四张独立浮动卡片 -->
+    <section id="core-cards" class="cards-section" aria-labelledby="core-cards-title">
+      <div class="landing-wrap">
+        <div class="sec-head" data-reveal>
+          <div>
+            <h2 id="core-cards-title" class="font-display">核心学习闭环</h2>
+            <p>围绕真实备考与自学流程设计的四项核心能力，轻量直达工作区。</p>
+          </div>
         </div>
-      </article>
-    </section>
 
-    <section class="learning-stats" aria-label="已开放的学习内容" :aria-busy="contentState === 'loading'">
-      <div class="learning-stat"><Layers3 :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(enabledSubjects.length) }}</strong><span>学科方向</span></div></div>
-      <div class="learning-stat"><NotebookPen :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(questionCount) }}</strong><span>题目储备</span></div></div>
-      <div class="learning-stat"><BookOpen :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="font-display">{{ formatCount(resourceCount) }}</strong><span>学习资源</span></div></div>
-      <div class="learning-stat"><RefreshCw :size="30" :stroke-width="1.6" aria-hidden="true" /><div><strong class="stat-word font-display">练习 · 复习</strong><span>让知识成为积累</span></div></div>
-    </section>
-
-    <section class="subject-preview" aria-labelledby="subject-preview-title">
-      <header class="subject-preview-heading"><div><h2 id="subject-preview-title" class="font-display">从一门学科，开启探索。</h2><p>循序渐进，让每一次学习都更进一步。</p></div><RouterLink to="/subjects">全部学科<ArrowRight :size="16" aria-hidden="true" /></RouterLink></header>
-      <p v-if="contentState === 'loading'" class="content-notice" role="status">正在整理学习内容…</p>
-      <div v-else-if="contentState === 'error'" class="content-notice content-notice--error" role="status"><p>暂时无法获取学科内容，请稍后重试。</p><button type="button" @click="loadSubjects"><RefreshCw :size="15" aria-hidden="true" />重新加载</button></div>
-      <div v-else-if="featured.length" class="subject-preview-grid">
-        <RouterLink v-for="(subject, index) in featured" :key="subject.id" :to="`/subjects/${subject.id}`" class="subject-preview-link">
-          <span class="subject-position">{{ String(index + 1).padStart(2, '0') }}</span><div><h3>{{ subject.name }}</h3><p>{{ subject.description?.trim() || '从知识理解到练习巩固，沿着自己的节奏深入学习。' }}</p><span class="subject-content-count">{{ subject.questionCount ?? 0 }} 道题目<span aria-hidden="true"> · </span>{{ subject.resourceCount ?? 0 }} 份资料</span></div><ArrowRight :size="20" aria-hidden="true" />
-        </RouterLink>
+        <div class="float-grid">
+          <RouterLink
+            v-for="card in CORE_CARDS"
+            :key="card.key"
+            :to="card.to"
+            class="float-card"
+            data-reveal
+            :style="{ '--reveal-delay': card.delay }"
+          >
+            <div>
+              <div class="card-title-row">
+                <component :is="card.icon" :size="20" :stroke-width="1.8" aria-hidden="true" />
+                <h3 class="font-display">{{ card.title }}</h3>
+              </div>
+              <p>{{ card.desc }}</p>
+            </div>
+            <div class="card-foot">
+              <span>{{ card.meta }}</span>
+              <span>{{ card.action }}</span>
+            </div>
+          </RouterLink>
+        </div>
       </div>
-      <p v-else class="content-notice">学习内容正在准备中，稍后再来看看。</p>
+    </section>
+
+    <!-- C. 开放学科馆藏（接入真实 /api/subjects 数据） -->
+    <section id="subjects" class="subjects-section" aria-labelledby="subjects-title">
+      <div class="landing-wrap">
+        <div class="sec-head" data-reveal>
+          <div>
+            <h2 id="subjects-title" class="font-display">开放学科馆藏</h2>
+            <p>进入学科即可浏览学习资源、套题题库与专属 AI 助教。</p>
+          </div>
+          <RouterLink to="/subjects" class="sec-link">全部学科 →</RouterLink>
+        </div>
+
+        <p v-if="contentState === 'loading'" class="content-notice" role="status">正在整理开放学科内容…</p>
+        <div v-else-if="contentState === 'error'" class="content-notice content-notice--error" role="status">
+          <p>暂时无法获取学科内容，请稍后重试。</p>
+          <button type="button" class="retry-btn" @click="loadSubjects">
+            <RefreshCw :size="15" aria-hidden="true" />
+            重新加载
+          </button>
+        </div>
+        <div v-else-if="featured.length" class="subj-grid">
+          <RouterLink
+            v-for="(subject, idx) in featured"
+            :key="subject.id"
+            :to="`/subjects/${subject.id}`"
+            class="subj-card"
+            data-reveal
+            :style="{ '--reveal-delay': `${idx * 60}ms` }"
+          >
+            <div class="subj-cover">
+              <img :src="resolveSubjectVisual(subject).coverUrl" :alt="subject.name" loading="lazy" />
+            </div>
+            <div class="subj-body">
+              <h3 class="font-display">{{ subject.name }}</h3>
+              <p>{{ subject.description?.trim() || '进入学科即可浏览学习资源、套题题库与专属 AI 助教。' }}</p>
+              <div class="subj-meta">
+                <span class="mono">{{ subject.questionSetCount ?? 0 }} 套 · {{ subject.questionCount ?? 0 }} 题</span>
+                <span>{{ subject.resourceCount ?? 0 }} 份资料</span>
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+        <p v-else class="content-notice">学科馆藏正在筹备中，请先前往学科中心查看。</p>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.landing { --text-500: #58716b; }
-html.dark .landing { --text-500: #89a19b; }
-.landing { background: var(--bg-surface); color: var(--text-900); }
-.landing-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 575px; background: #f6f9f8; }
-.hero-inner { position: relative; z-index: 2; max-width: 1440px; margin-inline: auto; padding: 48px clamp(40px, 7vw, 102px) 43px; pointer-events: none; }
-.hero-copy { width: 540px; max-width: 48%; pointer-events: auto; }
-.hero-eyebrow { margin-bottom: 21px; color: var(--primary-700); font: 600 11px/1.8 var(--font-mono); letter-spacing: .07em; }
-.hero-eyebrow span { margin-inline: 10px; }
-.hero-copy h1 { color: var(--text-900); font-size: clamp(42px, 4.85vw, 70px); line-height: 1.28; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; }
-.hero-copy h1 em { font-style: normal; color: var(--primary-700); }
-.hero-description { max-width: 515px; margin-top: 24px; color: var(--text-500); font-size: 16px; line-height: 1.9; text-wrap: pretty; }
-.hero-actions { display: flex; gap: 14px; margin-top: 32px; }
-.landing-button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; gap: 13px; padding: 13px 25px; border-radius: 8px; font-size: 17px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: background-color 180ms ease, transform 180ms ease; }
-.landing-button--primary { color: #fff; background: var(--primary-600); }
-.landing-button--primary:hover { background: var(--primary-700); transform: translateY(-2px); }
-.landing-button--secondary { color: var(--text-900); border: 1px solid var(--border-200); background: var(--bg-surface); }
-.landing-button--secondary:hover { background: var(--primary-50); border-color: var(--primary-600); }
-.hero-benefits { display: flex; gap: 26px; list-style: none; margin-top: 37px; color: var(--text-500); font-size: 12px; white-space: nowrap; }
-.hero-benefits li { display: inline-flex; align-items: center; gap: 9px; }
-.hero-benefits svg { color: var(--primary-600); }
-.hero-art { position: absolute; z-index: 1; bottom: 0; right: 0; width: min(62%, 940px); aspect-ratio: 1.5; }
-.learning-features { max-width: 1440px; margin-inline: auto; padding: 38px clamp(32px, 4.4vw, 64px) 35px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.learning-feature { padding: 0 32px 0 0; }
-.learning-feature + .learning-feature { padding-left: 38px; border-left: 1px solid var(--border-200); }
-.feature-index { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; color: var(--primary-600); font: 500 12px/1.5 var(--font-mono); }
-.feature-index > span { font-size: 14px; }
-.feature-index > i { height: 1px; width: 48px; background: #a5c4bc; }
-.feature-index small { color: var(--text-500); font-size: 11px; }
-.feature-content { display: flex; align-items: flex-start; gap: 25px; }
-.feature-icon { display: grid; place-items: center; width: 72px; height: 72px; flex-shrink: 0; color: var(--primary-600); background: var(--primary-50); border-radius: 50%; }
-.feature-copy h2 { margin: 2px 0 12px; font-size: 27px; line-height: 1.4; font-weight: 750; color: var(--text-900); }
-.feature-copy > p { color: var(--text-500); font-size: 13px; line-height: 1.8; text-wrap: pretty; }
-.feature-copy > a { display: inline-flex; align-items: center; gap: 12px; margin-top: 23px; color: var(--primary-700); font-size: 14px; font-weight: 650; text-decoration: none; }
-.feature-copy > a:hover, .subject-preview-heading > a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.learning-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1360px; margin: 0 auto 0; padding: 28px 0; border: 1px solid var(--border-200); border-radius: 13px; background: var(--bg-page); }
-.learning-stat { display: flex; align-items: center; justify-content: center; gap: 22px; padding-inline: 16px; color: var(--primary-600); }
-.learning-stat + .learning-stat { border-left: 1px solid var(--border-200); }
-.learning-stat > div { display: grid; gap: 3px; }
-.learning-stat strong { color: var(--text-900); font-size: 28px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
-.learning-stat strong.stat-word { font-size: 24px; }
-.learning-stat span { color: var(--text-500); font-size: 13px; }
-.subject-preview { max-width: 1360px; margin: 0 auto; padding: 56px 0 64px; }
-.subject-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-.subject-preview-heading h2 { font-size: 28px; line-height: 1.5; font-weight: 750; }
-.subject-preview-heading p { color: var(--text-500); font-size: 13px; margin-top: 8px; }
-.subject-preview-heading > a { display: inline-flex; align-items: center; gap: 9px; color: var(--primary-700); font-size: 14px; white-space: nowrap; }
-.subject-preview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--border-200); }
-.subject-preview-link { display: flex; align-items: flex-start; gap: 17px; padding: 25px 25px 25px 0; color: var(--text-900); text-decoration: none; }
-.subject-preview-link + .subject-preview-link { padding-left: 25px; border-left: 1px solid var(--border-200); }
-.subject-preview-link > svg { margin-left: auto; margin-top: 6px; color: var(--primary-600); flex-shrink: 0; }
-.subject-position { color: var(--primary-600); font: 500 12px/2 var(--font-mono); }
-.subject-preview-link h3 { margin-bottom: 9px; font-size: 17px; line-height: 1.6; }
-.subject-preview-link p { color: var(--text-500); font-size: 13px; line-height: 1.8; }
-.subject-content-count { display: block; margin-top: 16px; color: var(--primary-700); font-size: 12px; }
-.content-notice { padding: 25px 20px; color: var(--text-500); background: var(--bg-page); border-radius: 10px; font-size: 14px; }
-.content-notice--error { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.content-notice--error button { display: inline-flex; align-items: center; gap: 7px; color: var(--primary-600); font-size: 13px; min-height: 36px; }
-.landing :is(a, button):focus-visible { outline: 2px solid var(--primary-600); outline-offset: 5px; }
-html.dark .landing-hero { background: var(--bg-page); }
-html.dark .landing-button--primary { color: var(--ink-900); }
-@media (min-width: 1600px) { .hero-inner { padding-top: 66px; padding-bottom: 64px; } .landing-hero { min-height: 650px; } .hero-art { right: calc((100vw - 1600px) / 2); } }
-@media (max-width: 1450px) { .learning-stats, .subject-preview { margin-inline: 40px; } }
-@media (max-width: 1100px) { .hero-inner { padding-inline: 50px; } .hero-copy { max-width: 51%; } .hero-copy h1 { font-size: 49px; } .hero-description { font-size: 14px; } .landing-button { font-size: 15px; padding-inline: 18px; } .hero-benefits { gap: 15px; font-size: 11px; } .hero-art { width: 58%; } .learning-features { padding-inline: 36px; } .learning-feature { padding-right: 20px; } .learning-feature + .learning-feature { padding-left: 22px; } .feature-content { flex-direction: column; gap: 14px; } .feature-icon { width: 55px; height: 55px; } .feature-copy h2 { font-size: 25px; } .learning-stat { gap: 13px; } .learning-stat strong { font-size: 23px; } .learning-stat strong.stat-word { font-size: 20px; } }
-@media (max-width: 800px) { .landing-hero { min-height: 0; display: flex; flex-direction: column; } .hero-inner { order: 0; width: 100%; } .hero-art { order: 1; } .hero-inner { padding: 38px 24px 0; } .hero-copy { width: auto; max-width: 100%; } .hero-copy h1 { font-size: clamp(36px, 7.5vw, 57px); line-height: 1.3; } .hero-description { max-width: 520px; font-size: 15px; margin-top: 20px; } .hero-eyebrow { margin-bottom: 18px; font-size: 10px; } .hero-actions { gap: 12px; margin-top: 26px; } .landing-button { font-size: 15px; min-height: 51px; padding-inline: 19px; gap: 10px; } .hero-benefits { gap: 17px; margin-top: 26px; flex-wrap: wrap; } .hero-art { position: relative; width: 100%; height: auto; aspect-ratio: 1.5; margin-top: -4px; } .learning-features { grid-template-columns: 1fr; padding: 26px 24px 16px; } .learning-feature, .learning-feature + .learning-feature { padding: 25px 0; border-left: 0; border-top: 1px solid var(--border-200); } .learning-feature:first-child { border-top: 0; padding-top: 9px; } .feature-index { margin-bottom: 16px; } .feature-content { flex-direction: row; gap: 18px; } .feature-copy h2 { font-size: 25px; margin-top: 0; margin-bottom: 9px; } .feature-copy > a { margin-top: 15px; } .feature-copy > p { font-size: 14px; } .learning-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 24px; padding: 0 16px; } .learning-stat { padding: 22px 8px; justify-content: flex-start; gap: 14px; } .learning-stat:nth-child(3) { border-left: 0; } .learning-stat:nth-child(n+3) { border-top: 1px solid var(--border-200); } .learning-stat strong { font-size: 24px; } .learning-stat strong.stat-word { font-size: 20px; } .learning-stat span { font-size: 12px; } .learning-stat > svg { width: 25px; height: 25px; flex-shrink: 0; } .subject-preview { margin-inline: 24px; padding-block: 40px; } .subject-preview-heading h2 { font-size: 24px; } .subject-preview-heading { align-items: flex-start; } .subject-preview-grid { grid-template-columns: 1fr; } .subject-preview-link, .subject-preview-link + .subject-preview-link { padding: 22px 0; border-left: 0; } .subject-preview-link + .subject-preview-link { border-top: 1px solid var(--border-200); } .content-notice--error { align-items: flex-start; flex-direction: column; gap: 8px; } }
-@media (max-width: 380px) { .hero-inner { padding-inline: 20px; } .hero-copy h1 { font-size: 35px; } .landing-button { padding-inline: 14px; font-size: 14px; gap: 8px; } .hero-benefits { gap: 12px; font-size: 10px; } .hero-art { height: auto; } .learning-stats { margin-inline: 20px; } .subject-preview { margin-inline: 20px; } }
-@media (prefers-reduced-motion: reduce) { .landing-button { transition: none; } .landing-button--primary:hover { transform: none; } }
+.landing {
+  --ea-bg: #FFFFFF;
+  --ea-surface: #FFFFFF;
+  --ea-border: #E3ECE9;
+  --ea-border-soft: #EDF2F0;
+  --ea-text-900: #15211F;
+  --ea-text-700: #3D514D;
+  --ea-text-500: #556D68;
+  --ea-primary-700: #14554E;
+  --ea-primary-600: #19685F;
+  --ea-primary-100: #DCEBE8;
+  --ea-primary-50: #F0F6F4;
+  --ea-shadow-window: 0 4px 14px rgba(15, 23, 21, 0.04), 0 28px 64px -20px rgba(15, 23, 21, 0.14);
+  --ea-shadow-float: 0 2px 6px rgba(15, 23, 21, 0.03), 0 12px 26px -8px rgba(15, 23, 21, 0.10), 0 22px 40px -18px rgba(15, 23, 21, 0.08);
+  --ea-shadow-float-hover: 0 6px 14px rgba(15, 23, 21, 0.05), 0 20px 36px -10px rgba(15, 23, 21, 0.15), 0 30px 52px -18px rgba(15, 23, 21, 0.11);
+
+  width: 100%;
+  background-color: var(--ea-bg);
+  color: var(--ea-text-900);
+}
+
+html.dark .landing {
+  --ea-bg: #0B1917;
+  --ea-surface: #112420;
+  --ea-border: #25423C;
+  --ea-border-soft: #1D3530;
+  --ea-text-900: #ECF4F1;
+  --ea-text-700: #C4D5D1;
+  --ea-text-500: #90ABA5;
+  --ea-primary-700: #4CC0AE;
+  --ea-primary-600: #3BAE9C;
+  --ea-primary-100: #183A34;
+  --ea-primary-50: #132C27;
+  --ea-shadow-window: 0 8px 24px rgba(0, 0, 0, 0.35), 0 32px 72px -18px rgba(0, 0, 0, 0.65);
+  --ea-shadow-float: 0 4px 10px rgba(0, 0, 0, 0.25), 0 14px 28px -10px rgba(0, 0, 0, 0.55);
+  --ea-shadow-float-hover: 0 8px 16px rgba(0, 0, 0, 0.32), 0 22px 40px -10px rgba(0, 0, 0, 0.7);
+}
+
+.landing-wrap {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 32px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== 双向滚动渐出动效 ==================== */
+.landing.has-motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(22px) scale(0.988);
+  transition:
+    opacity 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 580ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.landing.has-motion [data-reveal="up-exit"] {
+  opacity: 0;
+  transform: translateY(-18px) scale(0.99);
+}
+
+.landing.has-motion [data-reveal="visible"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* ==================== A. Hero + 多幕实景工作区轮播 ==================== */
+.hero-section {
+  padding: 28px 0 16px;
+  text-align: center;
+}
+
+.hero-copy {
+  max-width: 820px;
+  padding: 0 32px;
+  margin-inline: auto;
+}
+
+.hero-copy h1 {
+  font-size: clamp(32px, 3vw, 44px);
+  line-height: 1.24;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ea-text-900);
+}
+
+.hero-subtitle {
+  margin: 14px auto 0;
+  max-width: 560px;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--ea-text-700);
+}
+
+.hero-ctas {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cta-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background-color: var(--ea-primary-600);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.cta-primary:hover {
+  background-color: var(--ea-primary-700);
+  transform: translateY(-1px);
+}
+
+html.dark .landing .cta-primary {
+  color: #071210;
+}
+
+.cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background-color: var(--ea-surface);
+  border: 1px solid var(--ea-border);
+  color: var(--ea-text-900);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.cta-secondary:hover {
+  border-color: var(--ea-primary-600);
+  background-color: var(--ea-primary-50);
+}
+
+.showcase-wrap {
+  max-width: 1520px;
+  width: 100%;
+  margin: 22px auto 0;
+}
+
+.carousel-shell {
+  position: relative;
+  width: 100%;
+}
+
+.carousel-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 10px 0 38px;
+}
+
+.stage-fade {
+  position: absolute;
+  top: 0;
+  bottom: 30px;
+  width: 88px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.stage-fade.is-left {
+  left: 0;
+  background: linear-gradient(90deg, var(--ea-bg) 8%, transparent 100%);
+}
+
+.stage-fade.is-right {
+  right: 0;
+  background: linear-gradient(270deg, var(--ea-bg) 8%, transparent 100%);
+}
+
+.carousel-viewport {
+  position: relative;
+  width: 100%;
+}
+
+.carousel-spacer {
+  width: min(860px, 68%);
+  aspect-ratio: 1152 / 702;
+  margin: 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.carousel-slide {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(860px, 68%);
+  aspect-ratio: 1152 / 702;
+  margin: 0;
+  transform: translateX(-50%) scale(0.76);
+  transform-origin: center center;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms ease;
+}
+
+.carousel-slide.is-no-anim {
+  transition: none !important;
+}
+
+.carousel-slide.is-center {
+  transform: translateX(-50%) scale(1);
+  opacity: 1;
+  z-index: 4;
+  pointer-events: auto;
+}
+
+.carousel-slide.is-prev {
+  transform: translateX(calc(-50% - 95%)) scale(0.86);
+  opacity: 0.72;
+  z-index: 3;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.carousel-slide.is-next {
+  transform: translateX(calc(-50% + 95%)) scale(0.86);
+  opacity: 0.72;
+  z-index: 3;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.carousel-slide.is-far-left {
+  transform: translateX(calc(-50% - 186%)) scale(0.74);
+  opacity: 0;
+  z-index: 1;
+}
+
+.carousel-slide.is-far-right {
+  transform: translateX(calc(-50% + 186%)) scale(0.74);
+  opacity: 0;
+  z-index: 1;
+}
+
+.carousel-slide.is-prev:hover,
+.carousel-slide.is-next:hover {
+  opacity: 0.94;
+}
+
+.carousel-slide.is-prev:hover {
+  transform: translateX(calc(-50% - 93.5%)) scale(0.876);
+}
+
+.carousel-slide.is-next:hover {
+  transform: translateX(calc(-50% + 93.5%)) scale(0.876);
+}
+
+.carousel-slide.is-prev:focus-visible,
+.carousel-slide.is-next:focus-visible {
+  outline: 2px solid var(--ea-primary-600);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.slide-frame {
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border-radius: 16px;
+  background-color: var(--ea-surface);
+  border: 1px solid var(--ea-border);
+  box-shadow: var(--ea-shadow-window);
+  transition: border-color 220ms ease, box-shadow 240ms ease;
+}
+
+.carousel-slide.is-prev .slide-frame,
+.carousel-slide.is-next .slide-frame {
+  box-shadow: var(--ea-shadow-float);
+}
+
+.carousel-slide.is-prev:hover .slide-frame,
+.carousel-slide.is-next:hover .slide-frame {
+  border-color: var(--ea-primary-600);
+}
+
+.slide-clip {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--ea-border-soft);
+  background-color: var(--ea-bg);
+}
+
+.slide-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top left;
+  pointer-events: none;
+}
+
+.slide-peek-badge {
+  position: absolute;
+  top: 50%;
+  z-index: 5;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background-color: var(--ea-surface);
+  border: 1px solid var(--ea-border);
+  color: var(--ea-text-900);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--ea-shadow-float);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.carousel-slide.is-prev .slide-peek-badge {
+  right: 20px;
+}
+
+.carousel-slide.is-next .slide-peek-badge {
+  left: 20px;
+}
+
+.carousel-slide.is-prev:hover .slide-peek-badge,
+.carousel-slide.is-next:hover .slide-peek-badge {
+  opacity: 1;
+}
+
+.carousel-controls {
+  margin-top: -12px;
+  padding: 0 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.carousel-nav-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.carousel-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--ea-border);
+  background-color: var(--ea-surface);
+  color: var(--ea-text-700);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.carousel-arrow:hover {
+  border-color: var(--ea-primary-600);
+  color: var(--ea-primary-700);
+  background-color: var(--ea-primary-50);
+}
+
+.carousel-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--ea-border);
+  background-color: var(--ea-surface);
+  box-shadow: var(--ea-shadow-float);
+}
+
+.c-pill {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ea-text-500);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.c-pill:hover {
+  color: var(--ea-text-900);
+}
+
+.c-pill.is-on {
+  background-color: var(--ea-primary-50);
+  color: var(--ea-primary-700);
+}
+
+.slide-progress-track {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.slide-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--ea-primary-600);
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+
+.slide-progress-fill.is-ticking {
+  transform: scaleX(0);
+  animation: ea-slide-tick var(--slide-duration, 2000ms) linear forwards;
+}
+
+.carousel-shell.is-paused .slide-progress-fill.is-ticking {
+  animation-play-state: paused;
+}
+
+@keyframes ea-slide-tick {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.carousel-caption {
+  font-size: 13px;
+  color: var(--ea-text-500);
+  line-height: 1.6;
+  max-width: 680px;
+}
+
+.carousel-caption strong {
+  color: var(--ea-text-900);
+  font-weight: 650;
+  margin-right: 8px;
+}
+
+/* ==================== B. 四张独立浮动卡片 ==================== */
+.cards-section {
+  padding: 64px 0 36px;
+}
+
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.sec-head h2 {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ea-text-900);
+}
+
+.sec-head p {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ea-text-500);
+}
+
+.sec-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ea-primary-700);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sec-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.float-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.float-card {
+  padding: 24px 22px 22px;
+  border-radius: 14px;
+  background-color: var(--ea-surface);
+  border: 1px solid var(--ea-border);
+  box-shadow: var(--ea-shadow-float);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+
+.float-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ea-shadow-float-hover);
+  border-color: var(--ea-primary-600);
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ea-primary-600);
+  margin-bottom: 10px;
+}
+
+.card-title-row h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ea-text-900);
+}
+
+.float-card p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ea-text-500);
+}
+
+.card-foot {
+  padding-top: 14px;
+  border-top: 1px solid var(--ea-border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ea-primary-700);
+}
+
+/* ==================== C. 开放学科馆藏 ==================== */
+.subjects-section {
+  padding: 44px 0 72px;
+}
+
+.subj-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.subj-card {
+  border-radius: 14px;
+  border: 1px solid var(--ea-border);
+  background-color: var(--ea-surface);
+  box-shadow: var(--ea-shadow-float);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+
+.subj-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ea-shadow-float-hover);
+  border-color: var(--ea-primary-600);
+}
+
+.subj-cover {
+  height: 100px;
+  width: 100%;
+  background-color: #0B2422;
+  overflow: hidden;
+}
+
+.subj-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.subj-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.subj-body h3 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ea-text-900);
+  margin-bottom: 6px;
+}
+
+.subj-body p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ea-text-500);
+  flex: 1;
+}
+
+.subj-meta {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ea-border-soft);
+  font-size: 12px;
+  color: var(--ea-text-700);
+  display: flex;
+  justify-content: space-between;
+}
+
+.content-notice {
+  padding: 28px 24px;
+  border-radius: 14px;
+  border: 1px solid var(--ea-border);
+  background-color: var(--ea-surface);
+  color: var(--ea-text-500);
+  font-size: 14px;
+  text-align: center;
+}
+
+.content-notice--error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--ea-border);
+  background-color: var(--ea-surface);
+  color: var(--ea-primary-700);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.retry-btn:hover {
+  border-color: var(--ea-primary-600);
+  background-color: var(--ea-primary-50);
+}
+
+@media (max-width: 1100px) {
+  .float-grid,
+  .subj-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .carousel-spacer,
+  .carousel-slide {
+    width: min(760px, 76%);
+  }
+  .stage-fade {
+    width: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing.has-motion [data-reveal],
+  .landing.has-motion [data-reveal="up-exit"] {
+    transform: none !important;
+    transition: opacity 180ms ease !important;
+  }
+  .landing.has-motion [data-reveal] {
+    opacity: 1;
+  }
+  .carousel-slide {
+    transition: opacity 160ms ease;
+  }
+  .slide-progress-fill.is-ticking {
+    animation: none !important;
+    transform: scaleX(1) !important;
+  }
+}
 </style>

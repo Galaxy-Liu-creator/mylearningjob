@@ -25,7 +25,7 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const form = reactive({ username: '', password: '' })
+const form = reactive({ username: typeof route.query.username === 'string' ? route.query.username : typeof route.query.email === 'string' ? route.query.email : '', password: '' })
 const fieldErrors = reactive({ username: '', password: '' })
 const formError = ref('')
 const showPassword = ref(false)
@@ -52,7 +52,7 @@ const resetPasswordStrength = usePasswordStrength(
 const resetStepIndex = computed(() => ({ email: 1, code: 2, password: 3 })[resetStep.value])
 
 function validateUsername(): boolean {
-  fieldErrors.username = form.username.trim() ? '' : '请输入用户名'
+  fieldErrors.username = form.username.trim() ? '' : '请输入用户名 / 邮箱 / 手机号'
   return !fieldErrors.username
 }
 
@@ -84,7 +84,7 @@ async function handleSubmit() {
     if (error instanceof ApiError) {
       formError.value =
         error.code === 40100
-          ? '用户名或密码不正确，请重试。'
+          ? '账号或密码不正确，请重试。'
           : error.message || '登录失败，请稍后重试。'
     } else {
       formError.value = '网络异常，请稍后重试。'
@@ -251,7 +251,7 @@ watch(
     <main class="auth-panel auth-panel--login">
       <div class="auth-form-wrap">
         <p class="auth-eyebrow">WELCOME BACK</p>
-        <h1 class="auth-title font-display">登录精英学院</h1>
+        <h1 class="auth-title">登录<span class="auth-title-accent">精英学院</span></h1>
         <p class="auth-sub">继续您的学习之旅，探索更广阔的知识世界。</p>
 
         <p v-if="formError" class="auth-alert" role="alert">
@@ -261,7 +261,7 @@ watch(
 
         <form novalidate @submit.prevent="handleSubmit">
           <div class="auth-field">
-            <label class="auth-label" for="login-username">邮箱 / 手机号 / 用户名</label>
+            <label class="auth-label" for="login-username">用户名 / 邮箱 / 手机号</label>
             <div class="input-icon-wrap">
               <UserRound class="input-leading" :size="19" aria-hidden="true" />
             <input
@@ -269,7 +269,7 @@ watch(
               v-model="form.username"
               class="auth-input"
               type="text"
-              placeholder="请输入您的账号信息"
+              placeholder="请输入用户名 / 邮箱 / 手机号"
               autocomplete="username"
               :aria-invalid="fieldErrors.username ? 'true' : 'false'"
               @blur="validateUsername"

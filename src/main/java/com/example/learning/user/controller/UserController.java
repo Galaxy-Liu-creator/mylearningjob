@@ -30,9 +30,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class UserController {
 
     private final UserService userService;
+    private final com.example.learning.security.SecurityRateLimiter rateLimiter;
+    private final com.example.learning.security.ClientIpResolver clientIpResolver;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, com.example.learning.security.SecurityRateLimiter rateLimiter,
+                          com.example.learning.security.ClientIpResolver clientIpResolver) {
         this.userService = userService;
+        this.rateLimiter = rateLimiter;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /** 2.1 当前用户信息 */
@@ -62,7 +67,9 @@ public class UserController {
 
     /** 2.5 发送绑定验证码（演示环境：验证码输出到后端日志） */
     @PostMapping("/me/verify-code")
-    public Result<Void> sendVerifyCode(@Valid @RequestBody SendVerifyCodeRequest request) {
+    public Result<Void> sendVerifyCode(@Valid @RequestBody SendVerifyCodeRequest request,
+                                     jakarta.servlet.http.HttpServletRequest http) {
+        rateLimiter.consumeEmailCodeRequest(clientIpResolver.resolve(http));
         userService.sendBindingCode(SecurityUtils.currentUserId(), request);
         return Result.ok();
     }

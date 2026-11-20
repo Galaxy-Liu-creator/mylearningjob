@@ -33,6 +33,7 @@
 | 42900 | 安全限流已超限 | 按提示稍后重试，不自动重放 |
 | 50000 | 服务器内部错误 | Toast「服务繁忙」 |
 | 50301 | 安全限流基础设施不可用 | 显示暂不可用；不得伪装为密码错误或 429 |
+| 50302 | 短信认证未配置或云服务暂不可用 | 保留表单，按提示使用邮箱注册或稍后重试 |
 
 ### 0.3 分页
 
@@ -69,16 +70,27 @@ CategoryVO   = { id, name, parentId: number|null, sort, questionCount, children:
 
 | # | 方法&路径 | 请求体 | 响应 data |
 |---|----------|--------|-----------|
-| 1.1 🔓 | `POST /api/auth/register` | `{ username(4-20字母数字), password(12-128), nickname? }` | `null`（用户名重复→40900） |
-| 1.2 🔓 | `POST /api/auth/login` | `{ username, password }` | `{ accessToken, refreshToken, user: UserVO }`（密码错→40100，封禁→40300） |
+| 1.1 🔓 | `POST /api/auth/register`（别名 `/api/auth/register/email`） | `{ username(4–20位字母或数字), email(≤100), code(6位数字), password(12-128), nickname?(≤50), requestId(UUID) }` | `null`（用户名/邮箱冲突→40900；验证码错误/过期→40003） |
+| 1.11 🔓 | `POST /api/auth/register/email-code` | `{ email(≤100) }` | `{ expiresIn: 300, retryAfter: 60 }`（单位秒） |
+| 1.12 🔓 | `POST /api/auth/register/phone-code` | `{ phone(11位中国大陆手机号) }` | `{ verificationId(UUID), expiresIn: 300, retryAfter: 60 }` |
+| 1.13 🔓 | `POST /api/auth/register/phone` | `{ username(4–20位字母或数字), phone, code(6位数字), password(12–128), nickname?(≤50), requestId(UUID), verificationId(UUID) }` | `null`；号码/用户名冲突→40900，验证码错误/过期→40003，短信未配置/云服务失败→50302 |
+| 1.14 🔓 | `GET /api/auth/register/options` | - | `{ phoneRegistrationEnabled: boolean }`，仅返回公开开关 |
+| 1.15 🔓 | `POST /api/auth/register/slider` | `{ requestId(UUID) }` | `{ challengeId, background(PNG data URL), piece(PNG data URL), width:320, height:144, pieceSize:48, y, expiresIn:120 }`，不返回横向答案 |
+| 1.16 🔓 | `POST /api/auth/register/slider/verify` | `{ challengeId(UUID), requestId(UUID), offset(整数0–272) }` | `null`，成功后服务端记录通过状态；错误/过期→40003，Redis故障→50301 |
+| 1.17 🔓 | `POST /api/auth/register/account` | `{ username(4–20位字母或数字), password(12–128), nickname?(≤50), requestId(UUID), challengeId(UUID), phone?(11位中国大陆手机号) }` | `null`，要求服务端滑块验证通过；冲突→40900，验证无效→40003 |
+| 1.2 🔓 | `POST /api/auth/login` | `{ username: 用户名、已验证邮箱或已验证手机号, password }` | `{ accessToken, refreshToken, user: UserVO }`（密码错→40100，封禁→40300） |
 | 1.3 🔓 | `POST /api/auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }`（双 token 轮换；失效→40102） |
 | 1.4 | `POST /api/auth/logout` | 无 | `null`（注销 refresh + access 入黑名单） |
-| 1.5 🔓 | `POST /api/auth/password-reset/request` | `{ email }` | 始终 `null`，不暴露账号是否存在 |
+| 1.5 🔓 | `POST /api/auth/password-reset/request` | `{ email }` | 正常处理返回 `null`，不暴露账号是否存在；SMTP/Redis故障明确失败 |
 | 1.6 🔓 | `POST /api/auth/password-reset/verify` | `{ email, code }` | `{ ticket }`（一次性验证码；过期、重放或超限失败） |
 | 1.7 🔓 | `POST /api/auth/password-reset/confirm` | `{ ticket, newPassword(12-128), confirmPassword }` | `null`（ticket 一次性；成功后撤销全部会话） |
 | 1.8 | `GET /api/auth/sessions` | - | 当前用户的会话列表 |
 | 1.9 | `DELETE /api/auth/sessions/{sid}` | - | 仅撤销当前用户指定会话 |
 | 1.10 | `DELETE /api/auth/sessions` | - | 撤销当前用户全部会话并递增 session version |
+
+邮箱注册：邮箱统一去除首尾空格并转小写；验证码有效期300秒、重发间隔60秒、最多5次错误，新码替代旧码。验证码与绑定/找回密码隔离。旧的仅用户名注册请求（不含滑块凭证，仍发往旧路径）返回400；旧账号仍可用户名登录。`requestId` 对同一次提交及其重试保持一致，数据库同时提交用户、请求标识与验证码消费记录；回滚后可重试，成功请求重放返回相同结果。注册成功后的Redis清理故障可使用同一请求标识重试。新用户必须设置用户名，使用已有用户名唯一约束，并设置邮箱已验证；同一requestId重试时用户名也必须一致。手机号注册使用阿里云 PNVS 托管验证码，6位数字、300秒有效、60秒重发间隔、最多5次错误；注册挑战与邮箱/绑定/找回密码隔离。发送与核验使用同一独立方案名；只有云端 PASS 且流水号匹配时通过。用户和 phone_registration 消费记录同事务提交，request_id/verification_id 唯一约束保障幂等和单次消费，active_phone 唯一索引保障活动账号手机号唯一。未配置时发码显式返回50302。详见[PNVS接入说明](运维/手机号注册与阿里云PNVS接入.md)。手机号登录仅匹配已验证绑定；重复绑定或与另一账户的数字用户名冲突时拒绝登录，避免选择错误账户。
+
+当前界面仅保留邮箱注册、手机号注册两个标签。手机号注册在完整有效号码下自动显示滑块，使用account接口并提交phone；号码保存为未验证资料，phoneVerified=false，新账号使用用户名登录。原无联系方式account请求继续兼容。挑战及通过后的状态分别120秒有效，绑定requestId与可信IP，允许4px误差，每挑战一次位置尝试；失败需换图。注册消费落库account_registration，request_id/challenge_id/user_id唯一，与用户同事务；并发和提交后重试幂等，回滚可重试。挑战每IP15分钟60次、全局15分钟2000次，位置核验每IP15分钟120次，注册沿用每IP15分钟30次。SMS_ENABLED=false时手机号书签使用滑块并拒绝实际短信发码，保留PNVS扩展及既有已验证手机号登录。[当前说明](运维/滑块注册与短信扩展.md)。
 
 Token 规格：accessToken 30 分钟、refreshToken 7 天，均为 HS256，claims 包含 `{ sub, uid, role, jti, type, sv, sid }`。服务端以数据库 `auth_session` 保存 refresh-token 哈希和会话状态，Redis 只缓存 session version/黑名单等快速判定；refresh token 每次使用后轮换，重放旧 token 会撤销整条会话。用户封禁、降权、改密、删除、session version 变化或会话撤销后，旧 token 在下一次请求返回 401。`mustChangePassword=true` 时只允许改密、登出和 OPTIONS。
 

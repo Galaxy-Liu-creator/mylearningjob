@@ -6,6 +6,45 @@ export function register(data: RegisterDTO): Promise<null> {
   return post<null>('/api/auth/register', data)
 }
 
+export function requestRegistrationCode(email: string): Promise<{ expiresIn: number; retryAfter: number }> {
+  return post('/api/auth/register/email-code', { email })
+}
+
+export function requestPhoneRegistrationCode(phone: string): Promise<{ verificationId: string; expiresIn: number; retryAfter: number }> {
+  return post('/api/auth/register/phone-code', { phone })
+}
+
+export function registerPhone(data: Omit<RegisterDTO, 'email'> & { phone: string; verificationId: string }): Promise<null> {
+  return post<null>('/api/auth/register/phone', data)
+}
+
+export function registrationOptions(): Promise<{ phoneRegistrationEnabled: boolean }> {
+  return get('/api/auth/register/options')
+}
+
+export interface SliderChallenge {
+  challengeId: string
+  background: string
+  piece: string
+  width: number
+  height: number
+  pieceSize: number
+  y: number
+  expiresIn: number
+}
+
+export function createSliderChallenge(requestId: string): Promise<SliderChallenge> {
+  return post('/api/auth/register/slider', { requestId })
+}
+
+export function verifySliderChallenge(challengeId: string, requestId: string, offset: number): Promise<null> {
+  return post('/api/auth/register/slider/verify', { challengeId, requestId, offset })
+}
+
+export function registerAccount(data: { username: string; password: string; nickname?: string; requestId: string; challengeId: string; phone?: string }): Promise<null> {
+  return post('/api/auth/register/account', data)
+}
+
 /** 1.2 登录 */
 export function login(data: LoginDTO): Promise<LoginResultVO> {
   return post<LoginResultVO>('/api/auth/login', data)

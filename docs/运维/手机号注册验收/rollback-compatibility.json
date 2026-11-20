@@ -1,0 +1,5 @@
+{
+  "old_backend_readiness_on_v14_9": true,
+  "phone_login_on_old_backend": true,
+  "schema_preserved": true
+}

@@ -25,7 +25,6 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -69,8 +68,8 @@ public class PasswordResetService {
                     try {
                         codeSender.send(BindingChannel.EMAIL, user.getEmail(), code);
                     } catch (RuntimeException exception) {
-                        log.error("password reset delivery unavailable, userId={}, type={}",
-                                user.getId(), exception.getClass().getSimpleName());
+                        redis.delete(CODE_PREFIX + emailDigest);
+                        throw exception;
                     }
                 });
         log.info("security_audit=password_reset_requested");
@@ -161,7 +160,7 @@ public class PasswordResetService {
     }
 
     private String normalizeEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
+        return EmailAddress.normalize(email);
     }
 
     private String randomToken() {

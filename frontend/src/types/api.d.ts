@@ -84,8 +84,11 @@ export interface CategoryVO {
 
 export interface RegisterDTO {
   username: string
+  email: string
+  code: string
   password: string
   nickname?: string
+  requestId: string
 }
 
 export interface LoginDTO {

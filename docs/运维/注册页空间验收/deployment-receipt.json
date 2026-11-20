@@ -1,0 +1,181 @@
+{
+  "release_tag": "regspace20261102dce1b8ed2f93",
+  "source_sha256": "dce1b8ed2f937499155c49a72322368ee743dd98f88fc051517ae7918f0491f8",
+  "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+  "previous_release_tag": "regtabs2026110199675a2bb83c",
+  "frontend_only": true,
+  "changed_files": [
+    "frontend/src/styles/auth-surface.css",
+    "frontend/src/components/AuthShell.vue",
+    "frontend/src/views/auth/RegisterView.vue"
+  ],
+  "git_commit_performed": false,
+  "old_current": "/home/ubuntu/learning-deploy/releases/regtabs2026110199675a2bb83c",
+  "containers_before": {
+    "frontend": {
+      "id": "c4a391be44114f31bb691f3f70673a138e797a2991cc5dfe86ed99c07bf09475",
+      "image": "sha256:ca9ba54cb75c4a4cbbf01648854893ffc434d5b6c3414b14acece14bc7a0b686",
+      "mounts": [
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Destination": "/etc/letsencrypt"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Destination": "/etc/nginx/conf.d/default.conf"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Destination": "/var/www/acme"
+        }
+      ]
+    },
+    "backend": {
+      "id": "0e45674985178629541a8ccd26e2e1fb1f61bbe3bd0d2112740fb14232f756ed",
+      "image": "sha256:f35d20219f57484ad174a35097cd1679f77e5b1d5de9b0fa12717bba8007d2cc",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_uploads",
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Destination": "/app/upload"
+        }
+      ]
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_mysql",
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Destination": "/var/lib/mysql"
+        }
+      ]
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "image": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_redis",
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Destination": "/data"
+        }
+      ]
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "image": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_clamav",
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Destination": "/var/lib/clamav"
+        }
+      ]
+    }
+  },
+  "env_sha256": "7c4b056ea3492b464e7ace6f6631f0c19b5872a83509d283ab9a108a3aff1545",
+  "nginx_sha256": "b7cd3394f97ad2a746db30bfcd3fe98a07712239534a913089166dcbf16cb6bd",
+  "frontend_image": "sha256:b541d8d51eb04d8482ed96b162ef717f3db7b846006a1851293fa72080bffe48",
+  "deployed": true,
+  "observed_at_utc": "2026-11-02T01:14:19.813252+00:00",
+  "checks": {
+    "/healthz": 200,
+    "/": 200,
+    "/register": 200,
+    "/login": 200,
+    "/settings/security": 200,
+    "subjects_api": "passed",
+    "anonymous_private_api": 401,
+    "registration_validation": 400,
+    "static_assets_verified": 135,
+    "frontend_health": "healthy",
+    "backend_health": "healthy",
+    "mysql_health": "healthy",
+    "redis_health": "healthy",
+    "clamav_health": "healthy",
+    "certificate_timer": "active"
+  },
+  "containers_after": {
+    "frontend": {
+      "id": "66bc9d887807753b2bd9fdb2407879d93912dd9102cd9c72e71f55c116ff026f",
+      "image": "sha256:b541d8d51eb04d8482ed96b162ef717f3db7b846006a1851293fa72080bffe48",
+      "mounts": [
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Destination": "/etc/letsencrypt"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Destination": "/etc/nginx/conf.d/default.conf"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Destination": "/var/www/acme"
+        }
+      ]
+    },
+    "backend": {
+      "id": "0e45674985178629541a8ccd26e2e1fb1f61bbe3bd0d2112740fb14232f756ed",
+      "image": "sha256:f35d20219f57484ad174a35097cd1679f77e5b1d5de9b0fa12717bba8007d2cc",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_uploads",
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Destination": "/app/upload"
+        }
+      ]
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_mysql",
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Destination": "/var/lib/mysql"
+        }
+      ]
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "image": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_redis",
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Destination": "/data"
+        }
+      ]
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "image": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_clamav",
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Destination": "/var/lib/clamav"
+        }
+      ]
+    }
+  },
+  "backend_and_data_services_unchanged": true,
+  "runtime_configuration_change": "RELEASE_TAG only",
+  "database_changes": false
+}

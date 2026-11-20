@@ -19,22 +19,34 @@ public class SmtpCodeSender implements CodeSender {
 
     private final JavaMailSender mailSender;
     private final String from;
+    private final com.example.learning.user.service.EmailDeliveryRateLimiter limiter;
 
-    public SmtpCodeSender(JavaMailSender mailSender, @Value("${spring.mail.username}") String from) {
+    public SmtpCodeSender(JavaMailSender mailSender, @Value("${spring.mail.username}") String from,
+                          com.example.learning.user.service.EmailDeliveryRateLimiter limiter) {
         this.mailSender = mailSender;
         this.from = from;
+        this.limiter = limiter;
     }
 
     @Override
     public void send(BindingChannel channel, String target, String code) {
+        send(channel, target, code, java.time.Duration.ofMinutes(10));
+    }
+
+    @Override
+    public void send(BindingChannel channel, String target, String code, java.time.Duration validity) {
         if (channel != BindingChannel.EMAIL) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "当前环境未配置该验证码发送通道");
         }
+        if (from == null || from.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_OPERATION, "当前环境尚未配置发信邮箱");
+        }
+        limiter.consume(target);
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(target);
         message.setSubject("【学习平台】邮箱验证码");
-        message.setText("您的验证码是：" + code + "，10 分钟内有效。若非本人操作请忽略本邮件。");
+        message.setText("您的验证码是：" + code + "，" + validity.toMinutes() + " 分钟内有效。若非本人操作请忽略本邮件。");
         try {
             mailSender.send(message);
         } catch (MailException e) {

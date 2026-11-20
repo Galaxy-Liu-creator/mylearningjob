@@ -74,6 +74,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(404).body(Result.error(ErrorCode.NOT_FOUND));
     }
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Result<Void>> handleDataIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
+        String detail = e.getMostSpecificCause().getMessage();
+        if (detail != null && detail.contains("uk_user_email")) {
+            return ResponseEntity.status(409).body(Result.error(ErrorCode.CONFLICT.getCode(), "该邮箱已被使用"));
+        }
+        if (detail != null && detail.contains("uk_user_active_phone")) {
+            return ResponseEntity.status(409).body(Result.error(ErrorCode.CONFLICT.getCode(), "该手机号已被使用"));
+        }
+        log.error("Database integrity failure", e);
+        return ResponseEntity.status(500).body(Result.error(ErrorCode.INTERNAL_ERROR));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Result<Void>> handleOther(Exception e) {
         log.error("Unhandled exception", e);

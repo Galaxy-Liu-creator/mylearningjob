@@ -1,0 +1,10 @@
+{
+  "mode": "read-only incremental runner; native trust unchanged",
+  "results": [
+    {
+      "name": "gradle 项目任务",
+      "status": "skipped",
+      "output": "未审查或配置指纹已变化；先运行 doctor.py trust-project 并查看固定任务清单"
+    }
+  ]
+}

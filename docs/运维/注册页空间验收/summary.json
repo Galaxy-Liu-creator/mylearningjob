@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-02",
+  "scope": "registration spacing and use of right half viewport",
+  "script_and_bookmark_template_unchanged": true,
+  "layout_states_passed": 56,
+  "layout_failures": 0,
+  "page_errors": 0,
+  "browser_flows_passed": 4,
+  "axe_states_passed": 2,
+  "production_build": "passed locally and on deployment host",
+  "sample_viewport": "1156x797",
+  "before": {
+    "form_width": 440.84375,
+    "footer_bottom": 625.890625
+  },
+  "after": {
+    "form_width": 498.65625,
+    "footer_bottom": 773.09375
+  },
+  "server_deployment": {
+    "status": "deployed",
+    "release_tag": "regspace20261102dce1b8ed2f93",
+    "frontend_only": true,
+    "backend_and_data_services_unchanged": true,
+    "five_services_healthy": true,
+    "git_commit_performed": false
+  },
+  "unit_tests_passed": 7,
+  "public_layout": "passed in both themes at 1156x797",
+  "public_assets_verified": 135,
+  "public_verification_failures": 0
+}

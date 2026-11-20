@@ -15,5 +15,12 @@ public record RegisterRequest(
         String password,
 
         @Size(max = 50, message = "昵称最长50字符")
-        String nickname) {
+        String nickname,
+        @jakarta.validation.constraints.NotNull java.util.UUID requestId,
+        @jakarta.validation.constraints.NotNull java.util.UUID challengeId,
+        @Pattern(regexp = "^1[3-9][0-9]{9}$", message = "请输入有效的11位中国大陆手机号") String phone) {
+    public RegisterRequest(String username, String password, String nickname,
+                           java.util.UUID requestId, java.util.UUID challengeId) {
+        this(username, password, nickname, requestId, challengeId, null);
+    }
 }

@@ -1,0 +1,233 @@
+{
+  "release_tag": "slider20261105163650828383",
+  "source_sha256": "16365082838390e2413e44736d8cd9810704820ad6bf2cf28e34d9016f319753",
+  "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+  "deployed_at_utc": "2026-11-05T02:39:17.006414+00:00",
+  "previous_release": "pnvs20261104aa067bd6f832",
+  "before": {
+    "at": "2026-11-05T02:35:08.601064+00:00",
+    "current": "/home/ubuntu/learning-deploy/releases/pnvs20261104aa067bd6f832",
+    "release": "pnvs20261104aa067bd6f832",
+    "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+    "env_sha256": "8dd5204c486982b9109e26bdb04156116d08a64376209947250670b92b36a74a",
+    "nginx_sha256": "b7cd3394f97ad2a746db30bfcd3fe98a07712239534a913089166dcbf16cb6bd",
+    "services": {
+      "frontend": {
+        "id": "4cb3c5a716cb2ea9ba84e9b5c302623d261afc9976c2848e1bc5b4aee49939fc",
+        "image": "learning-frontend:pnvs20261104aa067bd6f832",
+        "image_id": "sha256:21d1e00d66ee10dfbbce6b306042e3bd2420dd95900818c02a02bf3660f3a111",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/certificates",
+            "Destination": "/etc/letsencrypt",
+            "RW": false
+          },
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+            "Destination": "/etc/nginx/conf.d/default.conf",
+            "RW": false
+          },
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+            "Destination": "/var/www/acme",
+            "RW": false
+          }
+        ]
+      },
+      "backend": {
+        "id": "37595a5be9ce446bd71a9905492412b6cba80315f8c790bce60fd87371a36139",
+        "image": "learning-backend:pnvs20261104aa067bd6f832",
+        "image_id": "sha256:e8c5841e7bd3306072186dfb608d411c7ab96bffb5b751f4b6645b61c91a9758",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_uploads",
+            "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+            "Destination": "/app/upload",
+            "RW": true
+          }
+        ]
+      },
+      "mysql": {
+        "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+        "image": "mysql:8.0.46",
+        "image_id": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_mysql",
+            "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+            "Destination": "/var/lib/mysql",
+            "RW": true
+          }
+        ]
+      },
+      "redis": {
+        "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+        "image": "redis:8.2.1-bookworm",
+        "image_id": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_redis",
+            "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+            "Destination": "/data",
+            "RW": true
+          }
+        ]
+      },
+      "clamav": {
+        "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+        "image": "clamav/clamav:stable",
+        "image_id": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_clamav",
+            "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+            "Destination": "/var/lib/clamav",
+            "RW": true
+          }
+        ]
+      }
+    }
+  },
+  "after": {
+    "at": "2026-11-05T02:48:22.497618+00:00",
+    "current": "/home/ubuntu/learning-deploy/releases/slider20261105163650828383",
+    "release": "slider20261105163650828383",
+    "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+    "env_sha256": "d2686ec377b7244870ee8fa2de27e861d906b8cede543b63ed5f322099051b6e",
+    "nginx_sha256": "b7cd3394f97ad2a746db30bfcd3fe98a07712239534a913089166dcbf16cb6bd",
+    "services": {
+      "frontend": {
+        "id": "59e9ca03e1a5c99ec2655aad08bc62b4d595f8a48c7e5ed1f1dc58ac5e48c9ab",
+        "image": "learning-frontend:slider20261105163650828383",
+        "image_id": "sha256:522e14524da7af2d5dcb728f2f8d7efb1f76b29db8179fc75f5bda5728f638d6",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/certificates",
+            "Destination": "/etc/letsencrypt",
+            "RW": false
+          },
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+            "Destination": "/etc/nginx/conf.d/default.conf",
+            "RW": false
+          },
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+            "Destination": "/var/www/acme",
+            "RW": false
+          }
+        ]
+      },
+      "backend": {
+        "id": "e06aac42c1dc46ccfeb34e58e5767e1784a4e1a506ffdb95dfc28b7f8339e1ae",
+        "image": "learning-backend:slider20261105163650828383",
+        "image_id": "sha256:4fbee9f897e0f9d307e51acb05e20e4991c97ccbba89b7fe002d7fc60f5491eb",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_uploads",
+            "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+            "Destination": "/app/upload",
+            "RW": true
+          }
+        ]
+      },
+      "mysql": {
+        "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+        "image": "mysql:8.0.46",
+        "image_id": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_mysql",
+            "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+            "Destination": "/var/lib/mysql",
+            "RW": true
+          }
+        ]
+      },
+      "redis": {
+        "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+        "image": "redis:8.2.1-bookworm",
+        "image_id": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_redis",
+            "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+            "Destination": "/data",
+            "RW": true
+          }
+        ]
+      },
+      "clamav": {
+        "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+        "image": "clamav/clamav:stable",
+        "image_id": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+        "health": "healthy",
+        "mounts": [
+          {
+            "Type": "volume",
+            "Name": "learning-prod_clamav",
+            "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+            "Destination": "/var/lib/clamav",
+            "RW": true
+          }
+        ]
+      }
+    }
+  },
+  "schema_before": "14.9",
+  "schema_after": "14.10",
+  "deployed": true,
+  "sms_enabled": false,
+  "configuration_changed_keys": [
+    "RELEASE_TAG",
+    "SMS_ENABLED"
+  ],
+  "other_configuration_preserved": true,
+  "existing_table_counts_preserved": true,
+  "data_service_containers_unchanged": true,
+  "mounts_unchanged": true,
+  "backup": "/home/ubuntu/learning-deploy/backups/before-slider-cutover-slider20261105163650828383.sql.gz",
+  "backend_jar_sha256": "d0cf30dae9a0be20fc326645a647a1298117d8e2437b99a169eefb2d85064817",
+  "old_backend_compatible_with_new_schema": true,
+  "production_test_account_created": false,
+  "nginx_user_asset_readability_verified": true,
+  "temporary_test_containers_removed": true,
+  "temporary_secret_files_removed": true,
+  "public_verification": {
+    "checks": 8,
+    "static_files": 145,
+    "tls_validated": true,
+    "real_puzzle_displayed": true,
+    "browser_tests": 2,
+    "browser_failures": 0,
+    "authentication_mocked": true
+  }
+}

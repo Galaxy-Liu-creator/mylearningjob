@@ -1,0 +1,746 @@
+[
+  {
+    "width": 1104,
+    "height": 797,
+    "zoom": 1,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 245.21875,
+        "bottom": 287.21875,
+        "height": 42
+      },
+      "password": {
+        "top": 299.21875,
+        "bottom": 391.21875,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.21875,
+        "bottom": 473.21875,
+        "height": 42
+      },
+      "button": {
+        "top": 485.21875,
+        "bottom": 533.21875,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 245.21875,
+        "bottom": 287.21875,
+        "height": 42
+      },
+      "password": {
+        "top": 299.21875,
+        "bottom": 391.21875,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.21875,
+        "bottom": 473.21875,
+        "height": 42
+      },
+      "button": {
+        "top": 765.21875,
+        "bottom": 813.21875,
+        "height": 48
+      },
+      "slider": {
+        "top": 485.21875,
+        "bottom": 753.21875,
+        "height": 268
+      },
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1104,
+    "height": 797,
+    "zoom": 1,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 245.21875,
+        "bottom": 287.21875,
+        "height": 42
+      },
+      "password": {
+        "top": 299.21875,
+        "bottom": 391.21875,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.21875,
+        "bottom": 473.21875,
+        "height": 42
+      },
+      "button": {
+        "top": 485.21875,
+        "bottom": 533.21875,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 245.21875,
+        "bottom": 287.21875,
+        "height": 42
+      },
+      "password": {
+        "top": 299.21875,
+        "bottom": 391.21875,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.21875,
+        "bottom": 473.21875,
+        "height": 42
+      },
+      "button": {
+        "top": 765.21875,
+        "bottom": 813.21875,
+        "height": 48
+      },
+      "slider": {
+        "top": 485.21875,
+        "bottom": 753.21875,
+        "height": 268
+      },
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 245.5,
+        "bottom": 287.5,
+        "height": 42
+      },
+      "password": {
+        "top": 299.5,
+        "bottom": 391.5,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.5,
+        "bottom": 473.5,
+        "height": 42
+      },
+      "button": {
+        "top": 485.5,
+        "bottom": 533.5,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 245.5,
+        "bottom": 287.5,
+        "height": 42
+      },
+      "password": {
+        "top": 299.5,
+        "bottom": 391.5,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.5,
+        "bottom": 473.5,
+        "height": 42
+      },
+      "button": {
+        "top": 765.5,
+        "bottom": 813.5,
+        "height": 48
+      },
+      "slider": {
+        "top": 485.5,
+        "bottom": 753.5,
+        "height": 268
+      },
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "zoom": 1,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 245.5,
+        "bottom": 287.5,
+        "height": 42
+      },
+      "password": {
+        "top": 299.5,
+        "bottom": 391.5,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.5,
+        "bottom": 473.5,
+        "height": 42
+      },
+      "button": {
+        "top": 485.5,
+        "bottom": 533.5,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 245.5,
+        "bottom": 287.5,
+        "height": 42
+      },
+      "password": {
+        "top": 299.5,
+        "bottom": 391.5,
+        "height": 92
+      },
+      "phone": {
+        "top": 431.5,
+        "bottom": 473.5,
+        "height": 42
+      },
+      "button": {
+        "top": 765.5,
+        "bottom": 813.5,
+        "height": 48
+      },
+      "slider": {
+        "top": 485.5,
+        "bottom": 753.5,
+        "height": 268
+      },
+      "gap": 12,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 280.359375,
+        "bottom": 324.359375,
+        "height": 44
+      },
+      "password": {
+        "top": 338.75,
+        "bottom": 432.75,
+        "height": 94
+      },
+      "phone": {
+        "top": 475.140625,
+        "bottom": 519.140625,
+        "height": 44
+      },
+      "button": {
+        "top": 533.53125,
+        "bottom": 581.53125,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 14.4,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 280.359375,
+        "bottom": 324.359375,
+        "height": 44
+      },
+      "password": {
+        "top": 338.75,
+        "bottom": 432.75,
+        "height": 94
+      },
+      "phone": {
+        "top": 475.140625,
+        "bottom": 519.140625,
+        "height": 44
+      },
+      "button": {
+        "top": 815.921875,
+        "bottom": 863.921875,
+        "height": 48
+      },
+      "slider": {
+        "top": 533.53125,
+        "bottom": 801.53125,
+        "height": 268
+      },
+      "gap": 14.4,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 280.359375,
+        "bottom": 324.359375,
+        "height": 44
+      },
+      "password": {
+        "top": 338.75,
+        "bottom": 432.75,
+        "height": 94
+      },
+      "phone": {
+        "top": 475.140625,
+        "bottom": 519.140625,
+        "height": 44
+      },
+      "button": {
+        "top": 533.53125,
+        "bottom": 581.53125,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 14.4,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 280.359375,
+        "bottom": 324.359375,
+        "height": 44
+      },
+      "password": {
+        "top": 338.75,
+        "bottom": 432.75,
+        "height": 94
+      },
+      "phone": {
+        "top": 475.140625,
+        "bottom": 519.140625,
+        "height": 44
+      },
+      "button": {
+        "top": 815.921875,
+        "bottom": 863.921875,
+        "height": 48
+      },
+      "slider": {
+        "top": 533.53125,
+        "bottom": 801.53125,
+        "height": 268
+      },
+      "gap": 14.4,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 303.59375,
+        "bottom": 347.59375,
+        "height": 44
+      },
+      "password": {
+        "top": 364.859375,
+        "bottom": 458.859375,
+        "height": 94
+      },
+      "phone": {
+        "top": 504.125,
+        "bottom": 548.125,
+        "height": 44
+      },
+      "button": {
+        "top": 565.390625,
+        "bottom": 613.390625,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 17.28,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 303.59375,
+        "bottom": 347.59375,
+        "height": 44
+      },
+      "password": {
+        "top": 364.859375,
+        "bottom": 458.859375,
+        "height": 94
+      },
+      "phone": {
+        "top": 504.125,
+        "bottom": 548.125,
+        "height": 44
+      },
+      "button": {
+        "top": 850.65625,
+        "bottom": 898.65625,
+        "height": 48
+      },
+      "slider": {
+        "top": 565.390625,
+        "bottom": 833.390625,
+        "height": 268
+      },
+      "gap": 17.28,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "zoom": 1,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 303.59375,
+        "bottom": 347.59375,
+        "height": 44
+      },
+      "password": {
+        "top": 364.859375,
+        "bottom": 458.859375,
+        "height": 94
+      },
+      "phone": {
+        "top": 504.125,
+        "bottom": 548.125,
+        "height": 44
+      },
+      "button": {
+        "top": 565.390625,
+        "bottom": 613.390625,
+        "height": 48
+      },
+      "slider": null,
+      "gap": 17.28,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 303.59375,
+        "bottom": 347.59375,
+        "height": 44
+      },
+      "password": {
+        "top": 364.859375,
+        "bottom": 458.859375,
+        "height": 94
+      },
+      "phone": {
+        "top": 504.125,
+        "bottom": 548.125,
+        "height": 44
+      },
+      "button": {
+        "top": 850.65625,
+        "bottom": 898.65625,
+        "height": 48
+      },
+      "slider": {
+        "top": 565.390625,
+        "bottom": 833.390625,
+        "height": 268
+      },
+      "gap": 17.28,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 165,
+        "bottom": 201,
+        "height": 36
+      },
+      "password": {
+        "top": 209,
+        "bottom": 291,
+        "height": 82
+      },
+      "phone": {
+        "top": 324,
+        "bottom": 360,
+        "height": 36
+      },
+      "button": {
+        "top": 368,
+        "bottom": 408,
+        "height": 40
+      },
+      "slider": null,
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 165,
+        "bottom": 201,
+        "height": 36
+      },
+      "password": {
+        "top": 209,
+        "bottom": 291,
+        "height": 82
+      },
+      "phone": {
+        "top": 324,
+        "bottom": 360,
+        "height": 36
+      },
+      "button": {
+        "top": 644,
+        "bottom": 684,
+        "height": 40
+      },
+      "slider": {
+        "top": 368,
+        "bottom": 636,
+        "height": 268
+      },
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 600,
+    "zoom": 1,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 165,
+        "bottom": 201,
+        "height": 36
+      },
+      "password": {
+        "top": 209,
+        "bottom": 291,
+        "height": 82
+      },
+      "phone": {
+        "top": 324,
+        "bottom": 360,
+        "height": 36
+      },
+      "button": {
+        "top": 368,
+        "bottom": 408,
+        "height": 40
+      },
+      "slider": null,
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 165,
+        "bottom": 201,
+        "height": 36
+      },
+      "password": {
+        "top": 209,
+        "bottom": 291,
+        "height": 82
+      },
+      "phone": {
+        "top": 324,
+        "bottom": 360,
+        "height": 36
+      },
+      "button": {
+        "top": 644,
+        "bottom": 684,
+        "height": 40
+      },
+      "slider": {
+        "top": 368,
+        "bottom": 636,
+        "height": 268
+      },
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": false,
+    "before": {
+      "username": {
+        "top": 256.25,
+        "bottom": 301.25,
+        "height": 45
+      },
+      "password": {
+        "top": 311.25,
+        "bottom": 413.75,
+        "height": 102.5
+      },
+      "phone": {
+        "top": 455,
+        "bottom": 500,
+        "height": 45
+      },
+      "button": {
+        "top": 510,
+        "bottom": 560,
+        "height": 50
+      },
+      "slider": null,
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 256.25,
+        "bottom": 301.25,
+        "height": 45
+      },
+      "password": {
+        "top": 311.25,
+        "bottom": 413.75,
+        "height": 102.5
+      },
+      "phone": {
+        "top": 455,
+        "bottom": 500,
+        "height": 45
+      },
+      "button": {
+        "top": 855,
+        "bottom": 905,
+        "height": 50
+      },
+      "slider": {
+        "top": 510,
+        "bottom": 845,
+        "height": 335
+      },
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "zoom": 1.25,
+    "dark": true,
+    "before": {
+      "username": {
+        "top": 256.25,
+        "bottom": 301.25,
+        "height": 45
+      },
+      "password": {
+        "top": 311.25,
+        "bottom": 413.75,
+        "height": 102.5
+      },
+      "phone": {
+        "top": 455,
+        "bottom": 500,
+        "height": 45
+      },
+      "button": {
+        "top": 510,
+        "bottom": 560,
+        "height": 50
+      },
+      "slider": null,
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    },
+    "after": {
+      "username": {
+        "top": 256.25,
+        "bottom": 301.25,
+        "height": 45
+      },
+      "password": {
+        "top": 311.25,
+        "bottom": 413.75,
+        "height": 102.5
+      },
+      "phone": {
+        "top": 455,
+        "bottom": 500,
+        "height": 45
+      },
+      "button": {
+        "top": 855,
+        "bottom": 905,
+        "height": 50
+      },
+      "slider": {
+        "top": 510,
+        "bottom": 845,
+        "height": 335
+      },
+      "gap": 8,
+      "justifyContent": "normal",
+      "horizontalOverflow": false
+    }
+  }
+]

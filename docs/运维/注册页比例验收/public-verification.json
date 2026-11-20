@@ -1,0 +1,11 @@
+{
+  "observed_at_utc": "2026-11-02T02:09:37.992683+00:00",
+  "ssl_verification": true,
+  "assets_verified": 135,
+  "routes_verified": [
+    "healthz",
+    "register",
+    "login"
+  ],
+  "failures": 0
+}

@@ -93,9 +93,13 @@ public class SecurityConfig {
                         // 否则会被下方 denyAll() 拦成 401/403，把基础设施故障伪装成鉴权失败。
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/register/email", "/api/auth/register/email-code",
+                                "/api/auth/register/phone", "/api/auth/register/phone-code",
+                                "/api/auth/register/account", "/api/auth/register/slider", "/api/auth/register/slider/verify",
+                                "/api/auth/login", "/api/auth/refresh",
                                 "/api/auth/password-reset/request", "/api/auth/password-reset/verify",
                                 "/api/auth/password-reset/confirm").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/register/options").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories").permitAll()
                         // 首页精选内容：学科列表允许匿名浏览（仅列表，详情/题目仍需登录）
                         .requestMatchers(HttpMethod.GET, "/api/subjects").permitAll()

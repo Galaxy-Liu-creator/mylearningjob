@@ -130,10 +130,76 @@ class SecurityHttpContractTest {
     private AuthService authService;
 
     @MockitoBean
+    private com.example.learning.user.service.EmailRegistrationService emailRegistrationService;
+
+    @MockitoBean
+    private com.example.learning.user.service.PhoneRegistrationService phoneRegistrationService;
+
+    @MockitoBean
+    private com.example.learning.user.service.AccountRegistrationService accountRegistrationService;
+    @MockitoBean
+    private com.example.learning.user.service.SliderCaptchaService sliderCaptchaService;
+    @MockitoBean
+    private com.example.learning.user.service.PnvsProperties pnvsProperties;
+
+    @MockitoBean
     private PasswordResetService passwordResetService;
 
     @MockitoBean
     private ClientIpResolver clientIpResolver;
+
+    @Test
+    void registrationCodeIsAnonymousAndLegacyUnverifiedSignupIsRejected() throws Exception {
+        org.mockito.Mockito.when(emailRegistrationService.sendCode(org.mockito.ArgumentMatchers.eq("student@example.test"),
+                org.mockito.ArgumentMatchers.any())).thenReturn(new com.example.learning.user.dto.RegistrationCodeVO(300, 60));
+        mockMvc.perform(post("/api/auth/register/email-code").contentType("application/json")
+                .content("{\"email\":\"student@example.test\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.expiresIn").value(300));
+        mockMvc.perform(post("/api/auth/register").contentType("application/json")
+                .content("{\"username\":\"legacy\",\"password\":\"Synthetic_River#Cloud_49&\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40000));
+    }
+
+    @Test
+    void sliderEndpointsAreAnonymousAndAccountSignupRequiresProofFields() throws Exception {
+        String id = java.util.UUID.randomUUID().toString();
+        mockMvc.perform(get("/api/auth/register/options")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.phoneRegistrationEnabled").value(false));
+        mockMvc.perform(post("/api/auth/register/slider").contentType("application/json")
+                .content("{\"requestId\":\"" + id + "\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/register/slider/verify").contentType("application/json")
+                .content("{\"requestId\":\"" + id + "\",\"challengeId\":\"" + id + "\",\"offset\":150}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/register/slider/verify").contentType("application/json")
+                .content("{\"requestId\":\"" + id + "\",\"challengeId\":\"" + id + "\",\"offset\":999}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/register/account").contentType("application/json")
+                .content("{\"username\":\"Scholar49\",\"password\":\"Synthetic_River#Cloud_49&\"}"))
+                .andExpect(status().isBadRequest());
+        doThrow(new BusinessException(ErrorCode.VERIFY_CODE_INVALID)).when(accountRegistrationService).register(any(), any());
+        mockMvc.perform(post("/api/auth/register/account").contentType("application/json").content("""
+                {"username":"Scholar49","password":"Synthetic_River#Cloud_49&","requestId":"%s","challengeId":"%s"}
+                """.formatted(id, id))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40003));
+    }
+
+    @Test
+    void phoneRegistrationEndpointsAreAnonymousAndValidateInput() throws Exception {
+        String id = java.util.UUID.randomUUID().toString();
+        org.mockito.Mockito.when(phoneRegistrationService.sendCode(org.mockito.ArgumentMatchers.eq("13800000000"),
+                org.mockito.ArgumentMatchers.any())).thenReturn(new com.example.learning.user.dto.PhoneRegistrationCodeVO(id, 300, 60));
+        mockMvc.perform(post("/api/auth/register/phone-code").contentType("application/json")
+                .content("{\"phone\":\"13800000000\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.verificationId").value(id));
+        mockMvc.perform(post("/api/auth/register/phone-code").contentType("application/json")
+                .content("{\"phone\":\"123\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40000));
+        mockMvc.perform(post("/api/auth/register/phone").contentType("application/json").content("""
+                {"phone":"13800000000","code":"123456","password":"Synthetic_River#Cloud_49&",
+                 "username":"Scholar49","requestId":"%s","verificationId":"%s"}
+                """.formatted(java.util.UUID.randomUUID(), id)))
+                .andExpect(status().isOk());
+    }
 
     @Test
     void anonymousPrivateFileDownloadIsRejectedByProductionSecurityChain() throws Exception {

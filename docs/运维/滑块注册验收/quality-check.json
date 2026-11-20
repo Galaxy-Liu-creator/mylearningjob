@@ -1,0 +1,45 @@
+{
+  "mode": "read-only incremental quality runner; no hook state/trust changes",
+  "results": [
+    {
+      "name": "语法：docs/运维/滑块注册验收/backend-summary.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/deployment-receipt.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/public-verification.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/registration-result.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/rehearsal.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/source-manifest.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/滑块注册验收/verification-summary.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "gradle 项目任务",
+      "status": "skipped",
+      "output": "未审查或配置指纹已变化；先运行 doctor.py trust-project 并查看固定任务清单"
+    }
+  ]
+}

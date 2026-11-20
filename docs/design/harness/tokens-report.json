@@ -1,0 +1,227 @@
+{
+  "generatedFrom": "tokens-map.json",
+  "source": "frontend/src/styles/tokens.css",
+  "rows": [
+    {
+      "name": "--page",
+      "status": "aliased",
+      "token": "--bg-page",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--surface",
+      "status": "aliased",
+      "token": "--bg-surface",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--ink",
+      "status": "aliased",
+      "token": "--text-900",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--text",
+      "status": "aliased",
+      "token": "--text-700",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--muted",
+      "status": "aliased",
+      "token": "--text-500",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--green",
+      "status": "aliased",
+      "token": "--primary-600",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--green-hi",
+      "status": "aliased",
+      "token": "--primary-700",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--tint",
+      "status": "aliased",
+      "token": "--primary-50",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--selected",
+      "status": "aliased",
+      "token": "--primary-100",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--line",
+      "status": "aliased",
+      "token": "--border-200",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--soft-line",
+      "status": "aliased",
+      "token": "--border-100",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--rail",
+      "status": "aliased",
+      "token": "--surface-sunken",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--rim",
+      "status": "aliased",
+      "token": "--rim-highlight",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--glass",
+      "status": "aliased",
+      "token": "--surface-glass",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--gold",
+      "status": "aliased",
+      "token": "--accent-500",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--danger",
+      "status": "aliased",
+      "token": "--danger-600",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--danger-bg",
+      "status": "aliased",
+      "token": "--danger-50",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--input",
+      "status": "aliased",
+      "token": "--bg-surface",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--font",
+      "status": "aliased",
+      "token": "--font-body",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--serif",
+      "status": "aliased",
+      "token": "--font-display",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--shadow",
+      "status": "superseded",
+      "token": "--shadow-float",
+      "note": "投影色单独抽成变量是错误建模：整条 box-shadow 换成 var(--shadow-float)",
+      "light": {
+        "proto": null
+      },
+      "dark": null
+    },
+    {
+      "name": "--paper",
+      "status": "scoped",
+      "token": "--reading-paper",
+      "note": "只服务阅读预览纸面，定义在阅读预览作用域内",
+      "light": {
+        "proto": "#fffefa"
+      },
+      "dark": {
+        "proto": "#172D25"
+      }
+    },
+    {
+      "name": "--paper-text",
+      "status": "scoped",
+      "token": "--reading-ink",
+      "note": "只服务阅读预览纸面文字，定义在阅读预览作用域内",
+      "light": {
+        "proto": "#283F38"
+      },
+      "dark": {
+        "proto": "#D6E1D6"
+      }
+    }
+  ],
+  "summary": {
+    "total": 23,
+    "aliased": 20,
+    "superseded": 1,
+    "scoped": 2,
+    "gap": 0
+  }
+}

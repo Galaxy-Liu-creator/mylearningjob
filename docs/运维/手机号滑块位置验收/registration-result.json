@@ -1,0 +1,12 @@
+{
+  "missing_proof_rejected": true,
+  "slider_check": true,
+  "register": true,
+  "idempotent_retry": true,
+  "username_login": true,
+  "phone_marked_verified": false,
+  "sms_disabled": true,
+  "old_backend_compatible_with_v14_10": true,
+  "phone_saved_unverified": true,
+  "production_test_account_created": false
+}

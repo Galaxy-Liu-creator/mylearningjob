@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-05",
+  "timezone": "Asia/Taipei",
+  "backend": {
+    "classes": 15,
+    "tests": 113,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "jar_sha256": "2d3c6ab8afa1e9acae1a36a85bea51acf933ed075b0026e7eaae6e7b6a5467fd"
+  },
+  "frontend": {
+    "files": 19,
+    "tests": 142,
+    "failures": 0,
+    "typecheck": "passed",
+    "build": "passed",
+    "browser_tests": 7,
+    "browser_failures": 0,
+    "public_browser_tests": 2,
+    "public_browser_failures": 0,
+    "authentication_mocked": true,
+    "axe": "passed",
+    "desktop_sizes": [
+      "1024x768",
+      "1440x900",
+      "1920x1080",
+      "1440x600"
+    ],
+    "zoom": 1.25,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "design_detector_issues": 0
+  },
+  "behavior": {
+    "tabs": [
+      "邮箱注册",
+      "手机号注册"
+    ],
+    "default": "邮箱注册",
+    "captcha_auto_load": "valid complete mainland mobile number",
+    "placement": "immediately below phone field",
+    "click_to_expand": false,
+    "changing_phone_invalidates_proof": true,
+    "typing_other_fields_preserves_proof_before_submission": true,
+    "phone_saved": true,
+    "phone_verified": false,
+    "sms_enabled": false
+  },
+  "schema": "14.10 unchanged",
+  "public_static_files_verified": 145,
+  "quality": {
+    "task_added_line_whitespace": "passed",
+    "json": "passed",
+    "backend_automatic": "skipped: manifest fingerprint untrusted; no trust changes",
+    "manual_backend": "113 isolated tests and bootJar passed"
+  },
+  "production_test_account_created": false,
+  "real_public_ui": {
+    "tabs": [
+      "邮箱注册",
+      "手机号注册"
+    ],
+    "phone_bottom": 410.75,
+    "puzzle_top": 425.140625,
+    "png_loaded": true,
+    "click_to_expand": false,
+    "alerts": []
+  }
+}

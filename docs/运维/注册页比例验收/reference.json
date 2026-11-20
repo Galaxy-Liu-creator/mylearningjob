@@ -1,0 +1,48 @@
+{
+  "login": {
+    "wrap": {
+      "left": 629.921875,
+      "top": 96,
+      "width": 432.65625,
+      "height": 642.578125,
+      "bottom": 738.578125
+    },
+    "button": {
+      "left": 629.921875,
+      "top": 553.578125,
+      "width": 432.65625,
+      "height": 56,
+      "bottom": 609.578125
+    },
+    "panel": {
+      "left": 567.5,
+      "top": 88,
+      "width": 567.5,
+      "height": 709,
+      "bottom": 797
+    }
+  },
+  "register": {
+    "wrap": {
+      "left": 601.546875,
+      "top": 71.9375,
+      "width": 489.40625,
+      "height": 701.15625,
+      "bottom": 773.09375
+    },
+    "button": {
+      "left": 601.546875,
+      "top": 685.75,
+      "width": 489.40625,
+      "height": 49.40625,
+      "bottom": 735.15625
+    },
+    "panel": {
+      "left": 567.5,
+      "top": 56,
+      "width": 567.5,
+      "height": 741,
+      "bottom": 797
+    }
+  }
+}

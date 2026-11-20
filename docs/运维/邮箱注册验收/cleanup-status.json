@@ -1,0 +1,14 @@
+{
+  "removed_test_containers": [
+    "learning-email-test-mysql",
+    "learning-email-test-redis"
+  ],
+  "removed_generated_test_env": true,
+  "production": [
+    "learning-prod-frontend-1 Up 5 minutes (healthy)",
+    "learning-prod-backend-1 Up 6 minutes (healthy)",
+    "learning-prod-redis-1 Up 4 days (healthy)",
+    "learning-prod-mysql-1 Up 4 days (healthy)",
+    "learning-prod-clamav-1 Up 4 days (healthy)"
+  ]
+}

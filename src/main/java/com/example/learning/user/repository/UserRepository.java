@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
 
@@ -20,6 +21,10 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
     Optional<User> findByEmail(String email);
 
+    Optional<User> findByEmailAndEmailVerifiedTrue(String email);
+
+    List<User> findTop2ByPhoneAndPhoneVerifiedTrue(String phone);
+
     boolean existsByUsername(String username);
 
     boolean existsByRole(String role);
@@ -27,4 +32,5 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     boolean existsByEmailAndIdNot(String email, Long id);
 
     boolean existsByPhoneAndIdNot(String phone, Long id);
+    boolean existsByPhoneAndDeleted(String phone, Integer deleted);
 }

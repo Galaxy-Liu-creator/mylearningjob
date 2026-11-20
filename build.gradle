@@ -31,6 +31,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     // 邮件发送（QQ SMTP 验证码；未配置 MAIL_ENABLED 时回退日志打码）
     implementation 'org.springframework.boot:spring-boot-starter-mail'
+    // 阿里云号码认证：托管短信验证码生成与核验（非普通短信 SendSms）。
+    implementation 'com.aliyun:dypnsapi20170525:2.0.0'
     // Flyway 数据库迁移（V1 基线 + 后续增量脚本；版本由 Spring Boot BOM 管理）。
     // Boot 4 自动配置已模块化：必须用 starter-flyway 引入 spring-boot-flyway 模块，
     // 只加 org.flywaydb:flyway-core 时迁移不会执行（静默跳过）。

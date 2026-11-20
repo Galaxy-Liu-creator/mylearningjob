@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-05",
+  "timezone": "Asia/Taipei",
+  "runtime_changes": [
+    "frontend/src/views/auth/RegisterView.vue",
+    "frontend/src/styles/auth-surface.css"
+  ],
+  "component_tests": {
+    "files": 2,
+    "tests": 18,
+    "failures": 0
+  },
+  "typecheck": "passed",
+  "production_build": "passed",
+  "local_browser": {
+    "tests": 8,
+    "failures": 0,
+    "natural_flow_states": 12,
+    "desktop_sizes": [
+      "1104x797",
+      "1024x768",
+      "1440x900",
+      "1920x1080",
+      "1440x600"
+    ],
+    "zoom": 1.25,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "axe": "passed",
+    "authentication_mocked": true
+  },
+  "public_browser": {
+    "tests": 3,
+    "failures": 0,
+    "authentication_mocked": true
+  },
+  "source_unchanged_after_build": true,
+  "frontend_only": true,
+  "backend_container_unchanged": true,
+  "schema": "14.10 unchanged",
+  "design_detector_issues": 0,
+  "real_public_ui": {
+    "viewport": [
+      1104,
+      797
+    ],
+    "top_fields_unchanged": true,
+    "password_before_phone": true,
+    "image_loaded": true,
+    "button_down_px": 280.0
+  }
+}

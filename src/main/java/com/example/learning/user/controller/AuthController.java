@@ -4,7 +4,14 @@ import com.example.learning.common.result.Result;
 import com.example.learning.user.dto.LoginRequest;
 import com.example.learning.user.dto.LoginVO;
 import com.example.learning.user.dto.RefreshRequest;
-import com.example.learning.user.dto.RegisterRequest;
+import com.example.learning.user.dto.EmailRegisterRequest;
+import com.example.learning.user.dto.RegistrationCodeRequest;
+import com.example.learning.user.dto.RegistrationCodeVO;
+import com.example.learning.user.service.EmailRegistrationService;
+import com.example.learning.user.service.PhoneRegistrationService;
+import com.example.learning.user.dto.PhoneRegisterRequest;
+import com.example.learning.user.dto.PhoneRegistrationCodeRequest;
+import com.example.learning.user.dto.PhoneRegistrationCodeVO;
 import com.example.learning.user.dto.TokenVO;
 import com.example.learning.user.dto.PasswordResetRequest;
 import com.example.learning.user.dto.PasswordResetConfirmRequest;
@@ -37,25 +44,84 @@ import java.util.List;
 public class AuthController {
 
     private final AuthService authService;
+    private final EmailRegistrationService emailRegistrationService;
     private final PasswordResetService passwordResetService;
     private final AuthSessionService authSessionService;
     private final SessionVersionService sessionVersionService;
     private final ClientIpResolver clientIpResolver;
+    private final PhoneRegistrationService phoneRegistrationService;
+    private final com.example.learning.user.service.AccountRegistrationService accountRegistrationService;
+    private final com.example.learning.user.service.SliderCaptchaService sliderCaptchaService;
+    private final com.example.learning.user.service.PnvsProperties sms;
 
     public AuthController(AuthService authService, PasswordResetService passwordResetService,
                           AuthSessionService authSessionService, SessionVersionService sessionVersionService,
-                          ClientIpResolver clientIpResolver) {
+                          ClientIpResolver clientIpResolver, EmailRegistrationService emailRegistrationService,
+                          PhoneRegistrationService phoneRegistrationService,
+                          com.example.learning.user.service.AccountRegistrationService accountRegistrationService,
+                          com.example.learning.user.service.SliderCaptchaService sliderCaptchaService,
+                          com.example.learning.user.service.PnvsProperties sms) {
         this.authService = authService;
+        this.emailRegistrationService = emailRegistrationService;
         this.passwordResetService = passwordResetService;
         this.authSessionService = authSessionService;
         this.sessionVersionService = sessionVersionService;
         this.clientIpResolver = clientIpResolver;
+        this.phoneRegistrationService = phoneRegistrationService;
+        this.accountRegistrationService = accountRegistrationService;
+        this.sliderCaptchaService = sliderCaptchaService;
+        this.sms = sms;
+    }
+
+    @GetMapping("/register/options")
+    public Result<java.util.Map<String, Boolean>> registrationOptions() {
+        return Result.ok(java.util.Map.of("phoneRegistrationEnabled", sms.enabled()));
+    }
+
+    @PostMapping("/register/slider")
+    public Result<com.example.learning.user.dto.SliderChallengeVO> slider(
+            @Valid @RequestBody com.example.learning.user.dto.SliderChallengeRequest request, HttpServletRequest http) {
+        return Result.ok(sliderCaptchaService.create(request.requestId(), clientIpResolver.resolve(http)));
+    }
+
+    @PostMapping("/register/slider/verify")
+    public Result<Void> verifySlider(@Valid @RequestBody com.example.learning.user.dto.SliderVerifyRequest request,
+                                     HttpServletRequest http) {
+        sliderCaptchaService.verify(request.challengeId(), request.requestId(), request.offset(), clientIpResolver.resolve(http));
+        return Result.ok();
+    }
+
+    @PostMapping("/register/account")
+    public Result<Void> registerAccount(@Valid @RequestBody com.example.learning.user.dto.RegisterRequest request,
+                                       HttpServletRequest http) {
+        accountRegistrationService.register(request, clientIpResolver.resolve(http));
+        return Result.ok();
     }
 
     /** 1.1 注册 */
-    @PostMapping("/register")
-    public Result<Void> register(@Valid @RequestBody RegisterRequest request) {
-        authService.register(request);
+    @PostMapping({"/register", "/register/email"})
+    public Result<Void> register(@Valid @RequestBody EmailRegisterRequest request, HttpServletRequest http) {
+        emailRegistrationService.register(request, clientIpResolver.resolve(http));
+        return Result.ok();
+    }
+
+    @PostMapping("/register/email-code")
+    public Result<RegistrationCodeVO> registrationCode(@Valid @RequestBody RegistrationCodeRequest request,
+                                                      HttpServletRequest http) {
+        return Result.ok(emailRegistrationService.sendCode(request.email(), clientIpResolver.resolve(http)));
+    }
+
+    /** 1.12 手机号注册发码 */
+    @PostMapping("/register/phone-code")
+    public Result<PhoneRegistrationCodeVO> phoneRegistrationCode(
+            @Valid @RequestBody PhoneRegistrationCodeRequest request, HttpServletRequest http) {
+        return Result.ok(phoneRegistrationService.sendCode(request.phone(), clientIpResolver.resolve(http)));
+    }
+
+    @PostMapping("/register/phone")
+    public Result<Void> registerPhone(@Valid @RequestBody PhoneRegisterRequest request,
+                                     HttpServletRequest http) {
+        phoneRegistrationService.register(request, clientIpResolver.resolve(http));
         return Result.ok();
     }
 

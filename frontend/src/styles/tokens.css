@@ -14,7 +14,10 @@
   --accent-100:  #F5E9D4;    /* 金色淡底 */
   --bg-page:     #F6F8F7;    /* 页面底色（米白偏青） */
   --bg-surface:  #FFFFFF;    /* 卡片 */
+  --surface-sunken: #F3F7F5; /* 凹陷底：表头、分段控件、只读输入、胶囊标签 */
+  --surface-glass:  #ffffffc9; /* 半透明外壳：顶栏、侧栏、工作区（仅外壳，不用于表格密集区） */
   --border-200:  #E2E9E7;    /* 卡片描边、分隔线 */
+  --border-100:  #EAF0ED;    /* 第二层分隔线：表格行、工具栏底、目录头（比边框更淡） */
   --text-900:    #15211F;    /* 标题 */
   --text-700:    #3D514D;    /* 正文 */
   --text-500:    #6B807C;    /* 次要文字 (对白底 4.6:1) */
@@ -25,10 +28,11 @@
   --accent-700: #8A6519;   /* 金铜深字（金底徽章上的文字） */
   --on-dark:     #F2F7F5;    /* 深底上的文字 */
   --on-dark-muted: rgba(242,247,245,.64);
+  --rim-highlight: #ffffffeb; /* 1px 内高光边：去卡片化后维持层次，与描边搭配 */
 
   /* === 字体 === */
-  --font-display: "Noto Serif SC", "Songti SC", serif;   /* 大标题/数字强调 */
-  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;   /* 大标题/数字强调 */
+  --font-body: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;  /* Linux 上 fontconfig 会把 "Noto Sans SC" 替换成非 CJK 面，故 CJK 面必须排第一 */
   --font-mono: "JetBrains Mono", "Consolas", monospace;  /* 计时器、题号、公式 */
 
   /* === 字阶（px）=== */
@@ -44,6 +48,7 @@
   /* === 阴影（极克制，靠描边分层）=== */
   --shadow-card: 0 1px 2px rgba(11,36,34,.04), 0 4px 16px rgba(11,36,34,.06);
   --shadow-lift: 0 8px 30px rgba(11,36,34,.12);   /* hover 抬升 */
+  --shadow-float: 0 18px 48px -24px #244E4317;    /* 浮起容器（工作区/浮层）整套投影，配 --rim-highlight 用 */
 
   /* === 动效 === */
   --ease-out: cubic-bezier(.22,1,.36,1);
@@ -69,7 +74,10 @@ html.dark {
   --accent-100:  #3a2f1b;
   --bg-page:     #0b1917;
   --bg-surface:  #122522;
+  --surface-sunken: #152E26;
+  --surface-glass:  #102a25d4;
   --border-200:  #26433d;
+  --border-100:  #253F36;
   --text-900:    #ecf4f1;
   --text-700:    #c2d2ce;
   --text-500:    #89a19b;
@@ -82,8 +90,10 @@ html.dark {
   --accent-700:  #e0bd77;
   --on-dark:     #f2f7f5;
   --on-dark-muted: rgba(242, 247, 245, 0.64);
+  --rim-highlight: #a6e7d529;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
   --shadow-lift: 0 8px 30px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 18px 48px -24px #020c0a50;
 
   color-scheme: dark; /* 原生控件（滚动条/输入框自动填充）跟随暗色 */
 }

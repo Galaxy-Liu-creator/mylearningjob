@@ -1,0 +1,10 @@
+{
+  "register": true,
+  "same_request_replay": true,
+  "username_login": true,
+  "phone_login": true,
+  "phone_verified": true,
+  "environment": "isolated production-copy database",
+  "production_user_created": false,
+  "completed_at": "2026-11-04T14:21:35.306116+00:00"
+}

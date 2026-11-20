@@ -1,0 +1,30 @@
+{
+  "mode": "read-only incremental runner; native trust unchanged",
+  "results": [
+    {
+      "name": "语法：docs/运维/注册页自然布局验收/public-verification.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/注册页自然布局验收/source-manifest.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/注册页自然布局验收/verification-summary.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/注册页自然布局验收/deployment-receipt.json",
+      "status": "passed",
+      "output": ""
+    },
+    {
+      "name": "语法：docs/运维/注册页自然布局验收/public-layout-geometry.json",
+      "status": "passed",
+      "output": ""
+    }
+  ]
+}

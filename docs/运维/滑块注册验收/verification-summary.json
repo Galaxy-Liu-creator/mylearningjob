@@ -1,0 +1,63 @@
+{
+  "date": "2026-11-05",
+  "timezone": "Asia/Taipei",
+  "backend": {
+    "classes": 15,
+    "tests": 111,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "jar_sha256": "d0cf30dae9a0be20fc326645a647a1298117d8e2437b99a169eefb2d85064817"
+  },
+  "frontend": {
+    "test_files": 19,
+    "tests": 141,
+    "failures": 0,
+    "typecheck": "passed",
+    "build": "passed",
+    "browser": {
+      "tests": 7,
+      "failures": 0,
+      "authentication_mocked": true,
+      "axe": "passed",
+      "desktop_sizes": [
+        "1024x768",
+        "1440x900",
+        "1920x1080",
+        "1440x600"
+      ],
+      "zoom": 1.25,
+      "themes": [
+        "light",
+        "dark"
+      ]
+    },
+    "public_browser": {
+      "tests": 2,
+      "failures": 0,
+      "execution": "layout/keyboard passed then targeted registration flow passed",
+      "authentication_mocked": true,
+      "first_load_dictionary_wait_seconds": 45,
+      "note": "Initial public password dictionary load exceeded the prior 20s test wait; final targeted flow passed without changing product policy."
+    },
+    "visual_review": "real production puzzle inspected at 1440x900",
+    "design_detector_issues": 0
+  },
+  "production": {
+    "release_tag": "slider20261105163650828383",
+    "schema": "14.10",
+    "sms_enabled": false,
+    "services": "5 healthy",
+    "test_account_created": false,
+    "static_files_verified": 145
+  },
+  "final_test_file_sha256": "ad2f308d4f5bdbe290fd5e715fdf415f50d4109c440c9ce17f8f04f3a8bc03f1",
+  "quality_checks": {
+    "incremental_json": "7 passed",
+    "new_file_whitespace": "passed",
+    "backend_automatic_task": "skipped: build manifest fingerprint not trusted locally; trust database unchanged",
+    "manual_backend_verification": "15 classes / 111 tests and bootJar passed in isolated cloud containers",
+    "hook_stop_entry": "native state path outside workspace; read-only incremental runner used without modifying hook state",
+    "temporary_containers_and_credentials": "removed"
+  }
+}

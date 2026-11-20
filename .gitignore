@@ -104,3 +104,10 @@ Thumbs.db
 .comet-state.lock
 .comet-state-transaction.json
 # <<< Comet managed project state <<<
+# Local agent hooks & temporary external design exports / manual test PDFs
+/.agents/
+/.codex/
+/UI设计稿/
+/docs/测试文件/
+/docs/comet/archive/2026-10-25-sync-windows-gradle-config/
+/docs/comet/specs/windows-repository-sync/

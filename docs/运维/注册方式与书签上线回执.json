@@ -1,0 +1,250 @@
+{
+  "release_tag": "regtabs2026110199675a2bb83c",
+  "verified_backend_tag": "regtabs20261101bd59204aec7c",
+  "source_sha256": "99675a2bb83c67424557e081f7afaa9ccd6a96e9cc23e53c157c826a41be12d9",
+  "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+  "old_current": "/home/ubuntu/learning-deploy/releases/email2026110192e50b4b102f",
+  "old_release_tag": "email2026110192e50b4b102f",
+  "backend_jar_sha256": "68ed8fa92d47cb4c5b81c8f86a84c9822e324261db01ef2939e8c83c88d22e26",
+  "backup": "/home/ubuntu/learning-deploy/backups/regtabs2026110199675a2bb83c/database-before-email.sql.gz",
+  "backup_sha256": "67be019f08b1640999e8d78ae68c894d0c71d23b630704f487e0860b64ddb0db",
+  "migration_rehearsal": "passed",
+  "duplicate_email_groups": 0,
+  "git_email_committed": false,
+  "deployed": true,
+  "checks": {
+    "migration_version": "14.8",
+    "/healthz": 200,
+    "/": 200,
+    "/login": 200,
+    "/register": 200,
+    "/settings/security": 200,
+    "subjects_api": "passed",
+    "anonymous_private_api": 401,
+    "mandatory_email_registration": 400,
+    "username_required": 400,
+    "smtp_configuration": "preserved; verified SMTP sender unchanged",
+    "static_assets_verified": 134,
+    "backend_health": "healthy",
+    "frontend_health": "healthy",
+    "mysql_health": "healthy",
+    "redis_health": "healthy",
+    "clamav_health": "healthy",
+    "certificate_timer": "active"
+  },
+  "containers_before": {
+    "backend": {
+      "id": "e81be06f0491c4f8d4fcd5dfd0da11f74e5d7aa1e76b7651192efa34af520480",
+      "image": "sha256:3c3e1ac52ce75baa5d4584ee333325bfcca2ac853ddfa36523f6d3030f1218b4",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_uploads",
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Destination": "/app/upload"
+        }
+      ]
+    },
+    "frontend": {
+      "id": "ac8a5cd1bef06dfca818b880b14b61fd770f73cafea709c1f789f9f5fdfe0bbd",
+      "image": "sha256:2c5d560fae979efcfff88aae65d8ce8e418ae104ddd9632ab1c47bfb6ca8c51a",
+      "mounts": [
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Destination": "/etc/letsencrypt"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Destination": "/etc/nginx/conf.d/default.conf"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Destination": "/var/www/acme"
+        }
+      ]
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_mysql",
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Destination": "/var/lib/mysql"
+        }
+      ]
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "image": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_redis",
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Destination": "/data"
+        }
+      ]
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "image": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_clamav",
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Destination": "/var/lib/clamav"
+        }
+      ]
+    }
+  },
+  "containers_after": {
+    "backend": {
+      "id": "0e45674985178629541a8ccd26e2e1fb1f61bbe3bd0d2112740fb14232f756ed",
+      "image": "sha256:f35d20219f57484ad174a35097cd1679f77e5b1d5de9b0fa12717bba8007d2cc",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_uploads",
+          "Source": "/var/lib/docker/volumes/learning-prod_uploads/_data",
+          "Destination": "/app/upload"
+        }
+      ]
+    },
+    "frontend": {
+      "id": "c4a391be44114f31bb691f3f70673a138e797a2991cc5dfe86ed99c07bf09475",
+      "image": "sha256:ca9ba54cb75c4a4cbbf01648854893ffc434d5b6c3414b14acece14bc7a0b686",
+      "mounts": [
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/certificates",
+          "Destination": "/etc/letsencrypt"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/nginx.conf",
+          "Destination": "/etc/nginx/conf.d/default.conf"
+        },
+        {
+          "Type": "bind",
+          "Source": "/home/ubuntu/learning-deploy/acme-webroot",
+          "Destination": "/var/www/acme"
+        }
+      ]
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "image": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_mysql",
+          "Source": "/var/lib/docker/volumes/learning-prod_mysql/_data",
+          "Destination": "/var/lib/mysql"
+        }
+      ]
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "image": "sha256:5fa2edb1e408fa8235e6db8fab01d1afaaae96c9403ba67b70feceb8661e8621",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_redis",
+          "Source": "/var/lib/docker/volumes/learning-prod_redis/_data",
+          "Destination": "/data"
+        }
+      ]
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "image": "sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d",
+      "mounts": [
+        {
+          "Type": "volume",
+          "Name": "learning-prod_clamav",
+          "Source": "/var/lib/docker/volumes/learning-prod_clamav/_data",
+          "Destination": "/var/lib/clamav"
+        }
+      ]
+    }
+  },
+  "source_is_uncommitted_auth_overlay": true,
+  "github_head_unchanged": "17478405b7ca94a840c174cb8008682619aab910",
+  "observed_at_utc": "2026-11-01T14:55:15.333386+00:00",
+  "new_migration": false,
+  "frontend_validation": {
+    "unit_tests_passed": 131,
+    "production_build": "passed locally and on deployment host",
+    "browser_tests_passed": 4,
+    "desktop_theme_zoom_states": 24,
+    "layout_overflow_states": 0,
+    "axe_states_passed": 2,
+    "external_font_requests_in_browser_tests": "blocked to exercise local fallback without external network dependency"
+  },
+  "backend_validation": {
+    "release_tag": "regtabs20261101bd59204aec7c",
+    "source_sha256": "bd59204aec7cf8e90434fd494b25f62c150ed8ed32486400a690b856cb786bfa",
+    "base_commit": "17478405b7ca94a840c174cb8008682619aab910",
+    "previous_release_tag": "email2026110192e50b4b102f",
+    "git_email_committed": false,
+    "verification_scope": "auth registration, login, binding, recovery, HTTP contracts and Flyway; real isolated MySQL/Redis",
+    "tests": 87,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "test_classes": 12,
+    "test_exit": 0,
+    "result_directory": "/tmp/learning-registration-tabs-verify/results-1793542053640994487"
+  },
+  "runtime_validation": {
+    "observed_at_utc": "2026-11-01T14:55:15.333386+00:00",
+    "runtime_jar_matches_tested_artifact": true,
+    "backend_startup_error_records": 0,
+    "public_asset_count": 135,
+    "new_migration": false,
+    "schema_version": "14.8"
+  },
+  "public_verification": {
+    "observed_at_utc": "2026-11-01T14:59:11.818503+00:00",
+    "origin": "https://150.158.179.219",
+    "ssl_verification": true,
+    "checks": {
+      "/healthz": 200,
+      "/": 200,
+      "/login": 200,
+      "/register": 200,
+      "/settings/security": 200,
+      "subjects_api": "passed",
+      "anonymous_private_api": 401,
+      "email_required": 400,
+      "public_static_assets_verified": 135,
+      "http_to_https": "passed"
+    },
+    "failed_checks": 0
+  },
+  "bookmark_scope": {
+    "form_template_outside_bookmarks_unchanged": true,
+    "styles_outside_bookmarks_unchanged": true,
+    "active_color": "current primary theme token; same foreground as primary button"
+  },
+  "git_commit_performed": false,
+  "git_push_performed": false,
+  "quality_validation": {
+    "whole_worktree_hook_diff": "pre-existing CRLF lines are flagged against HEAD; existing lines preserved, new lines corrected",
+    "task_incremental_snapshot_diff": "passed for all changed baseline files",
+    "changed_files_checked": 18,
+    "json_syntax": "passed",
+    "hook_affected_frontend_tests_passed": 7,
+    "typecheck": "passed in production build",
+    "java_regression": "87 passed on cloud isolated MySQL/Redis",
+    "git_head_unchanged": true,
+    "git_index_empty": true,
+    "runtime_source_semantically_matches_release": true
+  }
+}
