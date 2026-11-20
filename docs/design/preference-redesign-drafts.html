@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>偏好设置界面美化设计稿（方案 A / B / C）· 精英学院 EliteAcademy</title>
+  <style>
+    /* =========================================================
+       1. EliteAcademy Design Tokens (对齐 frontend/src/styles/tokens.css)
+       ========================================================= */
+    :root {
+      --ink-900: #0B2422;
+      --ink-800: #103834;
+      --primary-700: #14554E;
+      --primary-600: #19685F;
+      --primary-500: #2A8074;
+      --primary-100: #DCEBE8;
+      --primary-50:  #EEF5F3;
+      --accent-700:  #8A6519;
+      --accent-500:  #C99845;
+      --accent-100:  #F5E9D4;
+      --bg-page:     #F6F8F7;
+      --bg-surface:  #FFFFFF;
+      --surface-sunken: #F3F7F5;
+      --surface-glass:  #ffffffc9;
+      --border-200:  #E2E9E7;
+      --border-100:  #EAF0ED;
+      --text-900:    #15211F;
+      --text-700:    #3D514D;
+      --text-500:    #58716B;
+      --success-600: #2E7D5B;
+      --success-50:  #EDF6F1;
+      --danger-600:  #C2483F;
+      --danger-50:   #FBF0EF;
+      --danger-200:  #EFD2CF;
+      --warning-600: #B97D24;
+      --on-dark:     #F2F7F5;
+      --on-dark-muted: rgba(242, 247, 245, 0.64);
+      --rim-highlight: #ffffffeb;
+
+      --workspace-canvas: #FBFCFC;
+      --workspace-card-fill: #FFFFFF;
+      --workspace-card-border: #DCE5E1;
+      --workspace-card-shadow: 0 2px 6px rgba(15, 23, 21, 0.04), 0 10px 26px -14px rgba(15, 23, 21, 0.12);
+      --workspace-gold: #90641E;
+      --shadow-card: 0 1px 2px rgba(11, 36, 34, 0.04), 0 4px 16px rgba(11, 36, 34, 0.06);
+      --shadow-lift: 0 8px 26px -6px rgba(11, 36, 34, 0.14);
+
+      --font-display: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", serif;
+      --font-body: "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Consolas", monospace;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --ease-out: cubic-bezier(.22, 1, .36, 1);
+      --dur-fast: 160ms;
+      --dur-base: 240ms;
+
+      --preview-scale: 1;
+      color-scheme: light;
+    }
+
+    html.dark {
+      --ink-900: #071210;
+      --ink-800: #0D201D;
+      --primary-700: #4CC0AE;
+      --primary-600: #3BAE9C;
+      --primary-500: #2F9788;
+      --primary-100: #183A34;
+      --primary-50:  #12312C;
+      --accent-700:  #E0BD77;
+      --accent-500:  #D9AC5C;
+      --accent-100:  #3A2F1B;
+      --bg-page:     #0B1917;
+      --bg-surface:  #152825;
+      --surface-sunken: #10211E;
+      --surface-glass:  #102a25d4;
+      --border-200:  #26433D;
+      --border-100:  #1E3732;
+      --text-900:    #ECF4F1;
+      --text-700:    #C2D2CE;
+      --text-500:    #9AB1AA;
+      --success-600: #4CAF87;
+      --success-50:  #123329;
+      --danger-600:  #E07B72;
+      --danger-50:   #3A2321;
+      --danger-200:  #5C3531;
+      --warning-600: #D9A254;
+      --rim-highlight: rgba(166, 231, 213, 0.14);
+
+      --workspace-canvas: #0D2621;
+      --workspace-card-fill: #172F28;
+      --workspace-card-border: #2D4B41;
+      --workspace-card-shadow: 0 2px 6px rgba(2, 11, 8, 0.25), 0 12px 28px -14px rgba(2, 11, 8, 0.55);
+      --workspace-gold: #E0BD77;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
+      --shadow-lift: 0 10px 28px rgba(0, 0, 0, 0.5);
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-700);
+      background: var(--workspace-canvas);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    fieldset { min-width: 0; border: 0; }
+    ::selection { background: var(--primary-100); color: var(--text-900); }
+    :focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+
+    /* =========================================================
+       2. 审稿控制栏（仅设计稿预览切换用）
+       ========================================================= */
+    .draft-reviewer-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      padding: 10px 24px;
+      background: #0B2422;
+      color: #ECF4F1;
+      border-bottom: 1px solid rgba(166, 231, 213, 0.16);
+      font-size: 13px;
+    }
+    .draft-reviewer-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .draft-badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(59, 174, 156, 0.2);
+      border: 1px solid rgba(76, 192, 174, 0.35);
+      color: #8FE5D6;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .draft-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .draft-tab {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 34px;
+      padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      color: rgba(236, 244, 241, 0.78); border: 1px solid transparent;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .draft-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .draft-tab.is-active {
+      background: #19685F; color: #fff;
+      border-color: rgba(143, 229, 214, 0.35); font-weight: 600;
+    }
+    .draft-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .draft-tool-btn {
+      min-height: 30px; padding: 5px 11px; border-radius: 6px; font-size: 12px;
+      color: rgba(236, 244, 241, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .draft-tool-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.3); }
+    .draft-tool-btn[aria-pressed="true"] {
+      background: rgba(201, 152, 69, 0.22);
+      border-color: rgba(224, 189, 119, 0.55);
+      color: #F7DFB2;
+    }
+
+    .draft-brief-strip {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 12px 16px; padding: 11px 24px;
+      background: var(--surface-sunken);
+      border-bottom: 1px solid var(--border-200);
+      font-size: 13px; color: var(--text-700);
+    }
+    .draft-brief-strip strong { color: var(--text-900); font-weight: 700; margin-right: 8px; }
+    .draft-brief-tags { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+    .draft-brief-tag {
+      padding: 3px 10px; border-radius: 999px;
+      background: var(--bg-surface); border: 1px solid var(--border-200);
+      font-size: 11px; color: var(--text-500);
+    }
+
+    .viewport-stage {
+      width: 100%;
+      margin-inline: auto;
+      background: var(--workspace-canvas);
+      transition: max-width 220ms var(--ease-out);
+    }
+    .viewport-stage[data-viewport="1440"] {
+      max-width: 1440px;
+      box-shadow: 0 0 0 1px var(--border-200), 0 24px 60px -24px rgba(11, 36, 34, 0.22);
+      margin-block: 16px 32px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .viewport-stage[data-viewport="1024"] {
+      max-width: 1024px;
+      box-shadow: 0 0 0 1px var(--border-200), 0 24px 60px -24px rgba(11, 36, 34, 0.22);
+      margin-block: 16px 32px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       3. 公共工作区壳层（对齐 PublicHeader + LearningWorkspace + AppSidebar）
+       ========================================================= */
+    .ea-header {
+      position: relative; z-index: 20;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-200);
+    }
+    .ea-header-inner {
+      min-height: 64px;
+      padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .ea-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text-900); flex-shrink: 0; }
+    .ea-brand-mark { width: 30px; height: 32px; display: grid; place-items: center; color: var(--primary-700); }
+    html.dark .ea-brand-mark { color: var(--accent-700); }
+    .ea-brand strong { font-family: var(--font-display); font-size: 21px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
+    .ea-brand small { color: var(--workspace-gold); font-size: 12px; font-weight: 500; }
+    .ea-nav { display: flex; gap: clamp(22px, 3vw, 48px); margin-inline: auto; }
+    .ea-nav a { color: var(--text-500); font-size: 14px; padding: 11px 0; white-space: nowrap; }
+    .ea-nav a:hover { color: var(--primary-600); }
+    .ea-header-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .ea-icon-btn {
+      display: grid; place-items: center; width: 34px; height: 34px;
+      border-radius: 8px; color: var(--text-500);
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .ea-icon-btn:hover { background: var(--primary-50); color: var(--primary-600); }
+    .ea-user-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px 5px 6px; border-radius: 999px;
+      border: 1px solid var(--border-200); background: var(--bg-surface);
+      font-size: 13px; font-weight: 500; color: var(--text-900);
+    }
+    .ea-avatar {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--primary-100); color: var(--primary-700);
+      display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    }
+
+    .ea-workspace-body {
+      display: flex;
+      align-items: stretch;
+      min-height: calc(100svh - 140px);
+    }
+    .ea-sidebar {
+      --sidebar-text: #58716B;
+      width: 220px; flex: 0 0 220px;
+      padding: 20px 12px;
+      border-right: 1px solid var(--border-200);
+      background: var(--workspace-canvas);
+    }
+    html.dark .ea-sidebar { --sidebar-text: #9AB1AA; }
+    .ea-sidebar-group { display: flex; flex-direction: column; gap: 3px; }
+    .ea-sidebar-group + .ea-sidebar-group {
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-200);
+    }
+    .ea-sidebar-caption { margin: 0 16px 4px; color: var(--sidebar-text); font-size: 11px; line-height: 20px; }
+    .ea-sidebar-link {
+      display: flex; align-items: center; gap: 12px; min-height: 38px;
+      padding: 7px 14px; border-radius: 8px; color: var(--sidebar-text);
+      font-size: 13px; line-height: 24px;
+      transition: color 160ms ease, background-color 160ms ease;
+    }
+    .ea-sidebar-link:hover { color: var(--primary-700); background: var(--primary-50); }
+    .ea-sidebar-link.is-active {
+      color: var(--primary-700);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--primary-500) 16%, transparent), var(--primary-50));
+      box-shadow: inset 2px 0 var(--primary-600), inset 0 1px 0 var(--rim-highlight);
+      font-weight: 600;
+    }
+
+    .ea-content {
+      min-width: 0;
+      flex: 1;
+      padding: 28px clamp(24px, 2.8vw, 48px) 48px;
+      background:
+        radial-gradient(ellipse 65% 480px at 92% 4%, rgba(120, 199, 179, 0.14), transparent 72%),
+        radial-gradient(ellipse 50% 420px at 18% 22%, rgba(196, 216, 202, 0.12), transparent 78%),
+        var(--workspace-canvas);
+    }
+    html.dark .ea-content {
+      background:
+        radial-gradient(ellipse 65% 480px at 92% 4%, rgba(22, 102, 87, 0.28), transparent 72%),
+        radial-gradient(ellipse 50% 420px at 18% 22%, rgba(21, 90, 73, 0.18), transparent 78%),
+        var(--workspace-canvas);
+    }
+
+    .viewport-stage[data-viewport="1024"] .ea-sidebar { width: 184px; flex-basis: 184px; padding-inline: 10px; }
+    .viewport-stage[data-viewport="1024"] .ea-content { padding: 24px 22px 40px; }
+    @media (max-width: 1180px) {
+      .ea-sidebar { width: 184px; flex-basis: 184px; }
+      .ea-content { padding: 24px 22px 40px; }
+    }
+
+    /* =========================================================
+       4. 共享高质感基础控件
+       ========================================================= */
+    .surface-card {
+      border: 1px solid var(--workspace-card-border);
+      border-radius: var(--radius-md);
+      background: var(--workspace-card-fill);
+      box-shadow: var(--workspace-card-shadow);
+    }
+    .hr-divider {
+      border: 0;
+      height: 1px;
+      background: var(--border-100);
+      margin: 0;
+    }
+
+    .segmented {
+      display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+      border: 1px solid var(--border-200); border-radius: 9px;
+      background: var(--surface-sunken);
+    }
+    .seg-btn {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      min-height: 32px; padding: 5px 12px; border-radius: 6px;
+      border: 1px solid transparent; color: var(--text-700);
+      font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap;
+      transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+    }
+    .seg-btn:hover:not(.is-active) {
+      color: var(--text-900);
+      background: color-mix(in srgb, var(--primary-100) 45%, transparent);
+    }
+    .seg-btn.is-active {
+      background: var(--bg-surface); border-color: var(--border-200);
+      color: var(--primary-700); font-weight: 600;
+      box-shadow: 0 1px 3px rgba(11, 36, 34, 0.08);
+    }
+    html.dark .seg-btn.is-active {
+      background: #1C3A32; border-color: #365C50;
+      color: var(--text-900); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .ea-switch {
+      position: relative; display: inline-flex; align-items: center;
+      width: 46px; height: 26px; padding: 3px; border-radius: 999px;
+      background: #889E98; flex-shrink: 0;
+      transition: background-color var(--dur-fast) var(--ease-out);
+    }
+    html.dark .ea-switch { background: #36524A; }
+    .ea-switch[aria-checked="true"] { background: var(--primary-600); }
+    .ea-switch-thumb {
+      width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(11, 36, 34, 0.28);
+      transform: translateX(0);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+    .ea-switch[aria-checked="true"] .ea-switch-thumb { transform: translateX(20px); }
+
+    .ea-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 38px; padding: 8px 15px; border-radius: 9px;
+      font-size: 13px; font-weight: 600; white-space: nowrap;
+      transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+    }
+    .ea-btn-secondary {
+      border: 1px solid var(--border-200); background: var(--bg-surface); color: var(--primary-700);
+    }
+    .ea-btn-secondary:hover:not(:disabled) {
+      background: var(--primary-50); border-color: var(--primary-500); transform: translateY(-1px);
+    }
+    .ea-btn-danger-outline {
+      border: 1px solid var(--danger-200); background: var(--danger-50); color: var(--danger-600);
+    }
+    .ea-btn-danger-outline:hover:not(:disabled) { border-color: var(--danger-600); }
+    .ea-btn:disabled { opacity: 0.65; cursor: wait; }
+
+    /* 写实微缩工作区卡片 */
+    .theme-card-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+    }
+    .theme-choice {
+      position: relative; display: flex; flex-direction: column; text-align: left;
+      padding: 10px; border-radius: 11px;
+      border: 1px solid var(--border-200); background: var(--surface-sunken);
+      transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+    }
+    .theme-choice:hover { border-color: var(--primary-500); transform: translateY(-1px); }
+    .theme-choice.is-active {
+      border-color: var(--primary-600); background: var(--bg-surface);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-600) 18%, transparent), 0 6px 18px -10px rgba(15, 23, 21, 0.16);
+    }
+    .mini-ui {
+      position: relative; display: block; width: 100%; aspect-ratio: 16 / 9.5;
+      border-radius: 7px; overflow: hidden; background: #F6F8F7;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 21, 0.08);
+    }
+    .mini-ui-half { position: absolute; inset: 0; }
+    .mini-ui-dark-layer { background: #0D221E; }
+    .mini-ui-system .mini-ui-dark-layer { clip-path: polygon(54% 0, 100% 0, 100% 100%, 42% 100%); }
+    .mini-bar-top {
+      height: 11px; padding: 0 6px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid #E2E9E7; background: #FFFFFF;
+    }
+    .mini-ui-dark-layer .mini-bar-top { background: #132824; border-bottom-color: #26433D; }
+    .mini-dots { display: flex; gap: 2.5px; }
+    .mini-dots i { width: 3px; height: 3px; border-radius: 50%; background: #9BB4AD; }
+    .mini-ui-dark-layer .mini-dots i { background: #3E665C; }
+    .mini-pill-top { width: 14px; height: 3px; border-radius: 999px; background: #DCEBE8; }
+    .mini-ui-dark-layer .mini-pill-top { background: #234A42; }
+    .mini-rail {
+      position: absolute; top: 11px; bottom: 0; left: 0; width: 23%;
+      padding: 7px 5px; background: #F0F5F3; border-right: 1px solid #E2E9E7;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .mini-ui-dark-layer .mini-rail { background: #102420; border-right-color: #26433D; }
+    .mini-rail i { height: 3px; border-radius: 2px; background: #D2DFDA; }
+    .mini-rail i.active { background: #19685F; width: 88%; }
+    .mini-ui-dark-layer .mini-rail i { background: #28473F; }
+    .mini-ui-dark-layer .mini-rail i.active { background: #3BAE9C; }
+    .mini-stage {
+      position: absolute; top: 16px; left: 28%; right: 8%; bottom: 8px;
+      padding: 7px 8px; border-radius: 5px; background: #FFFFFF;
+      box-shadow: inset 0 0 0 1px #E2E9E7;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .mini-ui-dark-layer .mini-stage { background: #172F28; box-shadow: inset 0 0 0 1px #2D4B41; }
+    .mini-h { width: 58%; height: 5px; border-radius: 2px; background: #15211F; opacity: 0.78; }
+    .mini-ui-dark-layer .mini-h { background: #ECF4F1; opacity: 0.85; }
+    .mini-l1 { width: 92%; height: 3px; border-radius: 2px; background: #CBD8D3; }
+    .mini-l2 { width: 76%; height: 3px; border-radius: 2px; background: #DCE5E1; }
+    .mini-ui-dark-layer .mini-l1 { background: #35594E; }
+    .mini-ui-dark-layer .mini-l2 { background: #28473F; }
+    .mini-cta { margin-top: auto; width: 28px; height: 6px; border-radius: 3px; background: #19685F; }
+    .mini-ui-dark-layer .mini-cta { background: #3BAE9C; }
+
+    .theme-meta-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 4px 2px;
+    }
+    .theme-name { font-size: 13px; font-weight: 600; color: var(--text-900); }
+    .theme-choice.is-active .theme-name { color: var(--primary-700); }
+    .theme-check {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 1.5px solid var(--border-200); display: grid; place-items: center; color: #fff;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .theme-choice.is-active .theme-check { background: var(--primary-600); border-color: var(--primary-600); }
+    .theme-choice:not(.is-active) .theme-check svg { opacity: 0; }
+
+    /* =========================================================
+       5. 方案 A：工作台实景双栏（Modern Workspace Studio）
+       ========================================================= */
+    .scheme-panel[hidden] { display: none; }
+
+    .scheme-a { max-width: 1380px; margin-inline: auto; }
+    .a-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      flex-wrap: wrap; gap: 16px; margin-bottom: 24px;
+    }
+    .a-title {
+      font-size: clamp(26px, 2.2vw, 32px);
+      font-weight: 900; letter-spacing: -0.035em; line-height: 1.25; color: var(--text-900);
+    }
+    .a-title-accent { position: relative; display: inline-block; color: var(--primary-600); }
+    .a-title-accent::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: 2px;
+      height: 3px; border-radius: 999px; background: var(--accent-500); opacity: 0.72;
+    }
+    .a-summary-bar {
+      display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--border-200); background: var(--bg-surface);
+      font-size: 12px; color: var(--text-700); font-variant-numeric: tabular-nums;
+      box-shadow: 0 1px 2px rgba(15, 23, 21, 0.04);
+    }
+    .a-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success-600); }
+    .a-summary-sep { color: var(--border-200); }
+
+    .a-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(320px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .a-controls-col {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .a-block-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .a-block-head h2 {
+      display: inline-flex; align-items: center; gap: 9px;
+      font-size: 16px; font-weight: 700; color: var(--text-900);
+    }
+    .a-block-head h2 svg { color: var(--primary-600); }
+    .a-status-chip { font-size: 12px; color: var(--primary-700); font-weight: 500; }
+
+    /* 无边框行，靠独立 hr 分隔，避免触及 border-top 紧贴警示 */
+    .a-row-list { display: flex; flex-direction: column; gap: 10px; }
+    .a-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px 16px; padding: 2px 0;
+    }
+    .a-row-font { margin-top: 14px; padding-top: 4px; }
+    .a-q-explain {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--surface-sunken);
+      font-size: calc(12.5px * var(--preview-scale));
+      line-height: 1.68;
+      color: var(--text-700);
+    }
+    .a-q-explain strong {
+      display: inline-block;
+      margin-right: 6px;
+      color: var(--primary-700);
+      font-weight: 600;
+    }
+    .a-q-explain code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      color: var(--text-900);
+    }
+    .a-row-label strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-900); }
+    .a-row-label span { display: block; margin-top: 2px; font-size: 12px; color: var(--text-500); font-variant-numeric: tabular-nums; }
+
+    /* 导出平铺操作行（零嵌套卡片） */
+    .a-export-rows { display: flex; flex-direction: column; gap: 12px; }
+    .a-export-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px 16px; padding: 4px 0;
+    }
+    .a-export-copy strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-900); }
+    .a-export-copy span { display: block; font-size: 12px; color: var(--text-500); margin-top: 2px; }
+    .a-export-error { margin-top: 10px; font-size: 12px; color: var(--danger-600); }
+
+    /* 方案 A 右侧：真实工作区双视角预览卡 */
+    .a-preview-stage { position: sticky; top: 84px; overflow: hidden; }
+    .a-preview-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 22px 0;
+      border-bottom: 1px solid var(--border-200);
+      background: var(--surface-sunken);
+    }
+    .a-line-tabs { display: flex; gap: 18px; }
+    .a-line-tab {
+      position: relative; padding: 0 2px 12px;
+      font-size: 13px; font-weight: 500; color: var(--text-500);
+      transition: color 150ms ease;
+    }
+    .a-line-tab:hover { color: var(--text-900); }
+    .a-line-tab.is-active { color: var(--primary-700); font-weight: 600; }
+    .a-line-tab.is-active::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
+      height: 2px; background: var(--primary-600);
+    }
+    .a-scale-badge {
+      padding-bottom: 11px; font-family: var(--font-mono); font-size: 11px;
+      color: var(--text-500); font-variant-numeric: tabular-nums;
+    }
+    .a-preview-body {
+      padding: 24px 22px 22px;
+      font-size: calc(14px * var(--preview-scale));
+      line-height: 1.7;
+    }
+    .a-q-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+    .a-q-badge {
+      padding: 3px 10px; border-radius: 999px;
+      background: var(--primary-100); color: var(--primary-700);
+      font-size: calc(11px * var(--preview-scale)); font-weight: 600;
+    }
+    .a-q-no { font-family: var(--font-mono); font-size: calc(12px * var(--preview-scale)); color: var(--text-500); }
+    .a-q-stem {
+      font-family: var(--font-display);
+      font-size: calc(18px * var(--preview-scale)); line-height: 1.55; font-weight: 700;
+      color: var(--text-900); margin-bottom: 16px;
+    }
+    .a-q-options { display: grid; gap: 10px; }
+    .a-q-opt {
+      display: flex; align-items: center; gap: 11px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border-200);
+      background: var(--bg-surface);
+      font-size: calc(13px * var(--preview-scale));
+      color: var(--text-700);
+    }
+    .a-q-opt.is-chosen {
+      border-color: var(--primary-600);
+      background: var(--primary-50);
+      color: var(--text-900);
+      font-weight: 500;
+    }
+    .a-opt-key {
+      width: 24px; height: 24px; border-radius: 6px;
+      display: grid; place-items: center;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      background: var(--surface-sunken); border: 1px solid var(--border-200); flex-shrink: 0;
+    }
+    .a-q-opt.is-chosen .a-opt-key {
+      background: var(--primary-600); border-color: var(--primary-600); color: #fff;
+    }
+    html.dark .a-q-opt.is-chosen .a-opt-key { color: var(--ink-900); }
+
+    /* 今日目标视角（开放式排布，避免嵌套白框） */
+    .a-goal-preview { display: flex; flex-direction: column; gap: 18px; }
+    .a-goal-row { display: flex; align-items: center; gap: 18px; padding: 6px 0; }
+    .a-goal-ring {
+      width: 82px; height: 82px; padding: 7px; border-radius: 50%; flex-shrink: 0;
+      background: conic-gradient(var(--primary-600) var(--ring-pct, 60%), var(--primary-100) 0);
+    }
+    .a-goal-ring > div {
+      width: 100%; height: 100%; border-radius: 50%; background: var(--bg-surface);
+      display: grid; place-items: center;
+      font-family: var(--font-display); font-size: 18px; font-weight: 700;
+      color: var(--text-900); font-variant-numeric: tabular-nums;
+    }
+    .a-goal-copy strong { display: block; font-size: calc(15px * var(--preview-scale)); color: var(--text-900); font-variant-numeric: tabular-nums; }
+    .a-goal-copy p { margin-top: 4px; font-size: calc(12px * var(--preview-scale)); color: var(--text-500); font-variant-numeric: tabular-nums; }
+    .a-goal-pace {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 9px; background: var(--surface-sunken);
+      font-size: calc(13px * var(--preview-scale));
+    }
+
+    .a-preview-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid var(--border-100);
+      font-size: 12px; color: var(--text-500); font-variant-numeric: tabular-nums;
+    }
+    .a-auto-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--surface-sunken); border: 1px solid var(--border-200); color: var(--text-700);
+    }
+    .a-auto-pill.is-on {
+      background: var(--success-50);
+      border-color: color-mix(in srgb, var(--success-600) 35%, transparent);
+      color: var(--success-600);
+    }
+
+    /* =========================================================
+       6. 方案 B：中轴线性控制流（Linear Editorial Single-Column）
+       ========================================================= */
+    .scheme-b { max-width: 860px; margin-inline: auto; }
+    .b-header {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px 24px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border-200); margin-bottom: 28px;
+    }
+    .b-header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.025em; color: var(--text-900); }
+    .b-meta { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--text-500); font-variant-numeric: tabular-nums; }
+    .b-meta strong { color: var(--primary-700); font-weight: 600; }
+
+    .b-section + .b-section { margin-top: 32px; }
+    .b-section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .b-section-title h2 { font-size: 15px; font-weight: 700; color: var(--text-900); }
+    .b-section-title span { font-size: 12px; color: var(--text-500); }
+
+    .b-appearance-card { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+    .b-specimen-strip {
+      padding: 18px 20px;
+      border-radius: 10px;
+      background: var(--surface-sunken);
+      display: grid;
+      grid-template-columns: minmax(0, 235px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: center;
+    }
+    .b-scale-control strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-900); margin-bottom: 4px; }
+    .b-scale-control output { display: block; font-size: 12px; color: var(--primary-700); font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+    .b-specimen-box {
+      padding-left: 20px;
+      border-left: 1px solid var(--border-200);
+      overflow: hidden;
+    }
+    .b-specimen-title {
+      font-family: var(--font-display);
+      font-size: calc(17px * var(--preview-scale)); font-weight: 700; color: var(--text-900); line-height: 1.45;
+    }
+    .b-specimen-copy {
+      margin-top: 4px; font-size: calc(13px * var(--preview-scale)); color: var(--text-700); line-height: 1.65;
+    }
+    .b-specimen-formula {
+      display: inline-block; margin-top: 7px; padding: 3px 9px; border-radius: 5px;
+      background: var(--primary-100); color: var(--primary-700);
+      font-family: var(--font-mono); font-size: calc(12px * var(--preview-scale));
+    }
+
+    .b-rows-card { padding: 12px 24px; display: flex; flex-direction: column; gap: 14px; }
+    .b-kv-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center; gap: 16px; padding: 6px 0;
+    }
+    .b-kv-copy strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-900); }
+    .b-kv-copy span { display: block; font-size: 12px; color: var(--text-500); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .b-export-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .b-export-card { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+    .b-export-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .b-export-card h3 { font-size: 15px; font-weight: 700; color: var(--text-900); }
+    .b-export-card p { font-size: 12px; color: var(--text-500); margin-top: 4px; line-height: 1.55; }
+    .b-csv-tag {
+      padding: 3px 9px; border-radius: 6px;
+      background: var(--surface-sunken); border: 1px solid var(--border-200);
+      font-family: var(--font-mono); font-size: 11px; color: var(--text-500);
+    }
+
+    /* =========================================================
+       7. 方案 C：Bento 模块 + 现代书卷样张（Architectural Bento + Folio）
+       ========================================================= */
+    .scheme-c { max-width: 1400px; margin-inline: auto; }
+    .c-header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px 24px; margin-bottom: 22px;
+    }
+    .c-header h1 {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 2.2vw, 32px); font-weight: 800; letter-spacing: -0.02em; color: var(--text-900);
+    }
+    .c-header-note { font-size: 13px; color: var(--text-500); }
+    .c-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.96fr);
+      gap: 20px; align-items: stretch;
+    }
+    .c-bento-left { display: grid; gap: 18px; align-content: start; }
+    .c-bento-card { padding: 22px 24px; }
+    .c-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .c-card-head h2 {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 15px; font-weight: 700; color: var(--text-900);
+    }
+    .c-card-head h2 svg { color: var(--primary-600); }
+    .c-card-tag {
+      font-size: 11px; color: var(--workspace-gold); font-weight: 600;
+      padding: 3px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--accent-100) 65%, var(--bg-surface));
+      border: 1px solid color-mix(in srgb, var(--accent-500) 35%, transparent);
+    }
+
+    .c-scale-stepper {
+      margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-100);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    }
+    .c-scale-track {
+      display: grid; grid-template-columns: repeat(4, minmax(64px, 1fr));
+      gap: 8px; flex: 1; max-width: 390px;
+    }
+    .c-scale-node {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 9px 8px; border-radius: 9px;
+      border: 1px solid var(--border-200); background: var(--surface-sunken);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+    .c-scale-node:hover { border-color: var(--primary-500); }
+    .c-scale-node.is-active { border-color: var(--primary-600); background: var(--primary-50); }
+    html.dark .c-scale-node.is-active { background: var(--primary-100); }
+    .c-scale-node strong { font-size: 13px; color: var(--text-900); }
+    .c-scale-node span { font-family: var(--font-mono); font-size: 11px; color: var(--text-500); font-variant-numeric: tabular-nums; }
+    .c-scale-node.is-active strong { color: var(--primary-700); }
+
+    .c-subgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr); gap: 18px; }
+    .c-practice-list { display: flex; flex-direction: column; gap: 14px; }
+    .c-practice-item {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px 12px; padding: 4px 0;
+    }
+    .c-practice-item strong { font-size: 13px; font-weight: 600; color: var(--text-900); }
+
+    .c-export-list { display: flex; flex-direction: column; gap: 16px; }
+    .c-export-entry { display: flex; flex-direction: column; gap: 10px; }
+    .c-export-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .c-export-entry-head strong { font-size: 13px; color: var(--text-900); }
+    .c-export-entry-head span { font-size: 11px; color: var(--text-500); font-family: var(--font-mono); }
+    .c-export-entry p { font-size: 12px; color: var(--text-500); line-height: 1.5; }
+
+    /* 方案 C 右侧：现代书卷样张（去繁复花角，保留微金细线框） */
+    .c-folio {
+      position: relative; display: flex; flex-direction: column;
+      padding: 28px 28px 24px; border-radius: 14px;
+      border: 1px solid color-mix(in srgb, var(--accent-500) 42%, var(--workspace-card-border));
+      background: linear-gradient(150deg, color-mix(in srgb, var(--accent-100) 26%, var(--bg-surface)), var(--bg-surface) 44%, var(--surface-sunken));
+      box-shadow: var(--workspace-card-shadow);
+    }
+    html.dark .c-folio {
+      background: linear-gradient(150deg, rgba(201, 152, 69, 0.08), var(--workspace-card-fill) 42%, #11241F);
+    }
+    .c-folio-frame {
+      position: absolute; inset: 8px; border-radius: 9px;
+      border: 1px solid color-mix(in srgb, var(--accent-500) 24%, transparent);
+      pointer-events: none;
+    }
+    .c-folio-top {
+      position: relative; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border-100); font-size: 12px;
+    }
+    .c-folio-label { display: inline-flex; align-items: center; gap: 7px; color: var(--workspace-gold); font-weight: 600; }
+    .c-folio-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-500); font-variant-numeric: tabular-nums; }
+    .c-folio-body { position: relative; padding-block: 22px; flex: 1; }
+    .c-folio-body h3 {
+      font-family: var(--font-display); font-size: calc(23px * var(--preview-scale));
+      line-height: 1.45; font-weight: 700; color: var(--text-900); margin-bottom: 12px;
+    }
+    .c-folio-body p {
+      font-size: calc(14px * var(--preview-scale)); line-height: 1.85;
+      color: var(--text-700); margin-bottom: 18px;
+    }
+    .c-folio-points {
+      display: grid; gap: 10px; border-top: 1px solid var(--border-100); padding-top: 14px;
+    }
+    .c-folio-points li {
+      display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px;
+      align-items: baseline; font-size: calc(13px * var(--preview-scale)); line-height: 1.65;
+    }
+    .c-folio-points strong { display: inline-flex; align-items: center; gap: 7px; color: var(--text-900); font-weight: 600; }
+    .c-folio-points strong::before {
+      content: ''; width: 5px; height: 5px; background: var(--accent-500);
+      transform: rotate(45deg); flex-shrink: 0;
+    }
+    .c-folio-points span { color: var(--text-500); }
+
+    .c-folio-telemetry {
+      position: relative; margin-top: auto; padding-top: 14px;
+      border-top: 1px solid var(--border-100);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px 14px;
+      font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .c-folio-telemetry span { color: var(--text-500); }
+    .c-folio-telemetry strong { color: var(--primary-700); font-weight: 600; }
+
+    .ea-toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 100;
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 16px; border-radius: 10px;
+      border: 1px solid var(--border-200); background: var(--bg-surface); color: var(--text-900);
+      font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lift);
+      opacity: 0; transform: translateY(10px); pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms var(--ease-out);
+    }
+    .ea-toast.is-visible { opacity: 1; transform: translateY(0); }
+
+    .viewport-stage[data-viewport="1024"] .a-grid,
+    .viewport-stage[data-viewport="1024"] .c-layout { grid-template-columns: minmax(0, 1fr); }
+    .viewport-stage[data-viewport="1024"] .a-preview-stage { position: static; }
+    @media (max-width: 1180px) {
+      .a-grid, .c-layout { grid-template-columns: minmax(0, 1fr); }
+      .a-preview-stage { position: static; }
+      .c-subgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .b-export-cards, .c-subgrid, .b-specimen-strip { grid-template-columns: minmax(0, 1fr); }
+      .b-specimen-box { padding-left: 0; padding-top: 14px; border-left: 0; border-top: 1px solid var(--border-200); }
+      .theme-card-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="draft-reviewer-bar" role="region" aria-label="设计稿方案切换器">
+    <div class="draft-reviewer-title">
+      <span>偏好设置美化设计稿</span>
+      <span class="draft-badge">3 套结构方案 · 实时交互</span>
+    </div>
+    <div class="draft-tabs" role="tablist" aria-label="设计方案切换">
+      <button type="button" class="draft-tab is-active" role="tab" aria-selected="true" data-scheme="a">方案 A · 实景工作台双栏</button>
+      <button type="button" class="draft-tab" role="tab" aria-selected="false" data-scheme="b">方案 B · 中轴线性控制流</button>
+      <button type="button" class="draft-tab" role="tab" aria-selected="false" data-scheme="c">方案 C · Bento + 现代书卷</button>
+    </div>
+    <div class="draft-tools">
+      <button type="button" class="draft-tool-btn" data-viewport-btn="fluid" aria-pressed="true">自适应全宽</button>
+      <button type="button" class="draft-tool-btn" data-viewport-btn="1440" aria-pressed="false">1440px</button>
+      <button type="button" class="draft-tool-btn" data-viewport-btn="1024" aria-pressed="false">1024px</button>
+      <button type="button" class="draft-tool-btn" id="simulate-error-btn" aria-pressed="false">模拟导出失败重试</button>
+    </div>
+  </div>
+
+  <div class="draft-brief-strip" id="draft-brief">
+    <div><strong id="brief-title">方案 A · 实景工作台双栏</strong><span id="brief-desc">承接首页与登录页现代去雕花语言：左侧集中配置，右侧固定实景双视角（题目作答 / 今日目标）联动主题、字号与刷题参数。</span></div>
+    <div class="draft-brief-tags" id="brief-tags">
+      <span class="draft-brief-tag">去雕花金框</span>
+      <span class="draft-brief-tag">产品实景预览</span>
+      <span class="draft-brief-tag">双态切换</span>
+    </div>
+  </div>
+
+  <div class="viewport-stage" id="viewport-stage" data-viewport="fluid">
+    <header class="ea-header">
+      <div class="ea-header-inner">
+        <a href="javascript:void(0)" class="ea-brand">
+          <span class="ea-brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+          </span>
+          <strong>精英学院</strong>
+          <small>EliteAcademy</small>
+        </a>
+        <nav class="ea-nav" aria-label="主导航">
+          <a href="javascript:void(0)">学科中心</a>
+          <a href="javascript:void(0)">学习总览</a>
+          <a href="javascript:void(0)">资料入库</a>
+        </nav>
+        <div class="ea-header-actions">
+          <button type="button" class="ea-icon-btn" id="header-theme-toggle" aria-label="切换到夜间模式" title="快捷切换主题">
+            <svg id="header-theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <div class="ea-user-pill">
+            <span class="ea-avatar">L</span>
+            <span>林同学</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="ea-workspace-body">
+      <aside class="ea-sidebar" aria-label="全站菜单">
+        <nav class="ea-sidebar-group" aria-label="学习空间">
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            <span>学科中心</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <span>学习总览</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+            <span>我的收藏</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+            <span>错题本</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>今日复习</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+            <span>学习记录</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            <span>资料入库</span>
+          </a>
+        </nav>
+        <nav class="ea-sidebar-group" aria-label="账户设置">
+          <p class="ea-sidebar-caption">账户设置</p>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+            <span>个人资料</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>账号与安全</span>
+          </a>
+          <a href="javascript:void(0)" class="ea-sidebar-link is-active" aria-current="page">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+            <span>偏好设置</span>
+          </a>
+        </nav>
+      </aside>
+
+      <main class="ea-content">
+        <!-- =======================================================
+             方案 A：工作台实景双栏
+             ======================================================= -->
+        <section class="scheme-panel scheme-a" data-panel="a" aria-label="方案 A：实景工作台双栏">
+          <header class="a-header">
+            <h1 class="a-title">个性化<span class="a-title-accent">偏好设置</span></h1>
+            <div class="a-summary-bar" aria-live="polite">
+              <span class="a-live-dot" aria-hidden="true"></span>
+              <span data-bind="themeText">浅色模式</span>
+              <span class="a-summary-sep" aria-hidden="true">·</span>
+              <span data-bind="scaleText">标准 100%</span>
+              <span class="a-summary-sep" aria-hidden="true">·</span>
+              <span>每日 <strong data-bind="dailyGoal">20</strong> 题</span>
+            </div>
+          </header>
+
+          <div class="a-grid">
+            <div class="surface-card a-controls-col">
+              <section aria-labelledby="a-appearance-title">
+                <div class="a-block-head">
+                  <h2 id="a-appearance-title">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                    外观与显示
+                  </h2>
+                  <span class="a-status-chip">自动保存并即时生效</span>
+                </div>
+
+                <div class="theme-card-grid" role="radiogroup" aria-label="外观主题">
+                  <button type="button" class="theme-choice" data-theme-opt="light" role="radio" aria-checked="true">
+                    <span class="mini-ui" aria-hidden="true">
+                      <span class="mini-ui-half">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">浅色模式</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="theme-choice" data-theme-opt="dark" role="radio" aria-checked="false">
+                    <span class="mini-ui" aria-hidden="true">
+                      <span class="mini-ui-half mini-ui-dark-layer">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">深色模式</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="theme-choice" data-theme-opt="system" role="radio" aria-checked="false">
+                    <span class="mini-ui mini-ui-system" aria-hidden="true">
+                      <span class="mini-ui-half">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                      <span class="mini-ui-half mini-ui-dark-layer">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">跟随系统</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="a-row a-row-font">
+                  <div class="a-row-label">
+                    <strong>显示大小</strong>
+                    <span data-bind="scaleDetail">标准 · 100%</span>
+                  </div>
+                  <div class="segmented" role="radiogroup" aria-label="显示大小">
+                    <button type="button" class="seg-btn" data-scale-opt="s" role="radio" aria-checked="false">小</button>
+                    <button type="button" class="seg-btn is-active" data-scale-opt="m" role="radio" aria-checked="true">标准</button>
+                    <button type="button" class="seg-btn" data-scale-opt="l" role="radio" aria-checked="false">大</button>
+                    <button type="button" class="seg-btn" data-scale-opt="xl" role="radio" aria-checked="false">特大</button>
+                  </div>
+                </div>
+              </section>
+
+              <hr class="hr-divider" />
+
+              <section aria-labelledby="a-practice-title">
+                <div class="a-block-head">
+                  <h2 id="a-practice-title">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    练习偏好
+                  </h2>
+                </div>
+
+                <div class="a-row-list">
+                  <div class="a-row">
+                    <div class="a-row-label">
+                      <strong>默认题数</strong>
+                      <span>快速抽题或推荐章节的默认题量</span>
+                    </div>
+                    <div class="segmented" role="radiogroup" aria-label="默认题数">
+                      <button type="button" class="seg-btn is-active" data-count-opt="10" role="radio" aria-checked="true">10 题</button>
+                      <button type="button" class="seg-btn" data-count-opt="20" role="radio" aria-checked="false">20 题</button>
+                      <button type="button" class="seg-btn" data-count-opt="30" role="radio" aria-checked="false">30 题</button>
+                    </div>
+                  </div>
+
+                  <hr class="hr-divider" />
+
+                  <div class="a-row">
+                    <div class="a-row-label">
+                      <strong>答对自动跳题</strong>
+                      <span data-bind="autoAdvanceHint">当前已关闭 · 提交后停留解析页</span>
+                    </div>
+                    <button type="button" class="ea-switch" data-switch="autoAdvance" role="switch" aria-checked="false" aria-label="答对自动跳题">
+                      <span class="ea-switch-thumb" aria-hidden="true"></span>
+                    </button>
+                  </div>
+
+                  <hr class="hr-divider" />
+
+                  <div class="a-row">
+                    <div class="a-row-label">
+                      <strong>每日目标</strong>
+                      <span>用于学习总览进度环与连续打卡统计</span>
+                    </div>
+                    <div class="segmented" role="radiogroup" aria-label="每日目标">
+                      <button type="button" class="seg-btn" data-goal-opt="10" role="radio" aria-checked="false">10 题</button>
+                      <button type="button" class="seg-btn is-active" data-goal-opt="20" role="radio" aria-checked="true">20 题</button>
+                      <button type="button" class="seg-btn" data-goal-opt="30" role="radio" aria-checked="false">30 题</button>
+                      <button type="button" class="seg-btn" data-goal-opt="50" role="radio" aria-checked="false">50 题</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <hr class="hr-divider" />
+
+              <section aria-labelledby="a-export-title">
+                <div class="a-block-head">
+                  <h2 id="a-export-title">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    数据导出
+                  </h2>
+                  <span class="a-status-chip" style="color: var(--text-500);">UTF-8 BOM · CSV</span>
+                </div>
+
+                <div class="a-export-rows">
+                  <div class="a-export-row">
+                    <div class="a-export-copy">
+                      <strong>错题本档案</strong>
+                      <span>导出题目、题型、章节、错误次数与攻克状态</span>
+                    </div>
+                    <button type="button" class="ea-btn ea-btn-secondary" data-export-btn="wrong">导出错题本</button>
+                  </div>
+
+                  <hr class="hr-divider" />
+
+                  <div class="a-export-row">
+                    <div class="a-export-copy">
+                      <strong>答题历史记录</strong>
+                      <span>导出题干、作答内容、判定结果与用时明细</span>
+                    </div>
+                    <button type="button" class="ea-btn ea-btn-secondary" data-export-btn="records">导出答题记录</button>
+                  </div>
+                </div>
+                <p class="a-export-error" data-export-error hidden role="alert"></p>
+              </section>
+            </div>
+
+            <!-- 右侧实景双视角预览 -->
+            <aside class="surface-card a-preview-stage" aria-label="实时效果预览">
+              <div class="a-preview-top">
+                <div class="a-line-tabs" role="tablist" aria-label="预览视角切换">
+                  <button type="button" class="a-line-tab is-active" role="tab" aria-selected="true" data-a-view="question">题目作答视角</button>
+                  <button type="button" class="a-line-tab" role="tab" aria-selected="false" data-a-view="goal">今日目标视角</button>
+                </div>
+                <span class="a-scale-badge" data-bind="scalePct">100%</span>
+              </div>
+
+              <div class="a-preview-body">
+                <div data-a-panel="question">
+                  <div class="a-q-head">
+                    <span class="a-q-badge">单选题 · 计算机网络</span>
+                    <span class="a-q-no">第 1 / <span data-bind="practiceCount">10</span> 题</span>
+                  </div>
+                  <h3 class="a-q-stem">在非对称密码体制中，发送方若需确保消息来源可认证且不可抵赖，应使用哪类密钥对摘要进行签名？</h3>
+                  <div class="a-q-options">
+                    <div class="a-q-opt is-chosen">
+                      <span class="a-opt-key">A</span>
+                      <span>发送方自己的私钥</span>
+                    </div>
+                    <div class="a-q-opt">
+                      <span class="a-opt-key">B</span>
+                      <span>接收方的公开密钥</span>
+                    </div>
+                    <div class="a-q-opt">
+                      <span class="a-opt-key">C</span>
+                      <span>临时协商的对称会话密钥</span>
+                    </div>
+                  </div>
+                  <div class="a-q-explain">
+                    <strong>解析预览</strong>数字签名使用发送方私钥对消息摘要 <code>H(m)</code> 加密，接收方用对应公钥验签以确认身份与完整性。
+                  </div>
+                </div>
+
+                <div data-a-panel="goal" hidden>
+                  <div class="a-goal-preview">
+                    <div class="a-goal-row">
+                      <div class="a-goal-ring" id="a-ring" style="--ring-pct: 60%;">
+                        <div><span data-bind="ringPct">60%</span></div>
+                      </div>
+                      <div class="a-goal-copy">
+                        <strong>今日已完成 12 / <span data-bind="dailyGoal">20</span> 题</strong>
+                        <p data-bind="goalRemainingText">距今日目标还差 8 题，约 1 组默认练习。</p>
+                      </div>
+                    </div>
+                    <div class="a-goal-pace">
+                      <span>推荐章节点按即练</span>
+                      <strong style="color: var(--primary-700); font-variant-numeric: tabular-nums;">每次 <span data-bind="practiceCount">10</span> 题</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="a-preview-foot">
+                  <span>主题与字号同步生效</span>
+                  <span class="a-auto-pill" data-bind="autoBadge">答对停留解析</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- =======================================================
+             方案 B：中轴线性控制流
+             ======================================================= -->
+        <section class="scheme-panel scheme-b" data-panel="b" hidden aria-label="方案 B：中轴线性控制流">
+          <h1 class="sr-only">偏好设置</h1>
+
+          <section class="b-section" aria-labelledby="b-appearance-title">
+            <div class="b-section-title">
+              <h2 id="b-appearance-title">外观与显示</h2>
+              <span style="color: var(--primary-700); font-weight: 500;">即时生效</span>
+            </div>
+
+            <div class="surface-card b-appearance-card">
+              <div class="theme-card-grid" role="radiogroup" aria-label="外观主题">
+                <button type="button" class="theme-choice" data-theme-opt="light" role="radio" aria-checked="true">
+                  <span class="mini-ui" aria-hidden="true">
+                    <span class="mini-ui-half">
+                      <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                      <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                      <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                    </span>
+                  </span>
+                  <span class="theme-meta-row">
+                    <span class="theme-name">浅色模式</span>
+                    <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                  </span>
+                </button>
+
+                <button type="button" class="theme-choice" data-theme-opt="dark" role="radio" aria-checked="false">
+                  <span class="mini-ui" aria-hidden="true">
+                    <span class="mini-ui-half mini-ui-dark-layer">
+                      <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                      <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                      <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                    </span>
+                  </span>
+                  <span class="theme-meta-row">
+                    <span class="theme-name">深色模式</span>
+                    <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                  </span>
+                </button>
+
+                <button type="button" class="theme-choice" data-theme-opt="system" role="radio" aria-checked="false">
+                  <span class="mini-ui mini-ui-system" aria-hidden="true">
+                    <span class="mini-ui-half">
+                      <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                      <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                      <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                    </span>
+                    <span class="mini-ui-half mini-ui-dark-layer">
+                      <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                      <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                      <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                    </span>
+                  </span>
+                  <span class="theme-meta-row">
+                    <span class="theme-name">跟随系统</span>
+                    <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                  </span>
+                </button>
+              </div>
+
+              <div class="b-specimen-strip">
+                <div class="b-scale-control">
+                  <strong>显示大小</strong>
+                  <output data-bind="scaleDetail">标准 · 100%</output>
+                  <div class="segmented" role="radiogroup" aria-label="显示大小">
+                    <button type="button" class="seg-btn" data-scale-opt="s" role="radio" aria-checked="false">小</button>
+                    <button type="button" class="seg-btn is-active" data-scale-opt="m" role="radio" aria-checked="true">标准</button>
+                    <button type="button" class="seg-btn" data-scale-opt="l" role="radio" aria-checked="false">大</button>
+                    <button type="button" class="seg-btn" data-scale-opt="xl" role="radio" aria-checked="false">特大</button>
+                  </div>
+                </div>
+                <div class="b-specimen-box" aria-label="实时排版预览">
+                  <div class="b-specimen-title">现代密码学的基本思想</div>
+                  <p class="b-specimen-copy">在不安全信道中保障机密性与完整性，确保讲义公式与题干阅读舒适。</p>
+                  <code class="b-specimen-formula">c ≡ m^e (mod n)</code>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="b-section" aria-labelledby="b-practice-title">
+            <div class="b-section-title">
+              <h2 id="b-practice-title">练习偏好</h2>
+            </div>
+
+            <div class="surface-card b-rows-card">
+              <div class="b-kv-row">
+                <div class="b-kv-copy">
+                  <strong>默认题数</strong>
+                  <span>进入随机练习或章节巩固时的初始抽取题量</span>
+                </div>
+                <div class="segmented" role="radiogroup" aria-label="默认题数">
+                  <button type="button" class="seg-btn is-active" data-count-opt="10" role="radio" aria-checked="true">10 题</button>
+                  <button type="button" class="seg-btn" data-count-opt="20" role="radio" aria-checked="false">20 题</button>
+                  <button type="button" class="seg-btn" data-count-opt="30" role="radio" aria-checked="false">30 题</button>
+                </div>
+              </div>
+
+              <hr class="hr-divider" />
+
+              <div class="b-kv-row">
+                <div class="b-kv-copy">
+                  <strong>答对自动跳题</strong>
+                  <span data-bind="autoAdvanceHint">当前已关闭 · 提交后停留解析页</span>
+                </div>
+                <button type="button" class="ea-switch" data-switch="autoAdvance" role="switch" aria-checked="false" aria-label="答对自动跳题">
+                  <span class="ea-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <hr class="hr-divider" />
+
+              <div class="b-kv-row">
+                <div class="b-kv-copy">
+                  <strong>每日目标</strong>
+                  <span data-bind="goalPacingNote">按当前默认题数，每天约完成 2 组即可达标</span>
+                </div>
+                <div class="segmented" role="radiogroup" aria-label="每日目标">
+                  <button type="button" class="seg-btn" data-goal-opt="10" role="radio" aria-checked="false">10 题</button>
+                  <button type="button" class="seg-btn is-active" data-goal-opt="20" role="radio" aria-checked="true">20 题</button>
+                  <button type="button" class="seg-btn" data-goal-opt="30" role="radio" aria-checked="false">30 题</button>
+                  <button type="button" class="seg-btn" data-goal-opt="50" role="radio" aria-checked="false">50 题</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="b-section" aria-labelledby="b-export-title">
+            <div class="b-section-title">
+              <h2 id="b-export-title">数据导出</h2>
+              <span>CSV 格式</span>
+            </div>
+
+            <div class="b-export-cards">
+              <div class="surface-card b-export-card">
+                <div class="b-export-card-top">
+                  <div>
+                    <h3>错题本导出</h3>
+                    <p>导出题目、题型、所属章节、错误次数与最近攻克状态。</p>
+                  </div>
+                  
+                </div>
+                <div>
+                  <button type="button" class="ea-btn ea-btn-secondary" data-export-btn="wrong">导出错题本</button>
+                </div>
+              </div>
+
+              <div class="surface-card b-export-card">
+                <div class="b-export-card-top">
+                  <div>
+                    <h3>答题记录导出</h3>
+                    <p>导出完整题干、个人作答、正确判定、用时（秒）与提交时间。</p>
+                  </div>
+                  
+                </div>
+                <div>
+                  <button type="button" class="ea-btn ea-btn-secondary" data-export-btn="records">导出答题记录</button>
+                </div>
+              </div>
+            </div>
+            <p class="a-export-error" data-export-error hidden role="alert"></p>
+          </section>
+        </section>
+
+        <!-- =======================================================
+             方案 C：Bento 模块 + 现代书卷样张
+             ======================================================= -->
+        <section class="scheme-panel scheme-c" data-panel="c" hidden aria-label="方案 C：Bento 模块 + 现代书卷样张">
+          <header class="c-header">
+            <h1>偏好设置</h1>
+            <span class="c-header-note">所有视觉与刷题设定保存在本地并实时同步</span>
+          </header>
+
+          <div class="c-layout">
+            <div class="c-bento-left">
+              <section class="surface-card c-bento-card" aria-labelledby="c-appearance-title">
+                <div class="c-card-head">
+                  <h2 id="c-appearance-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2"/><path d="M12 22v-2"/></svg>
+                    主题与显示比例
+                  </h2>
+                  <span class="c-card-tag">即时预览</span>
+                </div>
+
+                <div class="theme-card-grid" role="radiogroup" aria-label="外观主题">
+                  <button type="button" class="theme-choice" data-theme-opt="light" role="radio" aria-checked="true">
+                    <span class="mini-ui" aria-hidden="true">
+                      <span class="mini-ui-half">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">浅色模式</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="theme-choice" data-theme-opt="dark" role="radio" aria-checked="false">
+                    <span class="mini-ui" aria-hidden="true">
+                      <span class="mini-ui-half mini-ui-dark-layer">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">深色模式</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="theme-choice" data-theme-opt="system" role="radio" aria-checked="false">
+                    <span class="mini-ui mini-ui-system" aria-hidden="true">
+                      <span class="mini-ui-half">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                      <span class="mini-ui-half mini-ui-dark-layer">
+                        <span class="mini-bar-top"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-pill-top"></span></span>
+                        <span class="mini-rail"><i class="active"></i><i></i><i></i></span>
+                        <span class="mini-stage"><span class="mini-h"></span><span class="mini-l1"></span><span class="mini-l2"></span><span class="mini-cta"></span></span>
+                      </span>
+                    </span>
+                    <span class="theme-meta-row">
+                      <span class="theme-name">跟随系统</span>
+                      <span class="theme-check"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="c-scale-stepper">
+                  <div class="a-row-label">
+                    <strong>全站显示缩放</strong>
+                    <span data-bind="scaleDetail">标准 · 100%</span>
+                  </div>
+                  <div class="c-scale-track" role="radiogroup" aria-label="显示大小">
+                    <button type="button" class="c-scale-node" data-scale-opt="s" role="radio" aria-checked="false"><strong>小</strong><span>90%</span></button>
+                    <button type="button" class="c-scale-node is-active" data-scale-opt="m" role="radio" aria-checked="true"><strong>标准</strong><span>100%</span></button>
+                    <button type="button" class="c-scale-node" data-scale-opt="l" role="radio" aria-checked="false"><strong>大</strong><span>110%</span></button>
+                    <button type="button" class="c-scale-node" data-scale-opt="xl" role="radio" aria-checked="false"><strong>特大</strong><span>120%</span></button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="c-subgrid">
+                <section class="surface-card c-bento-card" aria-labelledby="c-practice-title">
+                  <div class="c-card-head">
+                    <h2 id="c-practice-title">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                      练习策略
+                    </h2>
+                  </div>
+
+                  <div class="c-practice-list">
+                    <div class="c-practice-item">
+                      <strong>默认题数</strong>
+                      <div class="segmented" role="radiogroup" aria-label="默认题数">
+                        <button type="button" class="seg-btn is-active" data-count-opt="10" role="radio" aria-checked="true">10 题</button>
+                        <button type="button" class="seg-btn" data-count-opt="20" role="radio" aria-checked="false">20 题</button>
+                        <button type="button" class="seg-btn" data-count-opt="30" role="radio" aria-checked="false">30 题</button>
+                      </div>
+                    </div>
+
+                    <hr class="hr-divider" />
+
+                    <div class="c-practice-item">
+                      <strong>每日目标</strong>
+                      <div class="segmented" role="radiogroup" aria-label="每日目标">
+                        <button type="button" class="seg-btn" data-goal-opt="10" role="radio" aria-checked="false">10</button>
+                        <button type="button" class="seg-btn is-active" data-goal-opt="20" role="radio" aria-checked="true">20</button>
+                        <button type="button" class="seg-btn" data-goal-opt="30" role="radio" aria-checked="false">30</button>
+                        <button type="button" class="seg-btn" data-goal-opt="50" role="radio" aria-checked="false">50</button>
+                      </div>
+                    </div>
+
+                    <hr class="hr-divider" />
+
+                    <div class="c-practice-item">
+                      <div class="a-row-label">
+                        <strong>答对自动跳题</strong>
+                        <span data-bind="autoAdvanceHint">当前已关闭</span>
+                      </div>
+                      <button type="button" class="ea-switch" data-switch="autoAdvance" role="switch" aria-checked="false" aria-label="答对自动跳题">
+                        <span class="ea-switch-thumb" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="surface-card c-bento-card" aria-labelledby="c-export-title">
+                  <div class="c-card-head">
+                    <h2 id="c-export-title">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                      数据导出
+                    </h2>
+                  </div>
+
+                  <div class="c-export-list">
+                    <div class="c-export-entry">
+                      <div class="c-export-entry-head">
+                        <strong>错题本记录</strong>
+                        <span>CSV</span>
+                      </div>
+                      <p>导出全部错题与章节归类。</p>
+                      <button type="button" class="ea-btn ea-btn-secondary" style="width: 100%;" data-export-btn="wrong">导出错题本</button>
+                    </div>
+
+                    <hr class="hr-divider" />
+
+                    <div class="c-export-entry">
+                      <div class="c-export-entry-head">
+                        <strong>答题历史档案</strong>
+                        <span>CSV</span>
+                      </div>
+                      <p>导出作答正误与用时详情。</p>
+                      <button type="button" class="ea-btn ea-btn-secondary" style="width: 100%;" data-export-btn="records">导出答题记录</button>
+                    </div>
+                  </div>
+                  <p class="a-export-error" data-export-error hidden role="alert"></p>
+                </section>
+              </div>
+            </div>
+
+            <!-- 右侧现代书卷样张 -->
+            <aside class="c-folio" aria-label="阅读与设定样张">
+              <div class="c-folio-frame" aria-hidden="true"></div>
+              <div class="c-folio-top">
+                <span class="c-folio-label">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  阅读与排版样张
+                </span>
+                <span class="c-folio-meta"><span data-bind="themeText">浅色模式</span> · <span data-bind="scalePct">100%</span></span>
+              </div>
+
+              <div class="c-folio-body">
+                <h3>现代密码学的<br />基本思想</h3>
+                <p>现代密码学研究如何在不安全的公开信道上，借助严谨的数学结构实现信息的机密性、完整性与可认证性。</p>
+                <ul class="c-folio-points">
+                  <li><strong>机密性</strong><span>仅授权方能够解读传输的真实信息。</span></li>
+                  <li><strong>完整性</strong><span>确保内容在传输途中未被篡改或损毁。</span></li>
+                  <li><strong>可认证性</strong><span>核验通信双方与信息来源的真实身份。</span></li>
+                </ul>
+              </div>
+
+              <div class="c-folio-telemetry">
+                <span>练习配置：<strong data-bind="practiceCount">10</strong> 题 / 组</span>
+                <span>目标：<strong data-bind="dailyGoal">20</strong> 题 / 日</span>
+                <strong data-bind="autoBadge">答对停留解析</strong>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="ea-toast" id="ea-toast" role="status" aria-live="polite">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success-600)" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="ea-toast-text">设置已保存</span>
+  </div>
+
+  <script>
+    (function () {
+      const SCALE_MAP = { s: { pct: '90%', val: 0.9, label: '小' }, m: { pct: '100%', val: 1, label: '标准' }, l: { pct: '110%', val: 1.1, label: '大' }, xl: { pct: '120%', val: 1.2, label: '特大' } };
+      const THEME_LABEL = { light: '浅色模式', dark: '深色模式', system: '跟随系统' };
+      const BRIEF_COPY = {
+        a: {
+          title: '方案 A · 实景工作台双栏',
+          desc: '承接首页与登录页现代去雕花语言：左侧集中配置，右侧固定实景双视角（题目作答 / 今日目标）联动主题、字号与刷题参数。',
+          tags: ['去雕花金框', '产品实景预览', '双态切换'],
+        },
+        b: {
+          title: '方案 B · 中轴线性控制流',
+          desc: '参考 Linear / Claude 设置页极简精度：去掉占据 40% 空间的侧边大预览栏，采用 860px 单栏结构与内嵌实时排版标尺，1024px 视口完全零拥挤。',
+          tags: ['单栏高呼吸', '内嵌排版标尺', '极简清晰'],
+        },
+        c: {
+          title: '方案 C · Bento 模块 + 现代书卷',
+          desc: '保留精英学院书卷雅致基因但彻底移除四隅繁复花角；左侧拆分为清晰 Bento 模块，右侧微金线样张底部汇集练习参数摘要。',
+          tags: ['模块化卡片', '微金细线框', '全参数汇总'],
+        },
+      };
+
+      const state = {
+        scheme: 'a',
+        theme: 'light',
+        scale: 'm',
+        practiceCount: 10,
+        dailyGoal: 20,
+        autoAdvance: false,
+        simulateError: false,
+        aView: 'question',
+      };
+
+      let toastTimer;
+      function showToast(msg) {
+        const el = document.getElementById('ea-toast');
+        const text = document.getElementById('ea-toast-text');
+        text.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
+      }
+
+      function resolveDark(theme) {
+        if (theme === 'dark') return true;
+        if (theme === 'light') return false;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+
+      function syncUI() {
+        const dark = resolveDark(state.theme);
+        document.documentElement.classList.toggle('dark', dark);
+
+        const headerToggle = document.getElementById('header-theme-toggle');
+        const headerIcon = document.getElementById('header-theme-icon');
+        if (headerToggle && headerIcon) {
+          headerToggle.setAttribute('aria-label', dark ? '切换到日间模式' : '切换到夜间模式');
+          headerIcon.innerHTML = dark
+            ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
+            : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+        }
+
+        const s = SCALE_MAP[state.scale];
+        document.documentElement.style.setProperty('--preview-scale', String(s.val));
+
+        document.querySelectorAll('[data-bind="themeText"]').forEach(el => { el.textContent = THEME_LABEL[state.theme]; });
+        document.querySelectorAll('[data-bind="scalePct"]').forEach(el => { el.textContent = s.pct; });
+        document.querySelectorAll('[data-bind="scaleText"]').forEach(el => { el.textContent = `${s.label} ${s.pct}`; });
+        document.querySelectorAll('[data-bind="scaleDetail"]').forEach(el => { el.textContent = `${s.label} · ${s.pct}`; });
+        document.querySelectorAll('[data-bind="practiceCount"]').forEach(el => { el.textContent = String(state.practiceCount); });
+        document.querySelectorAll('[data-bind="dailyGoal"]').forEach(el => { el.textContent = String(state.dailyGoal); });
+
+        const groups = Math.max(1, Math.ceil(state.dailyGoal / state.practiceCount));
+        document.querySelectorAll('[data-bind="goalPacingNote"]').forEach(el => {
+          el.textContent = `按当前默认 ${state.practiceCount} 题，每天约完成 ${groups} 组即可达标`;
+        });
+
+        const ringPct = Math.min(100, Math.round((12 / state.dailyGoal) * 100));
+        const aRing = document.getElementById('a-ring');
+        if (aRing) aRing.style.setProperty('--ring-pct', `${ringPct}%`);
+        document.querySelectorAll('[data-bind="ringPct"]').forEach(el => { el.textContent = `${ringPct}%`; });
+        const rem = Math.max(0, state.dailyGoal - 12);
+        document.querySelectorAll('[data-bind="goalRemainingText"]').forEach(el => {
+          el.textContent = rem === 0 ? '今日预设目标已达成！' : `距今日目标还差 ${rem} 题，约 ${Math.max(1, Math.ceil(rem / state.practiceCount))} 组练习。`;
+        });
+
+        document.querySelectorAll('[data-bind="autoAdvanceHint"]').forEach(el => {
+          el.textContent = state.autoAdvance ? '已开启 · 客观题答对后立即切换下一题' : '当前已关闭 · 提交后停留解析页';
+        });
+        document.querySelectorAll('[data-bind="autoBadge"]').forEach(el => {
+          el.textContent = state.autoAdvance ? '答对自动跳题' : '答对停留解析';
+          el.classList.toggle('is-on', state.autoAdvance);
+        });
+
+        document.querySelectorAll('[data-theme-opt]').forEach(btn => {
+          const active = btn.dataset.themeOpt === state.theme;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', String(active));
+        });
+        document.querySelectorAll('[data-scale-opt]').forEach(btn => {
+          const active = btn.dataset.scaleOpt === state.scale;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', String(active));
+        });
+        document.querySelectorAll('[data-count-opt]').forEach(btn => {
+          const active = Number(btn.dataset.countOpt) === state.practiceCount;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', String(active));
+        });
+        document.querySelectorAll('[data-goal-opt]').forEach(btn => {
+          const active = Number(btn.dataset.goalOpt) === state.dailyGoal;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', String(active));
+        });
+        document.querySelectorAll('[data-switch="autoAdvance"]').forEach(btn => {
+          btn.setAttribute('aria-checked', String(state.autoAdvance));
+        });
+
+        document.querySelectorAll('[data-a-view]').forEach(tab => {
+          const active = tab.dataset.aView === state.aView;
+          tab.classList.toggle('is-active', active);
+          tab.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('[data-a-panel]').forEach(p => {
+          p.hidden = p.dataset.aPanel !== state.aView;
+        });
+
+        document.querySelectorAll('[data-scheme]').forEach(tab => {
+          const active = tab.dataset.scheme === state.scheme;
+          tab.classList.toggle('is-active', active);
+          tab.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('[data-panel]').forEach(panel => {
+          panel.hidden = panel.dataset.panel !== state.scheme;
+        });
+
+        const brief = BRIEF_COPY[state.scheme];
+        document.getElementById('brief-title').textContent = brief.title;
+        document.getElementById('brief-desc').textContent = brief.desc;
+        document.getElementById('brief-tags').innerHTML = brief.tags.map(t => `<span class="draft-brief-tag">${t}</span>`).join('');
+      }
+
+      document.addEventListener('click', (e) => {
+        const target = e.target.closest('button');
+        if (!target) return;
+
+        if (target.dataset.scheme) {
+          state.scheme = target.dataset.scheme;
+          syncUI();
+          return;
+        }
+        if (target.dataset.viewportBtn) {
+          document.getElementById('viewport-stage').dataset.viewport = target.dataset.viewportBtn;
+          document.querySelectorAll('[data-viewport-btn]').forEach(b => b.setAttribute('aria-pressed', String(b === target)));
+          return;
+        }
+        if (target.id === 'simulate-error-btn') {
+          state.simulateError = !state.simulateError;
+          target.setAttribute('aria-pressed', String(state.simulateError));
+          document.querySelectorAll('[data-export-error]').forEach(el => {
+            if (!state.simulateError) { el.hidden = true; el.textContent = ''; }
+          });
+          document.querySelectorAll('[data-export-btn="wrong"]').forEach(b => { b.textContent = '导出错题本'; b.classList.remove('ea-btn-danger-outline'); b.classList.add('ea-btn-secondary'); });
+          document.querySelectorAll('[data-export-btn="records"]').forEach(b => { b.textContent = '导出答题记录'; b.classList.remove('ea-btn-danger-outline'); b.classList.add('ea-btn-secondary'); });
+          showToast(state.simulateError ? '已开启失败重试演示：点击导出按钮查看错误态' : '已恢复正常导出演示');
+          return;
+        }
+        if (target.id === 'header-theme-toggle') {
+          state.theme = resolveDark(state.theme) ? 'light' : 'dark';
+          syncUI();
+          return;
+        }
+        if (target.dataset.themeOpt) {
+          state.theme = target.dataset.themeOpt;
+          syncUI();
+          showToast(`已切换为${THEME_LABEL[state.theme]}`);
+          return;
+        }
+        if (target.dataset.scaleOpt) {
+          state.scale = target.dataset.scaleOpt;
+          syncUI();
+          return;
+        }
+        if (target.dataset.countOpt) {
+          state.practiceCount = Number(target.dataset.countOpt);
+          syncUI();
+          return;
+        }
+        if (target.dataset.goalOpt) {
+          state.dailyGoal = Number(target.dataset.goalOpt);
+          syncUI();
+          return;
+        }
+        if (target.dataset.switch === 'autoAdvance') {
+          state.autoAdvance = !state.autoAdvance;
+          syncUI();
+          return;
+        }
+        if (target.dataset.aView) {
+          state.aView = target.dataset.aView;
+          syncUI();
+          return;
+        }
+        if (target.dataset.exportBtn) {
+          const kind = target.dataset.exportBtn;
+          const label = kind === 'wrong' ? '错题本' : '答题记录';
+          target.disabled = true;
+          target.textContent = '准备导出…';
+          setTimeout(() => {
+            target.disabled = false;
+            const panel = target.closest('.scheme-panel');
+            const errEl = panel.querySelector('[data-export-error]');
+            if (state.simulateError) {
+              target.textContent = `重试导出${label}`;
+              target.classList.remove('ea-btn-secondary');
+              target.classList.add('ea-btn-danger-outline');
+              if (errEl) {
+                errEl.hidden = false;
+                errEl.textContent = `${label}导出失败（网络超时），请检查连接后重试。`;
+              }
+            } else {
+              target.textContent = `导出${label}`;
+              target.classList.add('ea-btn-secondary');
+              target.classList.remove('ea-btn-danger-outline');
+              if (errEl) errEl.hidden = true;
+              showToast(`已模拟导出 ${label}.csv`);
+            }
+          }, 420);
+        }
+      });
+
+      syncUI();
+    })();
+  </script>
+</body>
+</html>

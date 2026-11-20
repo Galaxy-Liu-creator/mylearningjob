@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-20",
+  "purpose": "偏好设置界面按方案 B（860px 中轴线性单栏）美化上线，去除多余可见页面标题与冗余标签",
+  "releaseTag": "prefredesign20261120c4a3468771bf",
+  "previousReleaseTag": "authfixcss20261117b2b5e9242e83",
+  "sourceArchiveSha256": "c4a3468771bf3201cf3a14ff6a09c6ced6297bd3f8f2fea244f43d905a5c48ba",
+  "url": "https://150.158.179.219",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "envPermissions": "600",
+  "containersAfter": {
+    "frontend": {
+      "id": "19046a619bed06d66271b0c3f8de90665983e1ffead30b48cc2ecf5f4c52ce22",
+      "image": "sha256:a66ae9523ede8159ba7a740eb7c4b44c1169459286e7ddd407748bb9dd51b759",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "9b995241c89c1799d0e66ae37c34fb68f6101772c3e01fbfbc22c8f12f30d7e3",
+      "image": "sha256:fa1786cc2176813f11186f789be3929ddc2c89bc9d477f2d94c0c8f3a6c5a26c",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "publicVerification": {
+    "healthz": 200,
+    "home": 200,
+    "login": 200,
+    "settingsPreference": 200,
+    "subjectsApi": 200,
+    "anonymousPrivateApi": 401,
+    "httpToHttpsRedirect": 308,
+    "certificateTimer": "active",
+    "totalStaticAssets": 156,
+    "preferenceAssetsMatched": [
+      {
+        "file": "/assets/PreferenceSettings-DAv_TH2G.js",
+        "sha256": "19c12cbd446f38b88d29a812b3f5d630b2f7e5e7a2f534bf512447535fa1ac05"
+      },
+      {
+        "file": "/assets/PreferenceSettings-KJCgMwEE.css",
+        "sha256": "d0ef4d83019c38300e25dfdfad8f7988fb9a130bfa4301882f40cd2a8df4a5e1"
+      },
+      {
+        "file": "/index.html",
+        "sha256": "f92b736e7745f7f1a983b70fe213424a3b13422f70e32676324028617d41d539"
+      }
+    ],
+    "chromePublicCheck": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  },
+  "rollbackTarget": {
+    "releaseTag": "authfixcss20261117b2b5e9242e83",
+    "frontendOnly": true
+  }
+}

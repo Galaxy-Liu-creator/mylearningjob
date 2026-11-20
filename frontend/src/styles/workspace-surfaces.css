@@ -36,7 +36,7 @@ html.dark .learning-workspace[data-ui-version] {
   .resource-document, .resource-block,
   .result-summary, .answer-counts, .answer-distribution,
   .preview-content, .upload-form, .upload-guide, .history-panel,
-  .preference-controls, .security-top, .binding-section, .login-section, .security-danger,
+  .pref-card, .security-top, .binding-section, .login-section, .security-danger,
   .category-directory, .category-detail, .recovery-content,
   .learning-empty, .resource-empty
 ) {
@@ -121,19 +121,6 @@ html.dark .learning-workspace[data-ui-version] {
 }
 .learning-workspace[data-ui-version] .learning-workspace-content .preference-settings {
   min-height: 0;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .preference-layout {
-  gap: 24px;
-  min-height: 0;
-  align-items: start;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .reading-preview {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .preview-paper {
-  box-shadow: var(--workspace-card-shadow);
 }
 .learning-workspace[data-ui-version] .learning-workspace-content .security-settings {
   display: grid;
