@@ -1,7 +1,8 @@
 package com.example.learning.assistant.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.dto.ChatCompletionRequest;
+import com.example.learning.ai.dto.AiCallTarget;
+import com.example.learning.ai.service.UserAiConfigService;
 import com.example.learning.assistant.dto.AskRequest;
 import com.example.learning.assistant.dto.QaHistoryItemVO;
 import com.example.learning.assistant.dto.QaSessionVO;
@@ -55,6 +56,7 @@ public class AssistantService {
     static final int TITLE_MAX_LEN = 20;
 
     private final AiClient aiClient;
+    private final UserAiConfigService userAiConfigService;
     private final Retriever retriever;
     private final RagQaLogRepository qaLogRepository;
     private final RagQaSessionRepository sessionRepository;
@@ -68,26 +70,36 @@ public class AssistantService {
     }
 
     private Flux<ServerSentEvent<String>> doAsk(Long userId, Long subjectId, AskRequest request) {
+        final AiCallTarget target;
+        try {
+            target = userAiConfigService.requireActiveTarget(
+                    userId, request.providerId(), request.model(), request.reasoningEffort());
+        } catch (BusinessException e) {
+            return Flux.just(sse("error", e.getMessage()));
+        }
+
         RagQaSession session = resolveSession(userId, subjectId, request);
         // 续聊复用已有会话；否则本次新建（失败/中断时需要回收，避免空会话堆积）
         boolean createdNew = !session.getId().equals(request.sessionId());
-        String query = rewriteQuery(request.question());
+        String query = rewriteQuery(target, request.question());
         List<Snippet> snippets = retriever.retrieve(subjectId, query, TOP_K);
         AttachmentContext attachments = attachmentService.buildContext(userId, request.attachments());
 
         StringBuilder full = new StringBuilder();
-        Flux<ServerSentEvent<String>> sessionEvent =
-                Flux.just(sse("session", toJson(Map.of("id", session.getId(), "title", session.getTitle()))));
+        Flux<ServerSentEvent<String>> sessionEvent = Flux.just(sse("session", toJson(Map.of(
+                "id", session.getId(),
+                "title", session.getTitle(),
+                "modelLabel", target.displayLabel()))));
         Flux<ServerSentEvent<String>> sourcesEvent = snippets.isEmpty()
                 ? Flux.empty()
                 : Flux.just(sse("sources", toJson(snippets)));
         return sessionEvent
                 .concatWith(sourcesEvent)
-                .concatWith(streamAnswer(request, snippets, attachments)
+                .concatWith(streamAnswer(target, request, snippets, attachments)
                         .doOnNext(full::append)
                         .map(delta -> sse("delta", delta)))
                 .concatWith(Mono.fromCallable(() -> {
-                            saveLog(session, request.question(), query, snippets, full.toString());
+                            saveLog(session, request.question(), query, snippets, full.toString(), target.displayLabel());
                             return sse("done", "");
                         })
                         // AI 流的完成信号来自 WebClient 的 Netty 事件循环，落库须切换到阻塞线程池
@@ -163,7 +175,7 @@ public class AssistantService {
         Collections.reverse(logs);
         return logs.stream()
                 .map(l -> new QaHistoryItemVO(l.getId(), l.getQuestion(), l.getAnswer(),
-                        parseSnippets(l.getHitSnippetsJson()), l.getCreatedAt()))
+                        parseSnippets(l.getHitSnippetsJson()), l.getCreatedAt(), l.getModelLabel()))
                 .toList();
     }
 
@@ -199,27 +211,25 @@ public class AssistantService {
         }
     }
 
-    /** 无图片走纯文本调用；有图片时组装多模态 content block（图片在前、文本在后） */
-    private Flux<String> streamAnswer(AskRequest request, List<Snippet> snippets, AttachmentContext attachments) {
+    /** 按用户个人配置流式作答（纯文本或图片多模态）。 */
+    private Flux<String> streamAnswer(AiCallTarget target, AskRequest request, List<Snippet> snippets, AttachmentContext attachments) {
         String system = systemPrompt(!snippets.isEmpty(), !attachments.isEmpty());
         String prompt = userPrompt(request, snippets, attachments.text());
-        if (attachments.imageBlocks().isEmpty()) {
-            return aiClient.chatCompletionStream(system, prompt);
-        }
-        List<Object> content = new ArrayList<>(attachments.imageBlocks());
-        content.add(ChatCompletionRequest.TextBlock.of(prompt));
-        return aiClient.chatCompletionStream(system, (Object) content);
+        return aiClient.chatCompletionStream(target, system, attachments.images(), prompt);
     }
 
     /**
-     * LLM 查询改写：口语问题 → 检索关键词。轻量单次调用，失败降级为原句。
+     * LLM 查询改写：口语问题 → 检索关键词。使用当前用户配置，单次调用失败时仅降级为原句检索，绝不回落服务端默认 Key。
      */
-    String rewriteQuery(String question) {
+    String rewriteQuery(AiCallTarget target, String question) {
         try {
-            String rewritten = aiClient.chatCompletion("""
+            AiCallTarget rewriteTarget = new AiCallTarget(
+                    target.protocol(), target.baseUrl(), target.apiKey(), target.model(),
+                    com.example.learning.ai.dto.ReasoningEffort.LOW, target.providerName());
+            String rewritten = aiClient.chatCompletion(rewriteTarget, """
                     你是检索查询改写器。把用户的口语化问题改写为适合全文检索的 3-5 个中文关键词，
                     关键词之间用空格分隔，每个关键词至少 2 个字。只输出关键词，不要任何解释。
-                    """, question, false);
+                    """, question);
             String cleaned = rewritten == null ? "" : rewritten.strip().replaceAll("\\s+", " ");
             if (cleaned.isEmpty()) {
                 return question;
@@ -285,7 +295,7 @@ public class AssistantService {
     }
 
     private void saveLog(RagQaSession session, String question, String query,
-                         List<Snippet> snippets, String answer) {
+                         List<Snippet> snippets, String answer, String modelLabel) {
         try {
             RagQaLog qaLog = new RagQaLog();
             qaLog.setUserId(session.getUserId());
@@ -295,6 +305,7 @@ public class AssistantService {
             qaLog.setRewrittenQuery(query);
             qaLog.setHitSnippetsJson(toJson(snippets));
             qaLog.setAnswer(answer);
+            qaLog.setModelLabel(modelLabel);
             qaLogRepository.save(qaLog);
             // 只刷新活跃时间使会话排到列表最前；不回存整实体，防止覆盖流式期间的重命名
             sessionRepository.touch(session.getId(), LocalDateTime.now());

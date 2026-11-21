@@ -43,6 +43,7 @@ export interface QaHistoryItem {
   answer: string
   sources: SnippetVO[]
   createdAt: string
+  modelLabel?: string | null
 }
 
 /** 提问 SSE 端点（事件序列：session → sources（零命中不发）→ delta*n → done） */

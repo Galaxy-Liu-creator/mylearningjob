@@ -40,10 +40,18 @@ class FlywayMigrationIntegrationTest {
 
         flyway.migrate();
 
-        assertEquals("14.10", flyway.info().current().getVersion().getVersion());
+        assertEquals("14.12", flyway.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              ResultSet resultSet = connection.getMetaData().getColumns(null, null, "question", "source_stored_file_id")) {
             assertEquals(true, resultSet.next(), "V11 的题目来源文件 ID 列必须存在");
+        }
+        try (Connection connection = connection();
+             ResultSet providerCol = connection.getMetaData().getColumns(null, null, "user_ai_provider", "api_key_encrypted");
+             ResultSet prefCol = connection.getMetaData().getColumns(null, null, "user_ai_preference", "reasoning_effort");
+             ResultSet qaLogCol = connection.getMetaData().getColumns(null, null, "rag_qa_log", "model_label")) {
+            assertEquals(true, providerCol.next(), "V14.12 的 user_ai_provider.api_key_encrypted 列必须存在");
+            assertEquals(true, prefCol.next(), "V14.12 的 user_ai_preference.reasoning_effort 列必须存在");
+            assertEquals(true, qaLogCol.next(), "V14.12 的 rag_qa_log.model_label 列必须存在");
         }
     }
 
@@ -89,7 +97,7 @@ class FlywayMigrationIntegrationTest {
         Flyway latest = flyway(null);
         latest.migrate();
 
-        assertEquals("14.10", latest.info().current().getVersion().getVersion());
+        assertEquals("14.12", latest.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
                      "select source_stored_file_id from question where id = 3001");

@@ -1,0 +1,95 @@
+{
+  "date": "2026-11-21",
+  "purpose": "AI 助教界面按方案 A1 美化与全栈个人 API 配置（BYOK：多供应商 AES-256-GCM 加密入库、OpenAI/Anthropic 双协议、平滑 4 档思考强度与模型往返选择、做题 AI 解析联动无回落）上线",
+  "releaseTag": "byokairedesign202611212ab8567c4bc8",
+  "gitBaseCommit": "bf492eeb40d9699fafe408466e9aa47a7bcb5527",
+  "sourceArchiveSha256": "2ab8567c4bc8c3b8375f48020ff777f3c6048f74face4990fd2925cdd9b66592",
+  "url": "https://150.158.179.219",
+  "isolation": {
+    "excludedUncommittedBatches": [
+      "V14_11_subject_applications_and_import_review"
+    ],
+    "excludedFilesPresentInLocalWorkspaceOnly": true,
+    "V14_11PresentOnServer": false,
+    "flywayOrderNote": "服务器 Flyway 由 V14.10 直接升级至 V14.12（V14_12__user_ai_providers.sql）；本地工作区未上线的 V14_11 后续如需部署，须重编号为 V14_13+ 或显式启用 out-of-order。"
+  },
+  "databaseMigration": {
+    "appliedVersion": "14.12",
+    "script": "V14_12__user_ai_providers.sql",
+    "tablesCreated": [
+      "user_ai_provider",
+      "user_ai_preference"
+    ],
+    "columnsAdded": [
+      "rag_qa_log.model_label"
+    ],
+    "flywayVerification": "FlywayMigrationIntegrationTest 4/4 通过（含空库迁移至 14.12 与 V14 样例升级）"
+  },
+  "previousRelease": {
+    "frontendReleaseTag": "prefredesign20261120c4a3468771bf",
+    "backendReleaseTag": "phoneslider20261105508336826950",
+    "rollbackNote": "前端可单独回滚；后端包含不可回退的增量表 V14.12（V14_12 为纯新增表与可空列，向下兼容）。"
+  },
+  "envPermissions": "600",
+  "certificateTimer": "active",
+  "containersAfter": {
+    "frontend": {
+      "id": "07327c928cdcd5cf40ad6a8aa5a1c7db3492b486e511aff5a9ccf41517cd2e62",
+      "image": "sha256:3c620936cd8cf3b1626f342be7534e971738cb33256b61f9779b4f3cb81a0049",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "8ccebcbd1c448d93a6e202f79c856a86fd6d73a6a73839a80e8f3c3e8b54dafb",
+      "image": "sha256:3a9c2dfa6500435ec4bf453ed59342dab0b5b83975f2e8a7fe2cc891f32f1f76",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "verificationSummary": {
+    "frontendUnitAndBuild": "vitest 21 套件 / 149 用例全通过；vue-tsc --noEmit && vite build 通过；impeccable detect 4 个改动组件 0 告警",
+    "frontendLocalChromeAxe": "1024x768 / 1280x680 / 1440x900 / 1920x1080 无横向溢出，发送按钮在视口内，axeLight / axeDrawerLight / axeDrawerDark 0 违规，模型列表选完自动退回思考强度视图（无闪电按钮），consoleErrors / pageErrors / failedRequests 均为 []；仅外部共享 LearningWorkspace 的 min-height 规则使整页文档底部留有固定 4px 差值",
+    "backendIsolatedStageTests": "31 套件 150 项单元/MockWebServer/SecurityMockMvc 测试 + 3 套件 6 项真实 MySQL/Flyway 集成测试（UserAiConfigIntegrationTest / FlywayMigrationIntegrationTest / ControlledExternalServicesIntegrationTest）全部通过，0 失败 / 0 跳过",
+    "publicVerification": {
+      "httpToHttpsRedirect": 308,
+      "healthz": 200,
+      "subjectsApi": 200,
+      "anonymousAiProviders": 401,
+      "unconfiguredSseNoFallback": {
+        "assistantAskCurlExit": 0,
+        "questionExplanationCurlExit": 0,
+        "response": "event:error / 请先点击右上角「配置 API」，添加并启用个人供应商与密钥"
+      },
+      "ssrfRejected": {
+        "target": "http://127.0.0.1:8080/v1",
+        "httpStatus": 400,
+        "code": 40000
+      },
+      "assetSha256Matched": [
+        {
+          "file": "/index.html",
+          "sha256": "e1cf1ab2d948aa7b6c49f576ee10b6dda14fdca6680508e0e2cc0c7777f073c2"
+        },
+        {
+          "file": "/assets/SubjectAssistantView-BQ1n2Jq3.js",
+          "sha256": "2fcd15e2cbdfa3e13ca92475f809c9ac96a440a0c70ef43401c85c7141bffe5f"
+        },
+        {
+          "file": "/assets/SubjectAssistantView-DmWyGesM.css",
+          "sha256": "4be262b74fa495e307de85551d0a7eb2aa6235e744505b9fe25976c2d9cdb74a"
+        }
+      ],
+      "liveChromeAndCiphertextCheck": "通过临时测试账号完成登录、添加 Anthropic 供应商、验证 MySQL api_key_encrypted 以 v1: 前缀 AES-GCM 密文落盘与界面 sk-••••••••9988 掩码展示、模型选择返回思考强度视图，控制台/请求零错误且后端日志零 AccessDenied/ERROR，测试账号与记录已清除（remaining_temp_users=0, remaining_providers=0）"
+    }
+  }
+}

@@ -1,8 +1,9 @@
 package com.example.learning.question.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.config.AiProperties;
+import com.example.learning.ai.dto.AiCallTarget;
 import com.example.learning.ai.service.AiExtractionService;
+import com.example.learning.ai.service.UserAiConfigService;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.question.entity.Question;
@@ -38,15 +39,23 @@ public class QuestionAiExplanationService {
     private final QuestionOptionRepository optionRepository;
     private final AiExtractionService aiExtractionService;
     private final AiClient aiClient;
-    private final AiProperties aiProperties;
+    private final UserAiConfigService userAiConfigService;
 
     /**
      * 流式获取题目AI解析。
+     * 严禁未配置个人密钥时回退使用服务端 .env 密钥。
      * 事件序列：缓存命中 → cached + done；未命中 → delta*n + done；异常 → error。
      */
-    public Flux<ServerSentEvent<String>> streamExplanation(Long questionId, String userAnswer) {
+    public Flux<ServerSentEvent<String>> streamExplanation(Long userId, Long questionId, String userAnswer) {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.QUESTION_NOT_FOUND));
+
+        final AiCallTarget target;
+        try {
+            target = userAiConfigService.requireActiveTarget(userId);
+        } catch (BusinessException e) {
+            return Flux.just(sse("error", e.getMessage()));
+        }
 
         Optional<QuestionAiExplanation> cached = explanationRepository
                 .findByQuestionIdAndUserAnswer(questionId, userAnswer);
@@ -58,6 +67,7 @@ public class QuestionAiExplanationService {
 
         StringBuilder full = new StringBuilder();
         return aiClient.chatCompletionStream(
+                        target,
                         aiExtractionService.explanationSystemPrompt(),
                         aiExtractionService.explanationUserPrompt(
                                 question.getContent(), buildOptionsText(question),
@@ -65,7 +75,7 @@ public class QuestionAiExplanationService {
                 .doOnNext(full::append)
                 .map(delta -> sse("delta", delta))
                 .concatWith(Mono.fromCallable(() -> {
-                    saveExplanation(question, userAnswer, cached.orElse(null), full.toString());
+                    saveExplanation(question, userAnswer, cached.orElse(null), full.toString(), target.model());
                     return sse("done", "");
                 }))
                 .onErrorResume(e -> {
@@ -80,7 +90,7 @@ public class QuestionAiExplanationService {
     }
 
     private void saveExplanation(Question question, String userAnswer,
-                                 QuestionAiExplanation existing, String markdown) {
+                                 QuestionAiExplanation existing, String markdown, String modelName) {
         if (markdown.isBlank()) {
             log.warn("AI解析生成为空，不落缓存, questionId={}", question.getId());
             return;
@@ -90,7 +100,7 @@ public class QuestionAiExplanationService {
         explanation.setUserAnswer(userAnswer);
         explanation.setCorrectAnswer(question.getAnswer());
         explanation.setExplanation(markdown);
-        explanation.setModelName(aiProperties.getModel());
+        explanation.setModelName(modelName);
         explanationRepository.save(explanation);
         log.info("AI解析生成成功并缓存, questionId={}, 长度={}", question.getId(), markdown.length());
     }

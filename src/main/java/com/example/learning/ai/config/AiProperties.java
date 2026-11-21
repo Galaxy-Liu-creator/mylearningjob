@@ -45,4 +45,14 @@ public class AiProperties {
      * 按 River 账户的实际并发额度配置。
      */
     private Integer extractConcurrency = 4;
+
+    /**
+     * 个人 AI 密钥加密密钥（可选；留空时由 AppProperties.jwt.secret 域分离派生 256-bit AES 密钥）。
+     */
+    private String keyEncryptionSecret = "";
+
+    /**
+     * 是否允许访问内网/回环地址（默认 false 阻断 SSRF；仅本地 HTTP 测试可显式开启）。
+     */
+    private boolean allowPrivateUrls = false;
 }

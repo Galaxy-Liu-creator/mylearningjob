@@ -81,6 +81,6 @@ public class QuestionController {
     @PostMapping(value = "/questions/{id}/ai-explanation/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> streamAiExplanation(@PathVariable Long id,
                                                              @Valid @RequestBody ExplainAnswerRequest request) {
-        return aiExplanationService.streamExplanation(id, request.userAnswer());
+        return aiExplanationService.streamExplanation(SecurityUtils.currentUserId(), id, request.userAnswer());
     }
 }

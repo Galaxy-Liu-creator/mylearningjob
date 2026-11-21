@@ -89,9 +89,10 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
-                        // 容器级 ERROR 转发（如过滤器抛出的 Redis/DB 故障）必须能到达 BasicErrorController，
-                        // 否则会被下方 denyAll() 拦成 401/403，把基础设施故障伪装成鉴权失败。
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // 容器级 ERROR 转发（如过滤器抛出的 Redis/DB 故障）与 ASYNC 内部收尾（Flux SSE 流结束后
+                        // 由容器触发，初始 REQUEST 已完成 JWT 校验并在进入 Flux 前解析 userId）必须放行，
+                        // 否则无状态 SSE 流结尾会在异步分发阶段抛出 AccessDenied 并截断 HTTP 分块响应。
+                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/register/email", "/api/auth/register/email-code",
                                 "/api/auth/register/phone", "/api/auth/register/phone-code",

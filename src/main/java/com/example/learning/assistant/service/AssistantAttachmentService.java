@@ -1,5 +1,6 @@
 package com.example.learning.assistant.service;
 
+import com.example.learning.ai.client.AiClient;
 import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.example.learning.assistant.dto.AskRequest;
 import com.example.learning.assistant.dto.AttachmentUploadVO;
@@ -61,10 +62,14 @@ public class AssistantAttachmentService {
                 isImage ? "image" : "document", stored.getSizeBytes());
     }
 
-    /** 附件构建出的 AI 上下文：text 拼入用户提示词，imageBlocks 作为多模态 content block */
-    public record AttachmentContext(String text, List<Object> imageBlocks) {
+    /** 附件构建出的 AI 上下文：text 拼入用户提示词，imageBlocks 与 neutral images 兼容多协议视觉输入 */
+    public record AttachmentContext(String text, List<Object> imageBlocks, List<AiClient.ImageInput> images) {
+        public AttachmentContext(String text, List<Object> imageBlocks) {
+            this(text, imageBlocks, extractImageInputs(imageBlocks));
+        }
+
         public boolean isEmpty() {
-            return text.isEmpty() && imageBlocks.isEmpty();
+            return text.isEmpty() && imageBlocks.isEmpty() && images.isEmpty();
         }
     }
 
@@ -74,10 +79,11 @@ public class AssistantAttachmentService {
      */
     public AttachmentContext buildContext(Long userId, List<AskRequest.AttachmentRef> attachments) {
         if (attachments == null || attachments.isEmpty()) {
-            return new AttachmentContext("", List.of());
+            return new AttachmentContext("", List.of(), List.of());
         }
         StringBuilder text = new StringBuilder();
         List<Object> imageBlocks = new ArrayList<>();
+        List<AiClient.ImageInput> images = new ArrayList<>();
         for (int i = 0; i < attachments.size(); i++) {
             AskRequest.AttachmentRef ref = attachments.get(i);
             String name = ref.name() == null ? "未命名" : ref.name();
@@ -88,7 +94,9 @@ public class AssistantAttachmentService {
                 String mediaType = stored.getDetectedMediaType().startsWith("image/")
                         ? stored.getDetectedMediaType() : null;
                 if (mediaType != null) {
-                    imageBlocks.add(toImageBlock(resource, mediaType));
+                    String b64 = readImageBase64(resource);
+                    imageBlocks.add(ChatCompletionRequest.ImageBlock.base64(mediaType, b64));
+                    images.add(new AiClient.ImageInput(mediaType, b64));
                     text.append("附件[").append(i + 1).append("]（文件名：").append(name)
                             .append("）为图片，已作为图像输入提供。\n\n");
                 } else {
@@ -101,7 +109,7 @@ public class AssistantAttachmentService {
                         .append("）读取失败，无法提供内容。\n\n");
             }
         }
-        return new AttachmentContext(text.toString(), imageBlocks);
+        return new AttachmentContext(text.toString(), imageBlocks, images);
     }
 
     /**
@@ -118,7 +126,7 @@ public class AssistantAttachmentService {
         throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的附件引用");
     }
 
-    private Object toImageBlock(Resource resource, String mediaType) throws Exception {
+    private String readImageBase64(Resource resource) throws Exception {
         byte[] bytes;
         try (InputStream in = resource.getInputStream()) {
             bytes = in.readAllBytes();
@@ -126,7 +134,26 @@ public class AssistantAttachmentService {
         if (bytes.length > MAX_IMAGE_SIZE) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "图片过大");
         }
-        return ChatCompletionRequest.ImageBlock.base64(mediaType, Base64.getEncoder().encodeToString(bytes));
+        return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private static List<AiClient.ImageInput> extractImageInputs(List<Object> imageBlocks) {
+        if (imageBlocks == null || imageBlocks.isEmpty()) {
+            return List.of();
+        }
+        List<AiClient.ImageInput> extracted = new ArrayList<>();
+        for (Object block : imageBlocks) {
+            if (block instanceof ChatCompletionRequest.ImageBlock ib && ib.imageUrl() != null && ib.imageUrl().url() != null) {
+                String dataUrl = ib.imageUrl().url();
+                if (dataUrl.startsWith("data:")) {
+                    int semi = dataUrl.indexOf(";base64,");
+                    if (semi > 5) {
+                        extracted.add(new AiClient.ImageInput(dataUrl.substring(5, semi), dataUrl.substring(semi + 8)));
+                    }
+                }
+            }
+        }
+        return extracted;
     }
 
     private String extractText(Resource resource) throws Exception {

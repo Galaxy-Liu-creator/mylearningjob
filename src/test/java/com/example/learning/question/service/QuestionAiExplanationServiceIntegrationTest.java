@@ -1,5 +1,8 @@
 package com.example.learning.question.service;
 
+import com.example.learning.ai.config.AiProperties;
+import com.example.learning.ai.dto.SaveAiProviderRequest;
+import com.example.learning.ai.service.UserAiConfigService;
 import com.example.learning.question.entity.Question;
 import com.example.learning.question.entity.QuestionOption;
 import com.example.learning.question.entity.QuestionType;
@@ -7,6 +10,8 @@ import com.example.learning.question.repository.QuestionAiExplanationRepository;
 import com.example.learning.question.repository.QuestionOptionRepository;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.support.AbstractMySqlRedisIntegrationTest;
+import com.example.learning.user.entity.User;
+import com.example.learning.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -49,10 +54,35 @@ class QuestionAiExplanationServiceIntegrationTest extends AbstractMySqlRedisInte
     @Autowired
     private QuestionAiExplanationRepository explanationRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private UserAiConfigService userAiConfigService;
+
+    @Autowired
+    private AiProperties aiProperties;
+
     private Question testQuestion;
+    private Long testUserId;
 
     @BeforeEach
     void setUp() {
+        User u = new User();
+        u.setUsername("aiint" + System.nanoTime());
+        u.setPassword("unused-hash");
+        u.setRole("ROLE_USER");
+        u.setStatus(1);
+        testUserId = userRepository.save(u).getId();
+
+        userAiConfigService.createProvider(testUserId, new SaveAiProviderRequest(
+                "Integration Provider",
+                "openai",
+                aiProperties.getBaseUrl(),
+                aiProperties.getApiKey(),
+                List.of(aiProperties.getModel()),
+                true));
+
         testQuestion = new Question();
         testQuestion.setType(QuestionType.SINGLE);
         testQuestion.setContent("在Java中，以下哪个关键字用于定义接口？");
@@ -74,7 +104,7 @@ class QuestionAiExplanationServiceIntegrationTest extends AbstractMySqlRedisInte
     @Timeout(value = 180, unit = TimeUnit.SECONDS)
     void streamExplanation_wrongAnswer_producesMarkdownAndCaches() {
         List<ServerSentEvent<String>> events = explanationService
-                .streamExplanation(testQuestion.getId(), "A")
+                .streamExplanation(testUserId, testQuestion.getId(), "A")
                 .collectList()
                 .block();
 
@@ -90,7 +120,7 @@ class QuestionAiExplanationServiceIntegrationTest extends AbstractMySqlRedisInte
 
         // 二次调用应命中缓存（cached 事件）
         List<ServerSentEvent<String>> second = explanationService
-                .streamExplanation(testQuestion.getId(), "A")
+                .streamExplanation(testUserId, testQuestion.getId(), "A")
                 .collectList()
                 .block();
         assertNotNull(second);

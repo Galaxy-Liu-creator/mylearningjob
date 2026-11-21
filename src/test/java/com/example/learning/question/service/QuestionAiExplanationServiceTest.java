@@ -1,8 +1,11 @@
 package com.example.learning.question.service;
 
 import com.example.learning.ai.client.AiClient;
-import com.example.learning.ai.config.AiProperties;
+import com.example.learning.ai.dto.AiCallTarget;
+import com.example.learning.ai.dto.AiProtocol;
+import com.example.learning.ai.dto.ReasoningEffort;
 import com.example.learning.ai.service.AiExtractionService;
+import com.example.learning.ai.service.UserAiConfigService;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.question.entity.Question;
@@ -34,6 +37,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class QuestionAiExplanationServiceTest {
 
+    private static final Long USER_ID = 10L;
     private static final Long QUESTION_ID = 1L;
     private static final String USER_ANSWER = "A";
 
@@ -49,15 +53,20 @@ class QuestionAiExplanationServiceTest {
     @Mock
     private AiClient aiClient;
 
+    @Mock
+    private UserAiConfigService userAiConfigService;
+
     private QuestionAiExplanationService service;
+    private AiCallTarget defaultTarget;
 
     @BeforeEach
     void setUp() {
-        AiProperties properties = new AiProperties();
-        properties.setModel("gpt-5.5");
+        defaultTarget = new AiCallTarget(AiProtocol.OPENAI, "https://api.example.com/v1",
+                "user-key", "gpt-5.5", ReasoningEffort.HIGH, "Personal");
+        lenient().when(userAiConfigService.requireActiveTarget(USER_ID)).thenReturn(defaultTarget);
         // AiExtractionService 的两个提示词方法不依赖 AiClient，可传 null 构造
         service = new QuestionAiExplanationService(explanationRepository, questionRepository,
-                optionRepository, new AiExtractionService(null), aiClient, properties);
+                optionRepository, new AiExtractionService(null), aiClient, userAiConfigService);
     }
 
     private Question question() {
@@ -71,7 +80,7 @@ class QuestionAiExplanationServiceTest {
     }
 
     private List<ServerSentEvent<String>> collect() {
-        return service.streamExplanation(QUESTION_ID, USER_ANSWER).collectList().block();
+        return service.streamExplanation(USER_ID, QUESTION_ID, USER_ANSWER).collectList().block();
     }
 
     @Test
@@ -79,9 +88,24 @@ class QuestionAiExplanationServiceTest {
         when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.streamExplanation(QUESTION_ID, USER_ANSWER));
+                () -> service.streamExplanation(USER_ID, QUESTION_ID, USER_ANSWER));
 
         assertEquals(ErrorCode.QUESTION_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void unconfiguredUser_emitsErrorWithoutAiCallOrFallback() {
+        question();
+        when(userAiConfigService.requireActiveTarget(USER_ID))
+                .thenThrow(new BusinessException(ErrorCode.DATA_NOT_READY, "请先点击右上角配置个人 API 密钥"));
+
+        List<ServerSentEvent<String>> events = collect();
+
+        assertEquals(1, events.size());
+        assertEquals("error", events.get(0).event());
+        assertTrue(events.get(0).data().contains("个人 API"));
+        verifyNoInteractions(aiClient);
+        verify(explanationRepository, never()).save(any());
     }
 
     @Test
@@ -98,7 +122,7 @@ class QuestionAiExplanationServiceTest {
         assertEquals("cached", events.get(0).event());
         assertTrue(events.get(0).data().contains("考查知识点"));
         assertEquals("done", events.get(1).event());
-        verify(aiClient, never()).chatCompletionStream(anyString(), anyString());
+        verifyNoInteractions(aiClient);
     }
 
     @Test
@@ -106,7 +130,7 @@ class QuestionAiExplanationServiceTest {
         question();
         when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
-        when(aiClient.chatCompletionStream(anyString(), anyString()))
+        when(aiClient.chatCompletionStream(same(defaultTarget), anyString(), anyString()))
                 .thenReturn(Flux.just("## 考查", "知识点\n", "TCP 面向连接"));
 
         List<ServerSentEvent<String>> events = collect();
@@ -129,7 +153,7 @@ class QuestionAiExplanationServiceTest {
         legacy.setExplanation("{\"knowledge_points\":[\"旧格式\"]}");
         when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.of(legacy));
-        when(aiClient.chatCompletionStream(anyString(), anyString()))
+        when(aiClient.chatCompletionStream(same(defaultTarget), anyString(), anyString()))
                 .thenReturn(Flux.just("## 新的 Markdown 解析"));
 
         List<ServerSentEvent<String>> events = collect();
@@ -144,7 +168,7 @@ class QuestionAiExplanationServiceTest {
         question();
         when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
-        when(aiClient.chatCompletionStream(anyString(), anyString()))
+        when(aiClient.chatCompletionStream(same(defaultTarget), anyString(), anyString()))
                 .thenReturn(Flux.error(new RuntimeException("中转站限流")));
 
         List<ServerSentEvent<String>> events = collect();
@@ -160,7 +184,7 @@ class QuestionAiExplanationServiceTest {
         question();
         when(explanationRepository.findByQuestionIdAndUserAnswer(QUESTION_ID, USER_ANSWER))
                 .thenReturn(Optional.empty());
-        when(aiClient.chatCompletionStream(anyString(), anyString())).thenReturn(Flux.empty());
+        when(aiClient.chatCompletionStream(same(defaultTarget), anyString(), anyString())).thenReturn(Flux.empty());
 
         List<ServerSentEvent<String>> events = collect();
 

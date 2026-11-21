@@ -18,7 +18,10 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon --max-workers=2 --init-script /tmp/gradle-mirrors.gradle \
     -Dorg.gradle.jvmargs="-Xmx768m -XX:MaxMetaspaceSize=384m" \
-    test --tests 'com.example.learning.ai.*' \
+    test --tests 'com.example.learning.ai.client.*' \
+    --tests 'com.example.learning.ai.config.*' \
+    --tests 'com.example.learning.ai.security.*' \
+    --tests 'com.example.learning.ai.controller.*' \
     --tests com.example.learning.assistant.service.AssistantServiceTest \
     --tests com.example.learning.question.service.QuestionAiExplanationServiceTest \
     --tests com.example.learning.config.DotenvEnvironmentPostProcessorTest bootJar \

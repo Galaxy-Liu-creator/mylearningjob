@@ -17,8 +17,17 @@ public record AskRequest(
         Long sessionId,
         List<HistoryItem> history,
         @Size(max = 5, message = "附件最多 5 个")
-        List<AttachmentRef> attachments
+        List<AttachmentRef> attachments,
+        Long providerId,
+        @Size(max = 120, message = "模型名称过长")
+        String model,
+        @Size(max = 16, message = "思考强度参数过长")
+        String reasoningEffort
 ) {
+    public AskRequest(String question, Long sessionId, List<HistoryItem> history, List<AttachmentRef> attachments) {
+        this(question, sessionId, history, attachments, null, null, null);
+    }
+
     public record HistoryItem(String q, String a) {
     }
 

@@ -51,6 +51,9 @@ public class RagQaLog {
     @Column(columnDefinition = "MEDIUMTEXT")
     private String answer;
 
+    @Column(name = "model_label", length = 160)
+    private String modelLabel;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

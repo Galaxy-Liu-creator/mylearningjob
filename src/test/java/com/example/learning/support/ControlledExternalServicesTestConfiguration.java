@@ -2,6 +2,7 @@ package com.example.learning.support;
 
 import com.example.learning.ai.client.AiClient;
 import com.example.learning.ai.config.AiProperties;
+import com.example.learning.ai.dto.AiCallTarget;
 import com.example.learning.file.service.MalwareScanner;
 import com.example.learning.user.dto.BindingChannel;
 import com.example.learning.user.service.sender.CodeSender;
@@ -83,6 +84,27 @@ public class ControlledExternalServicesTestConfiguration {
             AiCall call = new AiCall(systemPrompt, userContent, false);
             calls.add(call);
             return Flux.just(responder.get().apply(call));
+        }
+
+        @Override
+        public String chatCompletion(AiCallTarget target, String systemPrompt, String userPrompt) {
+            return chatCompletion(systemPrompt, userPrompt, false);
+        }
+
+        @Override
+        public Flux<String> chatCompletionStream(AiCallTarget target, String systemPrompt, String userPrompt) {
+            return chatCompletionStream(systemPrompt, userPrompt);
+        }
+
+        @Override
+        public Flux<String> chatCompletionStream(AiCallTarget target, String systemPrompt, List<ImageInput> images, String userPrompt) {
+            return chatCompletionStream(systemPrompt, images == null || images.isEmpty() ? userPrompt : images);
+        }
+
+        @Override
+        public long testConnection(AiCallTarget target) {
+            chatCompletion(target, "probe", "Reply OK");
+            return 12L;
         }
 
         private static AiProperties testProperties() {
