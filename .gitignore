@@ -111,3 +111,11 @@ Thumbs.db
 /docs/测试文件/
 /docs/comet/archive/2026-10-25-sync-windows-gradle-config/
 /docs/comet/specs/windows-repository-sync/
+
+# Local interactive UI draft prototypes, preview captures, and frontend build caches
+/docs/design/*-draft.html
+/docs/design/*-drafts.html
+/docs/design/preview*/
+/docs/design/prod-verify*/
+/frontend/.vite/
+*.tsbuildinfo

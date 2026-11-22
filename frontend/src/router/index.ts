@@ -208,76 +208,83 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/subject/SubjectHomeView.vue'),
         meta: { title: '学科中心' },
       },
+    ],
+  },
+  {
+    // 课程独立全屏工作区：脱离全局顶栏与全站侧栏，进入课程即完全聚焦当前学科
+    path: '/subjects/:subjectId',
+    component: () => import('@/views/subject/SubjectDetailView.vue'),
+    meta: { requiresAuth: true, title: '学科详情' },
+    children: [
       {
-        path: ':subjectId',
-        component: () => import('@/views/subject/SubjectDetailView.vue'),
-        meta: { title: '学科详情' },
-        children: [
-          {
-            path: '',
-            redirect: (to) => `/subjects/${to.params.subjectId}/resources`,
+        path: '',
+        redirect: (to) => `/subjects/${to.params.subjectId}/resources`,
+      },
+      {
+        path: 'resources',
+        name: 'subject-resources',
+        component: () => import('@/views/subject/SubjectResourcesView.vue'),
+        meta: { title: '学习资源' },
+      },
+      {
+        path: 'resources/:resourceId',
+        name: 'subject-resource-detail',
+        component: () => import('@/views/resource/ResourceDetailView.vue'),
+        meta: { title: '资源详情' },
+      },
+      {
+        path: 'questions',
+        name: 'subject-questions',
+        component: () => import('@/views/subject/SubjectQuestionsView.vue'),
+        meta: { title: '题库' },
+      },
+      {
+        path: 'sets/:taskId',
+        name: 'subject-set-browse',
+        component: () => import('@/views/subject/SubjectSetBrowseView.vue'),
+        meta: { title: '套题详情' },
+      },
+      {
+        path: 'assistant',
+        name: 'subject-assistant',
+        component: () => import('@/views/subject/SubjectAssistantView.vue'),
+        meta: { title: 'AI 助教' },
+      },
+      {
+        // 随机练习已合并入学科「题库」：保留旧路径兼容重定向并自动唤起随机练习弹窗
+        path: 'practice',
+        name: 'subject-practice',
+        redirect: (to) => ({
+          path: `/subjects/${to.params.subjectId}/questions`,
+          query: {
+            random: '1',
+            ...(to.query.setId ? { setId: String(to.query.setId) } : {}),
           },
-          {
-            path: 'resources',
-            name: 'subject-resources',
-            component: () => import('@/views/subject/SubjectResourcesView.vue'),
-            meta: { title: '学习资源' },
-          },
-          {
-            path: 'resources/:resourceId',
-            name: 'subject-resource-detail',
-            component: () => import('@/views/resource/ResourceDetailView.vue'),
-            meta: { title: '资源详情' },
-          },
-          {
-            path: 'questions',
-            name: 'subject-questions',
-            component: () => import('@/views/subject/SubjectQuestionsView.vue'),
-            meta: { title: '题库' },
-          },
-          {
-            path: 'sets/:taskId',
-            name: 'subject-set-browse',
-            component: () => import('@/views/subject/SubjectSetBrowseView.vue'),
-            meta: { title: '套题详情' },
-          },
-          {
-            path: 'assistant',
-            name: 'subject-assistant',
-            component: () => import('@/views/subject/SubjectAssistantView.vue'),
-            meta: { title: 'AI 助教' },
-          },
-          {
-            path: 'practice',
-            name: 'subject-practice',
-            component: () => import('@/views/subject/SubjectPracticeView.vue'),
-            meta: { title: '随机练习' },
-          },
-          {
-            path: 'wrong-book',
-            name: 'subject-wrong-book',
-            component: () => import('@/views/subject/SubjectWrongBookView.vue'),
-            meta: { title: '错题本' },
-          },
-          {
-            path: 'wrong-book/set/:taskId',
-            name: 'subject-wrong-set',
-            component: () => import('@/views/study/WrongSetDetailView.vue'),
-            meta: { title: '套题错题' },
-          },
-          {
-            path: 'records',
-            name: 'subject-records',
-            component: () => import('@/views/subject/SubjectRecordsView.vue'),
-            meta: { title: '学习记录' },
-          },
-          {
-            path: 'records/set/:taskId',
-            name: 'subject-record-set',
-            component: () => import('@/views/study/RecordSetDetailView.vue'),
-            meta: { title: '套题记录' },
-          },
-        ],
+        }),
+      },
+      {
+        path: 'wrong-book',
+        name: 'subject-wrong-book',
+        component: () => import('@/views/subject/SubjectWrongBookView.vue'),
+        meta: { title: '错题本' },
+      },
+      {
+        path: 'wrong-book/set/:taskId',
+        name: 'subject-wrong-set',
+        component: () => import('@/views/study/WrongSetDetailView.vue'),
+        meta: { title: '套题错题' },
+      },
+      {
+        path: 'records',
+        name: 'subject-records',
+        component: () => import('@/views/subject/SubjectRecordsView.vue'),
+        meta: { title: '学习记录' },
+      },
+      {
+        path: 'records/set/:taskId',
+        name: 'subject-record-set',
+        component: () => import('@/views/study/RecordSetDetailView.vue'),
+        meta: { title: '套题记录' },
       },
     ],
   },

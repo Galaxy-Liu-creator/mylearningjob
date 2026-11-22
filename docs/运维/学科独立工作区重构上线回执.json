@@ -1,0 +1,117 @@
+{
+  "date": "2026-11-21",
+  "purpose": "学科独立全屏工作区重构上线：脱离全局顶栏/侧栏、5 项纯白无绿课程侧栏（AI 助教自动回收 56px Icon Rail）、学习资源版式 C 浮动书签卡片、题库合并随机练习弹窗、纯白三层浮影卡片与 AI 助教零聚焦光晕",
+  "releaseTag": "subjectws20261121acf818d0a69e",
+  "previousReleaseTag": "aicalmv220261121383050df1dd9",
+  "sourceArchiveSha256": "acf818d0a69e6374943fec8375c29db745f01f22c30272f01511b6400684e4da",
+  "url": "https://150.158.179.219",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "envPermissions": "600",
+  "certificateTimer": "active",
+  "containersAfter": {
+    "frontend": {
+      "id": "e7d9525b9e57f601e28667de5dcdf0035ff7543e2b5838219fbb804c189f15b2",
+      "image": "sha256:91e814c7535d6ccc03e388ad3d5537f189b56fd912c2d0077b463750f374fa84",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "98433cd336f0cbcab348151a033cc753ce2a4348d35c8e36936e5ad676ec24db",
+      "image": "sha256:3a9c2dfa6500435ec4bf453ed59342dab0b5b83975f2e8a7fe2cc891f32f1f76",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "publicVerification": {
+    "healthz": 200,
+    "home": 200,
+    "login": 200,
+    "subjects": 200,
+    "subjectsApi": 200,
+    "anonymousPrivateApi": 401,
+    "httpToHttpsRedirect": 308,
+    "totalStaticAssets": 154,
+    "keyAssetsMatched": [
+      {
+        "file": "/index.html",
+        "sha256": "0933213a7d814ce9d7bb3f2474fd738011348160634e1039083245d35267b329"
+      },
+      {
+        "file": "/assets/SubjectDetailView-CbJ9inzN.js",
+        "sha256": "358d6d492a519f9475ed95ca83eb7632a57455d5e641209004930400ddd3b826"
+      },
+      {
+        "file": "/assets/SubjectDetailView-U2YGQMKM.css",
+        "sha256": "26df2d28250e2111ac7ca41791e5b68255513fb82558a35ddae5d7deca80d65b"
+      },
+      {
+        "file": "/assets/SubjectResourcesView-C-pi6wZ9.js",
+        "sha256": "a912780a093b32df324ee6c792d0b1c13570ebc284234f8ebd9c7dcdbd09399f"
+      },
+      {
+        "file": "/assets/SubjectResourcesView-BwDS6Qjw.css",
+        "sha256": "c3e5938ac8b727049e30ed48ba76232e5e851cdaa8f2dc82677d9008d2b0a503"
+      },
+      {
+        "file": "/assets/SubjectQuestionsView-CXvcnN1Q.js",
+        "sha256": "dc507ab7bb9cdc0ec9c5fc72c8fdf4b102d4c81a7e51d0734b2b760ab837100d"
+      },
+      {
+        "file": "/assets/SubjectQuestionsView-DkRrK-AJ.css",
+        "sha256": "66b0999503ae357a063f844e6906c15c992c586fd5e1f98f70c4708406fe6c3b"
+      },
+      {
+        "file": "/assets/SubjectHistoryList-DPtkE2G2.js",
+        "sha256": "50b7c38991e5ad30520f907e25d1ceaf8bb5ecfdbe2f8bcab8770083d1b096c6"
+      },
+      {
+        "file": "/assets/SubjectHistoryList-9paxTFfG.css",
+        "sha256": "4111b1fa317ed3a71e80ce7de99c303890ec7a30cae226d967d7647afced9ef1"
+      },
+      {
+        "file": "/assets/SubjectAssistantView-BQ-imROl.js",
+        "sha256": "71dd2845f08ea9108d73d0787e9c2bf581b82e7d9b00ce9175cd08d1c9275e51"
+      },
+      {
+        "file": "/assets/SubjectAssistantView-BHa-GqI-.css",
+        "sha256": "5a2ff73a295cc53d1f0aa4765e65b06e1a0c6012588fd3fdd6f05574bffdc61b"
+      }
+    ],
+    "chromePublicCheck": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "liveResources": {
+        "sbBg": "rgb(255, 255, 255)",
+        "mainBg": "rgb(255, 255, 255)",
+        "cardRadius": "16px",
+        "navCount": 5,
+        "hasAppSidebar": false,
+        "hasPublicHeader": false
+      },
+      "liveAssistant": {
+        "sbW": 56,
+        "sbBg": "rgb(255, 255, 255)",
+        "sessBg": "rgb(255, 255, 255)",
+        "viewBg": "rgb(255, 255, 255)"
+      }
+    }
+  },
+  "rollbackTarget": {
+    "releaseTag": "aicalmv220261121383050df1dd9",
+    "frontendOnly": true
+  }
+}

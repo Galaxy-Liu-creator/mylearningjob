@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-21",
+  "purpose": "AI 助教板块 V2 上线：首页同款克制松绿配色 + 抽屉式历史对话 + 一右一左上下交替对话流 + 单行圆角胶囊输入栏",
+  "releaseTag": "aicalmv220261121383050df1dd9",
+  "previousReleaseTag": "aicalmui202611215183cc36a0f7",
+  "sourceArchiveSha256": "383050df1dd9971ad01db0484523ed0892c4cddb6f616d601fd06b6f37499b03",
+  "url": "https://150.158.179.219",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "envPermissions": "600",
+  "certificateTimer": "active",
+  "containersAfter": {
+    "frontend": {
+      "id": "e54c66cba9ef258f6cad82d966a78d865a3020e24c8d7875bbe886e8cb5c39b3",
+      "image": "sha256:bd01223fe5334555c7eafeab6bc1f8eb2928da028f515aa15c95f8b39009630f",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "8ccebcbd1c448d93a6e202f79c856a86fd6d73a6a73839a80e8f3c3e8b54dafb",
+      "image": "sha256:3a9c2dfa6500435ec4bf453ed59342dab0b5b83975f2e8a7fe2cc891f32f1f76",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "publicVerification": {
+    "healthz": 200,
+    "home": 200,
+    "login": 200,
+    "subjects": 200,
+    "subjectsApi": 200,
+    "anonymousPrivateApi": 401,
+    "httpToHttpsRedirect": 308,
+    "totalStaticAssets": 156,
+    "assistantAssetsMatched": [
+      {
+        "file": "/index.html",
+        "sha256": "edba0e91fb81be44aba4b15778e18118f02d55777a26379167561d54937a6793"
+      },
+      {
+        "file": "/assets/SubjectAssistantView-BDWcioFy.js",
+        "sha256": "fe7bea41e3821dca45434e07d3f4298ecedd1eaf618554652ce5cfaf47ac7998"
+      },
+      {
+        "file": "/assets/SubjectAssistantView-xd8yxFU9.css",
+        "sha256": "b78d9acf18d99237b43e676e6cc0692d18a1f10d8b39ca54494120e4d940d7e6"
+      }
+    ],
+    "chromePublicCheck": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  },
+  "rollbackTarget": {
+    "releaseTag": "aicalmui202611215183cc36a0f7",
+    "frontendOnly": true
+  }
+}

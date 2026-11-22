@@ -247,7 +247,8 @@ describe('AI 助教 BYOK 与紧贴选择器', () => {
 
     await mountAssistant()
 
-    // 搜索过滤会话
+    // 展开会话搜索并过滤会话
+    await wrapper!.get('button[aria-label="搜索对话"]').trigger('click')
     await wrapper!.get('input[aria-label="搜索对话"]').setValue('OSPF')
     expect(wrapper!.findAll('.session-row')).toHaveLength(1)
     expect(wrapper!.get('.session-row').text()).toContain('OSPF')
@@ -307,5 +308,24 @@ describe('AI 助教 BYOK 与紧贴选择器', () => {
       models: ['claude-3-7-sonnet-20250219'],
       enabled: true,
     })
+  })
+
+  it('全屏沉浸态默认展开常驻会话侧栏，可收起再展开且空态展示居中标题与三行快捷引导', async () => {
+    await mountAssistant()
+
+    const stage = wrapper!.get('.assistant-stage')
+    expect(stage.classes()).toContain('is-sessions-open')
+    expect(wrapper!.findAll('.session-row')).toHaveLength(2)
+
+    expect(wrapper!.get('.chat-body').classes()).toContain('is-empty')
+    expect(wrapper!.get('.empty-welcome-title').text()).toBe('随时可以开始。')
+    expect(wrapper!.findAll('.starter-chip')).toHaveLength(3)
+
+    // 点击会话栏头部收起按钮，会话栏收起并在顶栏出现展开按钮
+    await wrapper!.get('button[aria-label="收起对话栏"]').trigger('click')
+    expect(stage.classes()).not.toContain('is-sessions-open')
+
+    await wrapper!.get('button[aria-label="展开对话栏"]').trigger('click')
+    expect(stage.classes()).toContain('is-sessions-open')
   })
 })

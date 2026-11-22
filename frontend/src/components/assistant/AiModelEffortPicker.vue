@@ -333,56 +333,57 @@ onBeforeUnmount(() => {
 .ai-picker-wrap {
   --picker-card-fill: var(--workspace-card-fill, var(--bg-surface));
   --picker-card-border: var(--workspace-card-border, var(--border-200));
-  --picker-shadow: 0 12px 34px -8px rgba(11, 36, 34, 0.2), 0 2px 10px -2px rgba(11, 36, 34, 0.08);
-  --muted-fg: #546c67;
-  --slider-track: #e3eae8;
+  --picker-shadow: 0 14px 36px -12px rgba(15, 23, 21, 0.16), 0 2px 6px rgba(15, 23, 21, 0.06);
+  --muted-fg: #6b7271;
+  --slider-track: #e6e8e8;
   --notch-passed-bg: rgba(255, 255, 255, 0.85);
   --notch-passed-opacity: 0.9;
-  --proto-openai-bg: #eaf5f0;
-  --proto-openai-fg: #1c5e44;
-  --proto-anthropic-bg: #f7efe2;
-  --proto-anthropic-fg: #845916;
-  --warn-surface: #fdf6e9;
-  --warn-border: #ecd6ae;
-  --warn-text: #8a5b14;
+  --proto-openai-bg: #f1f6f4;
+  --proto-openai-fg: #19685f;
+  --proto-anthropic-bg: #f7f3eb;
+  --proto-anthropic-fg: #7a5819;
+  --warn-surface: #faf6ec;
+  --warn-border: #e5d8b8;
+  --warn-text: #7a5819;
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
 :global(html.dark .ai-picker-wrap) {
-  --muted-fg: #9ab1aa;
-  --picker-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.68);
-  --slider-track: #24403a;
-  --notch-passed-bg: var(--ink-900);
-  --notch-passed-opacity: 0.65;
-  --proto-openai-bg: #143b2e;
-  --proto-openai-fg: #7be0b7;
-  --proto-anthropic-bg: #3b2d19;
-  --proto-anthropic-fg: #eac27b;
-  --warn-surface: #302614;
-  --warn-border: #594522;
-  --warn-text: #f0c478;
+  --muted-fg: #8b9391;
+  --picker-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.72);
+  --slider-track: #262b2a;
+  --notch-passed-bg: #0a1412;
+  --notch-passed-opacity: 0.72;
+  --proto-openai-bg: #172724;
+  --proto-openai-fg: #6fd3c1;
+  --proto-anthropic-bg: #292319;
+  --proto-anthropic-fg: #e2c283;
+  --warn-surface: #242119;
+  --warn-border: #4d4024;
+  --warn-text: #dfbe7b;
 }
 
 .unified-pill-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  max-width: 280px;
-  padding: 0 11px;
+  gap: 5px;
+  height: 32px;
+  max-width: 230px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: var(--surface-sunken);
-  color: var(--text-700);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-fg);
   font-size: 12.5px;
   font-weight: 500;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .unified-pill-trigger:hover,
 .unified-pill-trigger.is-open {
-  background: var(--border-200);
+  background: var(--surface-sunken);
   color: var(--text-900);
 }
 
@@ -396,9 +397,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 170px;
-  font-weight: 600;
-  color: var(--text-900);
+  max-width: 136px;
+  font-weight: 500;
+  color: inherit;
 }
 
 .unified-pill-trigger.is-warn .unified-pill-model {
