@@ -21,7 +21,7 @@ expect_status() {
   fi
 }
 
-users_status="$(status /api/users/me "$tmp_dir/users.json")"
+users_status="$(curl -sS -D "$tmp_dir/users.headers" -o "$tmp_dir/users.json" -w '%{http_code}' "$base_url/api/users/me")"
 sessions_status="$(status /api/auth/sessions "$tmp_dir/sessions.json")"
 legacy_upload_status="$(status /upload/security-probe.html "$tmp_dir/legacy-upload.html")"
 missing_file_status="$(status /api/files/999999999/download "$tmp_dir/file.json")"
@@ -42,6 +42,11 @@ expect_status '未认证不存在文件下载接口' "$missing_file_status" '401
 expect_status '密码重置申请接口' "$reset_status" '200'
 if grep -Eqi '<script|<svg|onload=' "$tmp_dir/legacy-upload.html"; then
   echo "旧上传路径返回了可执行主动内容" >&2
+  exit 1
+fi
+users_csp="$(grep -i '^Content-Security-Policy:' "$tmp_dir/users.headers" | tr -d '\r' | head -n 1 || true)"
+if [ -z "$users_csp" ] || ! printf '%s' "$users_csp" | grep -Fq "style-src 'self';" || printf '%s' "$users_csp" | grep -Fqi 'unsafe-inline'; then
+  printf '动态安全检查失败：业务接口 /api/users/me 的 CSP 未禁止 unsafe-inline，实际为：%s\n' "$users_csp" >&2
   exit 1
 fi
 

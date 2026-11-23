@@ -1,3 +1,4 @@
 10049	IGNORE	(404 与 API 文档响应按安全策略禁止缓存)
 10096	IGNORE	(Swagger UI 打包脚本中的时间戳不属于业务信息泄露)
 10109	IGNORE	(现代 Web 应用识别属于信息性提示)
+10055	IGNORE	(仅开发态 Swagger UI 需放行 style-src unsafe-inline，生产已关闭；业务接口严格 CSP 由 SecurityHttpContractTest 与 security-baseline-check.sh 强制锁定)

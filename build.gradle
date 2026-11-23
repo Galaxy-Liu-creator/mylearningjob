@@ -52,8 +52,13 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
     // Excel 批量导入导出（FastExcel 是 EasyExcel 的官方延续项目，API 兼容）
     implementation 'cn.idev.excel:fastexcel:1.2.0'
-    // OpenAPI / Swagger UI（适配 Spring Boot 4 的 springdoc 3.x）
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
+    // OpenAPI / Swagger UI（适配 Spring Boot 4.1 的 springdoc 3.1.x；显式拉升 swagger-ui 至 5.36.0 以修复内置 DOMPurify < 3.4.17 漏洞）
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
+    constraints {
+        implementation('org.webjars:swagger-ui:5.36.0') {
+            because 'Swagger UI 5.36.0 upgrades bundled DOMPurify to 3.4.17, resolving OWASP ZAP RetireJS [10003]'
+        }
+    }
     // Apache Tika：文档解析（PDF/Word/PPT/Excel）
     implementation 'org.apache.tika:tika-core:3.0.0'
     implementation 'org.apache.tika:tika-parsers-standard-package:3.0.0'
