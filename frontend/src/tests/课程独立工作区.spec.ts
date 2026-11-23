@@ -183,6 +183,8 @@ describe('课程独立工作区与合并改造', () => {
     expect(toggleBtn().attributes('aria-label')).toBe('展开课程导航')
     expect(toggleBtn().attributes('aria-expanded')).toBe('false')
     expect(toggleBtn().attributes('data-tip')).toBe('展开课程导航')
+    expect(wrapper!.find('.sb-back-icon').exists()).toBe(true)
+    expect(wrapper!.findAll('.sb-nav .sb-text')).toHaveLength(5)
 
     await toggleBtn().trigger('click')
     expect(ws.attributes('data-sidebar-state')).toBe('expanded')

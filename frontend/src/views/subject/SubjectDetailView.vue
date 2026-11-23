@@ -178,8 +178,10 @@ async function handleLogout(): Promise<void> {
           data-tip="返回学科中心"
           aria-label="返回学科中心"
         >
-          <ArrowLeft class="icon-arrow" :size="16" :stroke-width="1.85" aria-hidden="true" />
-          <House class="icon-home" :size="19" :stroke-width="1.85" aria-hidden="true" />
+          <span class="sb-back-icon" aria-hidden="true">
+            <ArrowLeft class="icon-arrow" :size="18" :stroke-width="1.85" />
+            <House class="icon-home" :size="19" :stroke-width="1.85" />
+          </span>
           <span class="sb-text">学科中心</span>
         </RouterLink>
 
@@ -378,57 +380,69 @@ async function handleLogout(): Promise<void> {
   height: 100%;
   background: var(--cw-sidebar);
   border-right: 1px solid var(--cw-border-soft);
-  padding: 20px 16px 16px;
+  padding: 16px 12px 14px;
   display: flex;
   flex-direction: column;
   position: relative;
   z-index: 30;
   transition:
-    width 280ms var(--cw-rail-ease),
-    flex-basis 280ms var(--cw-rail-ease),
-    padding 280ms var(--cw-rail-ease),
-    background-color 280ms ease,
-    border-color 280ms ease;
+    width 260ms var(--cw-rail-ease),
+    flex-basis 260ms var(--cw-rail-ease),
+    padding 260ms var(--cw-rail-ease),
+    background-color 220ms ease,
+    border-color 220ms ease;
 }
 
 .course-workspace.is-rail .course-sidebar {
   width: 56px;
   flex-basis: 56px;
-  padding: 10px 8px 14px;
+  padding: 14px 9px 14px;
   background: var(--cw-rail);
 }
 
 .sb-head {
-  padding: 0 4px 11px;
-  margin-bottom: 12px;
+  padding: 0 0 11px;
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--cw-border-soft);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition:
+    padding 260ms var(--cw-rail-ease),
+    margin 260ms var(--cw-rail-ease),
+    gap 260ms var(--cw-rail-ease),
+    border-color 200ms ease;
 }
 
 .course-workspace.is-rail .sb-head {
-  padding: 0 0 10px;
-  margin-bottom: 10px;
+  padding: 0 0 8px;
+  margin-bottom: 8px;
   gap: 0;
-  align-items: center;
   border-bottom-color: transparent;
 }
 
 .sb-back {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 8px;
-  margin-left: -8px;
-  border-radius: 7px;
+  gap: 10px;
+  width: 100%;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 9.5px;
+  margin-left: 0;
+  border-radius: 9px;
   font-size: 13px;
   font-weight: 500;
   color: var(--cw-text-muted);
   text-decoration: none;
-  width: fit-content;
-  transition: background-color 150ms ease, color 150ms ease;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    height 240ms var(--cw-rail-ease),
+    padding 240ms var(--cw-rail-ease),
+    gap 240ms var(--cw-rail-ease),
+    border-radius 240ms var(--cw-rail-ease);
 }
 
 .sb-back:hover {
@@ -436,33 +450,69 @@ async function handleLogout(): Promise<void> {
   color: var(--text-900);
 }
 
-.sb-back svg { flex-shrink: 0; }
-.sb-back .icon-home { display: none; }
+.sb-back-icon {
+  position: relative;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.sb-back-icon svg {
+  grid-area: 1 / 1;
+  transition: opacity 180ms ease, transform 220ms var(--cw-rail-ease);
+}
+
+.sb-back .icon-arrow {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sb-back .icon-home {
+  opacity: 0;
+  transform: scale(0.85);
+}
 
 .course-workspace.is-rail .sb-back {
-  width: 38px;
-  height: 36px;
-  margin-left: 0;
-  padding: 0;
-  justify-content: center;
+  width: 100%;
+  height: 38px;
+  padding: 0 9.5px;
+  gap: 0;
   border-radius: 10px;
   color: var(--text-900);
 }
 
-.course-workspace.is-rail .sb-back .icon-arrow { display: none; }
-.course-workspace.is-rail .sb-back .icon-home { display: block; }
+.course-workspace.is-rail .sb-back .icon-arrow {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.course-workspace.is-rail .sb-back .icon-home {
+  opacity: 1;
+  transform: scale(1);
+}
 
 .sb-course-title {
   margin: 0;
+  padding: 0 8px;
+  max-height: 28px;
+  max-width: 220px;
+  opacity: 1;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 28px;
   letter-spacing: -0.01em;
   color: var(--text-900);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition:
+    max-height 240ms var(--cw-rail-ease),
+    max-width 240ms var(--cw-rail-ease),
+    opacity 160ms ease,
+    padding 240ms var(--cw-rail-ease);
 }
 
 .sb-course-title.is-muted {
@@ -471,10 +521,34 @@ async function handleLogout(): Promise<void> {
   font-size: 15px;
 }
 
-.course-workspace.is-rail .sb-course-title,
+.course-workspace.is-rail .sb-course-title {
+  max-height: 0;
+  max-width: 0;
+  padding-inline: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sb-text,
+.sb-user-name {
+  display: inline-block;
+  max-width: 160px;
+  opacity: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    max-width 240ms var(--cw-rail-ease),
+    opacity 160ms ease,
+    transform 220ms var(--cw-rail-ease);
+}
+
 .course-workspace.is-rail .sb-text,
 .course-workspace.is-rail .sb-user-name {
-  display: none;
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
 }
 
 .sb-nav {
@@ -483,22 +557,29 @@ async function handleLogout(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow-y: auto;
-  overflow-x: visible;
+  overflow: visible;
+  scrollbar-width: none;
+  transition: gap 240ms var(--cw-rail-ease);
+}
+
+.sb-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .course-workspace.is-rail .sb-nav {
-  align-items: center;
   gap: 8px;
 }
 
 .sb-link {
-  height: 42px;
-  padding: 0 12px;
+  position: relative;
+  width: 100%;
+  min-width: 38px;
+  height: 40px;
+  padding: 0 9.5px;
   border-radius: 9px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   font-size: 14.5px;
   font-weight: 500;
   color: var(--cw-text-muted);
@@ -507,7 +588,10 @@ async function handleLogout(): Promise<void> {
   transition:
     background-color 150ms ease,
     color 150ms ease,
-    width 280ms var(--cw-rail-ease);
+    height 240ms var(--cw-rail-ease),
+    padding 240ms var(--cw-rail-ease),
+    gap 240ms var(--cw-rail-ease),
+    border-radius 240ms var(--cw-rail-ease);
 }
 
 .sb-link svg { flex-shrink: 0; }
@@ -515,10 +599,6 @@ async function handleLogout(): Promise<void> {
 .sb-link:hover {
   background: var(--cw-nav-hover);
   color: var(--text-900);
-}
-
-.sb-link {
-  position: relative;
 }
 
 .sb-link.is-active {
@@ -541,10 +621,10 @@ async function handleLogout(): Promise<void> {
 }
 
 .course-workspace.is-rail .sb-link {
-  width: 38px;
+  width: 100%;
   height: 38px;
-  padding: 0;
-  justify-content: center;
+  padding: 0 9.5px;
+  gap: 0;
   border-radius: 10px;
 }
 
@@ -558,11 +638,12 @@ async function handleLogout(): Promise<void> {
   background: var(--cw-border-soft);
   margin: 10px 8px;
   flex-shrink: 0;
+  transition: margin 240ms var(--cw-rail-ease), width 240ms var(--cw-rail-ease);
 }
 
 .course-workspace.is-rail .sb-divider {
   width: 22px;
-  margin: 4px 0;
+  margin: 4px auto;
 }
 
 /* ==================== 底部账户与工具区 ==================== */
@@ -575,6 +656,10 @@ async function handleLogout(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  transition:
+    padding 240ms var(--cw-rail-ease),
+    gap 240ms var(--cw-rail-ease),
+    border-color 200ms ease;
 }
 
 .course-workspace.is-rail .sb-foot {
@@ -603,7 +688,10 @@ async function handleLogout(): Promise<void> {
   font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    padding 240ms var(--cw-rail-ease),
+    gap 240ms var(--cw-rail-ease);
 }
 
 .sb-user:hover { background: var(--cw-sunken); }
@@ -611,8 +699,8 @@ async function handleLogout(): Promise<void> {
 .course-workspace.is-rail .sb-user {
   width: 36px;
   height: 36px;
-  padding: 0;
-  justify-content: center;
+  padding: 0 4px;
+  gap: 0;
 }
 
 .avatar-dot,
@@ -851,8 +939,16 @@ html.dark .course-workspace.is-rail [data-tip]::after {
 
 @media (prefers-reduced-motion: reduce) {
   .course-sidebar,
+  .sb-head,
+  .sb-course-title,
+  .sb-nav,
   .sb-link,
   .sb-back,
+  .sb-back-icon svg,
+  .sb-text,
+  .sb-user-name,
+  .sb-divider,
+  .sb-foot,
   .sb-user,
   .quiet-icon-btn,
   .sb-pop-enter-active,
