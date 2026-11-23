@@ -65,7 +65,8 @@
     <select id="publishedQuestionSets" resultMap="courseQuestionSet">
         select t.id as task_id,
                t.subject_id,
-               coalesce(t.category_id, min(q.category_id)) as category_id,
+               case when count(distinct q.category_id) = 1 then min(q.category_id)
+                    else coalesce(t.category_id, min(q.category_id)) end as category_id,
                t.file_name as name,
                count(distinct q.id) as question_count,
                date_format(coalesce(t.published_at, t.created_at), '%Y-%m-%d %H:%i:%s') as created_at

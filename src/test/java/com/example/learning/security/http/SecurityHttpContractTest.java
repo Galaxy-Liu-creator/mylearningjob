@@ -106,6 +106,9 @@ class SecurityHttpContractTest {
     private LearningResourceService learningResourceService;
 
     @MockitoBean
+    private com.example.learning.resource.service.ResourceReadingService resourceReadingService;
+
+    @MockitoBean
     private DocumentImportService documentImportService;
 
     @MockitoBean

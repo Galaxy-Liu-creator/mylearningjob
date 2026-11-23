@@ -1,5 +1,11 @@
 # 变更记录
 
+## 2026-11-23 课程侧边栏收起态展开按钮补全与全链路 CI 门禁修复
+
+- ① 用户体验：修复单学科工作区（`SubjectDetailView.vue`）左侧课程导航栏收起为 `56px` Icon Rail 后按钮被 `display: none` 隐藏、无法手动重新展开的问题；收起态底部垂直排布「展开课程导航」图标按钮（`PanelLeftOpen` + 右侧悬浮提示与 `aria-expanded`），展开态切换为「收起课程导航」（`PanelLeftClose`），包括在 AI 助教自动回收态下也可随时一键展开。
+- ② 开发体验：修复 CI 暴露的 4 项问题——补齐 `SecurityHttpContractTest` 缺失的 `ResourceReadingService` MockBean、更新 `FlywayMigrationIntegrationTest` V14 样例升级断言至 `14.18`、修正 `AdminWorkspaceMapper.xml` 套题分类优先取题目实际归属分类、前端生产依赖小版本安全升级（`vue` `3.5.46` / `axios` / `dompurify` 等使 `npm audit --omit=dev` 归零）并在 `.github/workflows/ci.yml` 指定官方源跑 audit 及将 `dynamic-security` 固定为 `ubuntu-24.04` 兼容 Playwright 1.55。
+- ③ AI Agent 使用体验：在 [课程独立工作区.spec.ts](../frontend/src/tests/课程独立工作区.spec.ts) 补齐手动收起/展开与 AI 助教收起态展开断言（前端 28 套件 176 项全通过）。
+
 ## 2026-11-23 学科 AI 助教 RAG 全文检索补全与学科隔离加固（V14_18）
 
 - ① 用户体验：消除短文档（≤12000 字）无法检索原文、富文本讲义（原理解析 `content_markdown` 与典型例题）及选择题 A/B/C/D 选项无法命中与拼入回答上下文的盲区；助教明确立足当前学科语境并杜绝未过审/驳回/已删资料切片泄露及历史同名/改名导致的串题与失忆。

@@ -168,6 +168,37 @@ describe('课程独立工作区与合并改造', () => {
     expect(wrapper!.find('.course-main-flush').exists()).toBe(false)
   })
 
+  it('课程导航栏收起后保留展开按钮，支持手动收起与再次展开', async () => {
+    const router = await mountSubjectApp('/subjects/1/resources')
+    const ws = wrapper!.get('[data-testid="subject-workspace"]')
+
+    const toggleBtn = () => wrapper!.get('.sb-rail-toggle')
+    expect(ws.attributes('data-sidebar-state')).toBe('expanded')
+    expect(toggleBtn().attributes('aria-label')).toBe('收起课程导航')
+    expect(toggleBtn().attributes('aria-expanded')).toBe('true')
+
+    await toggleBtn().trigger('click')
+    expect(ws.attributes('data-sidebar-state')).toBe('rail')
+    expect(ws.classes()).toContain('is-rail')
+    expect(toggleBtn().attributes('aria-label')).toBe('展开课程导航')
+    expect(toggleBtn().attributes('aria-expanded')).toBe('false')
+    expect(toggleBtn().attributes('data-tip')).toBe('展开课程导航')
+
+    await toggleBtn().trigger('click')
+    expect(ws.attributes('data-sidebar-state')).toBe('expanded')
+    expect(ws.classes()).not.toContain('is-rail')
+    expect(toggleBtn().attributes('aria-label')).toBe('收起课程导航')
+    expect(toggleBtn().attributes('aria-expanded')).toBe('true')
+
+    // 进入 AI 助教自动回收为 Icon Rail 后，也可手动点击展开按钮临时展开
+    await router.push('/subjects/1/assistant')
+    await flushPromises()
+    expect(ws.attributes('data-sidebar-state')).toBe('rail')
+    expect(toggleBtn().attributes('aria-label')).toBe('展开课程导航')
+    await toggleBtn().trigger('click')
+    expect(ws.attributes('data-sidebar-state')).toBe('expanded')
+  })
+
   it('学习资源采用版式 C 独立书签卡片（无右侧概览卡），展示真实知识板块预览并支持按板块检索', async () => {
     await mountSubjectApp('/subjects/1/resources')
 

@@ -13,7 +13,8 @@ import {
   LogOut,
   MessageCircle,
   Moon,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Sun,
 } from 'lucide-vue-next'
@@ -290,12 +291,15 @@ async function handleLogout(): Promise<void> {
 
           <button
             type="button"
-            class="quiet-icon-btn sb-rail-collapse"
-            title="收起课程导航"
-            aria-label="收起课程导航"
+            class="quiet-icon-btn sb-rail-toggle"
+            :title="isRailCollapsed ? '展开课程导航' : '收起课程导航'"
+            :aria-label="isRailCollapsed ? '展开课程导航' : '收起课程导航'"
+            :data-tip="isRailCollapsed ? '展开课程导航' : '收起课程导航'"
+            :aria-expanded="!isRailCollapsed"
             @click="toggleRail"
           >
-            <PanelLeft :size="17" :stroke-width="1.75" aria-hidden="true" />
+            <PanelLeftOpen v-if="isRailCollapsed" :size="17" :stroke-width="1.75" aria-hidden="true" />
+            <PanelLeftClose v-else :size="17" :stroke-width="1.75" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -469,8 +473,7 @@ async function handleLogout(): Promise<void> {
 
 .course-workspace.is-rail .sb-course-title,
 .course-workspace.is-rail .sb-text,
-.course-workspace.is-rail .sb-user-name,
-.course-workspace.is-rail .sb-rail-collapse {
+.course-workspace.is-rail .sb-user-name {
   display: none;
 }
 
@@ -721,6 +724,11 @@ html.dark .avatar-dot {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.course-workspace.is-rail .sb-foot-actions {
+  flex-direction: column-reverse;
+  gap: 6px;
 }
 
 .quiet-icon-btn {
