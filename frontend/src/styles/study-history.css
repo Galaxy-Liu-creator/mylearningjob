@@ -34,8 +34,7 @@ html.dark .history-surface { --history-danger: var(--danger-600); --history-gold
 .history-status-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .history-status-tabs > span { font-size: 12px; color: var(--text-500); margin-right: 6px; }
 .history-status-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 13px; border: 1px solid var(--border-200); border-radius: 6px; font-size: 13px; color: var(--text-700); }
-.history-status-tabs button[aria-pressed='true'] { color: var(--bg-surface); background: var(--primary-600); border-color: var(--primary-600); }
-html.dark .history-status-tabs button[aria-pressed='true'] { color: var(--ink-900); }
+.history-status-tabs button[aria-pressed='true'] { color: var(--btn-primary-fg); background: var(--btn-primary-bg); border-color: var(--primary-600); box-shadow: var(--btn-primary-shadow); }
 .history-status-tabs button span { font-size: 11px; font-variant-numeric: tabular-nums; }
 .history-record-list { display: grid; gap: 16px; }
 .history-record { min-width: 0; padding: 22px; }

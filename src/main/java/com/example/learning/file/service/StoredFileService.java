@@ -50,6 +50,7 @@ public class StoredFileService {
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "text/plain", "text/markdown", "application/rtf");
     private static final int MAX_CLEANUP_REPORT_PAGE = 1_000;
+    private static final AvatarImageNormalizer AVATAR_NORMALIZER = new AvatarImageNormalizer();
 
     private final StoredFileRepository repository;
     private final FileStorage storage;
@@ -69,6 +70,8 @@ public class StoredFileService {
     private long maxImportBytes;
     @Value("${app.upload.max-attachment-bytes:20971520}")
     private long maxAttachmentBytes;
+    @Value("${app.upload.max-avatar-bytes:10485760}")
+    private long maxAvatarBytes = 10L * 1024 * 1024;
     @Value("${app.upload.clamav.required:false}")
     private boolean malwareScanRequired;
 
@@ -78,14 +81,83 @@ public class StoredFileService {
     }
 
     @Transactional
+    public StoredFile uploadAvatar(Long ownerId, MultipartFile file) {
+        return store(ownerId, file, StoredFile.Purpose.IMAGE, maxAvatarBytes, IMAGE_TYPES, false, true);
+    }
+
+    /**
+     * 将文档解析阶段提取出的重要配图落为受控私有图片文件（复用魔数校验与病毒扫描基线）。
+     * 初始带 2 天临时过期标记；绑定导入任务/发布讲义后由引用检查与行锁清除过期时间。
+     */
+    @Transactional
+    public StoredFile storeDerivedImage(Long ownerId, byte[] bytes, String originalName) {
+        if (ownerId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if (bytes == null || bytes.length == 0) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "派生图片内容为空");
+        }
+        long maxSize = 5L * 1024 * 1024;
+        if (bytes.length > maxSize) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "文档内嵌图片超过 5 MB 上限");
+        }
+        try {
+            String safeOriginalName = safeName(originalName);
+            String mediaType = TIKA.detect(bytes, safeOriginalName);
+            if (!IMAGE_TYPES.contains(mediaType) || !signatureVerifier.matches(bytes, mediaType)) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, "派生图片格式不受支持或签名不匹配");
+            }
+            StoredFile stored = new StoredFile();
+            stored.setOwnerUserId(ownerId);
+            stored.setPurpose(StoredFile.Purpose.IMAGE);
+            stored.setOriginalName(safeOriginalName);
+            stored.setStorageKey(objectKey(StoredFile.Purpose.IMAGE));
+            stored.setDetectedMediaType(mediaType);
+            stored.setSizeBytes((long) bytes.length);
+            stored.setSha256(sha256(bytes));
+            stored.setStatus(StoredFile.Status.QUARANTINED);
+            stored.setVisibility(StoredFile.Visibility.PRIVATE);
+            stored.setExpiresAt(LocalDateTime.now().plusDays(2));
+            stored.setExpiryReason(StoredFile.ExpiryReason.TEMPORARY_IMPORT);
+            repository.save(stored);
+            storage.storeBytes(bytes, stored.getStorageKey());
+
+            MalwareScanner.Result scan = malwareScanner.scan(storage.path(stored.getStorageKey()));
+            if (scan == MalwareScanner.Result.INFECTED || (scan == MalwareScanner.Result.UNAVAILABLE && malwareScanRequired)) {
+                stored.setStatus(StoredFile.Status.REJECTED);
+                repository.save(stored);
+                storage.delete(stored.getStorageKey());
+                throw new BusinessException(ErrorCode.PARAM_ERROR,
+                        scan == MalwareScanner.Result.INFECTED ? "文档内嵌图片安全扫描未通过" : "文件安全扫描暂时不可用");
+            }
+            stored.setStatus(StoredFile.Status.SAFE);
+            return repository.save(stored);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "派生图片保存失败");
+        }
+    }
+
+    @Transactional
     public StoredFile uploadImportDocument(Long ownerId, MultipartFile file) {
         return store(ownerId, file, StoredFile.Purpose.IMPORT_DOCUMENT, maxImportBytes, IMPORT_TYPES, true);
     }
 
     @Transactional
     public StoredFile uploadAssistantAttachment(Long ownerId, MultipartFile file) {
-        return store(ownerId, file, StoredFile.Purpose.ASSISTANT_ATTACHMENT, maxAttachmentBytes,
+        return uploadAssistantAttachment(ownerId, null, file);
+    }
+
+    @Transactional
+    public StoredFile uploadAssistantAttachment(Long ownerId, Long subjectId, MultipartFile file) {
+        StoredFile stored = store(ownerId, file, StoredFile.Purpose.ASSISTANT_ATTACHMENT, maxAttachmentBytes,
                 union(IMAGE_TYPES, ASSISTANT_DOCUMENT_TYPES), true);
+        if (subjectId != null) {
+            stored.setSubjectId(subjectId);
+            stored = repository.save(stored);
+        }
+        return stored;
     }
 
     /** 把字节数格式化成 "12.3 MB"，用于给用户可操作的拒绝理由。 */
@@ -95,8 +167,18 @@ public class StoredFileService {
 
     private StoredFile store(Long ownerId, MultipartFile file, StoredFile.Purpose purpose, long maxSize,
                              Set<String> allowedTypes, boolean temporary) {
+        return store(ownerId, file, purpose, maxSize, allowedTypes, temporary, false);
+    }
+
+    private StoredFile store(Long ownerId, MultipartFile file, StoredFile.Purpose purpose, long maxSize,
+                             Set<String> allowedTypes, boolean temporary, boolean normalizeAvatar) {
         if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
         if (file.getSize() > maxSize) {
+            if (purpose == StoredFile.Purpose.IMAGE) {
+                throw new BusinessException(ErrorCode.PARAM_ERROR, String.format(
+                        "图片大小 %s 超过上限 %s，请压缩或裁剪图片后重试",
+                        megabytes(file.getSize()), megabytes(maxSize)));
+            }
             // 本项目不实现分片上传：超限文件由用户按章节拆分后分别导入。
             // 错误消息必须同时给出实际大小、上限和下一步动作，否则用户无从判断该怎么办。
             throw new BusinessException(ErrorCode.PARAM_ERROR, String.format(
@@ -141,6 +223,24 @@ public class StoredFileService {
                 storage.delete(stored.getStorageKey());
                 throw new BusinessException(ErrorCode.PARAM_ERROR,
                         scan == MalwareScanner.Result.INFECTED ? "文件安全扫描未通过" : "文件安全扫描暂时不可用");
+            }
+            if (normalizeAvatar) {
+                try {
+                    AvatarImageNormalizer.NormalizedAvatar normalized = AVATAR_NORMALIZER.normalize(
+                            bytes, mediaType, stored.getOriginalName());
+                    if (normalized.bytes() != bytes) {
+                        storage.storeBytes(normalized.bytes(), stored.getStorageKey());
+                        stored.setOriginalName(safeName(normalized.originalName()));
+                        stored.setDetectedMediaType(normalized.mediaType());
+                        stored.setSizeBytes((long) normalized.bytes().length);
+                        stored.setSha256(sha256(normalized.bytes()));
+                    }
+                } catch (BusinessException e) {
+                    stored.setStatus(StoredFile.Status.REJECTED);
+                    repository.save(stored);
+                    storage.delete(stored.getStorageKey());
+                    throw e;
+                }
             }
             stored.setStatus(StoredFile.Status.SAFE);
             return repository.save(stored);

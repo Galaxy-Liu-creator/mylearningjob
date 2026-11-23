@@ -76,24 +76,43 @@ watch(heatScroll, (element, _previous, cleanup) => {
   observer.observe(element)
   cleanup(() => observer.disconnect())
 })
-function level(count: number) { return count === 0 ? 0 : count < 5 ? 1 : count < 15 ? 2 : count < 30 ? 3 : 4 }
+function resCount(day?: DailyStatVO) { return day?.resourceCount ?? 0 }
+function hasDayActivity(day?: DailyStatVO) { return Boolean(day && (day.count > 0 || resCount(day) > 0)) }
+function level(count: number, resources = 0) {
+  const score = count + resources * 5
+  return score === 0 ? 0 : score < 5 ? 1 : score < 15 ? 2 : score < 30 ? 3 : 4
+}
 function cell(key: string) {
   const value = days.value.get(key)
-  return { key, number: Number(key.slice(8)), value, level: value ? level(value.count) : 0, enabled: Boolean(value) && key <= todayKey.value }
+  return { key, number: Number(key.slice(8)), value, level: value ? level(value.count, resCount(value)) : 0, enabled: Boolean(value) && key <= todayKey.value }
 }
 const shownCells = computed(() => mode.value === 'month' ? monthCells.value : heatCells.value)
 const selectedDay = computed(() => days.value.get(selected.value))
+const selectedResourceCount = computed(() => resCount(selectedDay.value))
 const selectedLabel = computed(() => `${Number(selected.value.slice(5, 7))}月${Number(selected.value.slice(8))}日 周${weekdays[(dateOf(selected.value).getDay() + 6) % 7]}`)
 const accuracy = computed(() => selectedDay.value?.count ? Math.round(selectedDay.value.correct / selectedDay.value.count * 1000) / 10 : null)
 const summaryDays = computed(() => mode.value === 'month' ? available.value.filter(key => key.startsWith(month.value)) : available.value.filter(key => key >= heatStart.value))
-const activeDays = computed(() => summaryDays.value.filter(key => days.value.get(key)!.count > 0).length)
+const activeDays = computed(() => summaryDays.value.filter(key => hasDayActivity(days.value.get(key))).length)
 const total = computed(() => summaryDays.value.reduce((sum, key) => sum + days.value.get(key)!.count, 0))
+const totalResources = computed(() => summaryDays.value.reduce((sum, key) => sum + resCount(days.value.get(key)), 0))
 const range = computed(() => summaryDays.value.length ? mode.value === 'heat' ? `${summaryDays.value[0]!.replaceAll('-', '.')}—${summaryDays.value.at(-1)!.replaceAll('-', '.')}` : `${summaryDays.value[0]!.slice(5).replace('-', '.')}—${summaryDays.value.at(-1)!.slice(5).replace('-', '.')}` : '')
 const tabStop = computed(() => shownCells.value.some(day => day.key === focused.value && day.enabled && (mode.value === 'heat' || day.key.startsWith(month.value))) ? focused.value : shownCells.value.find(day => day.enabled && (mode.value === 'heat' || day.key.startsWith(month.value)))?.key)
 const usable = (day: ReturnType<typeof cell>) => day.enabled && (mode.value === 'heat' || day.key.startsWith(month.value))
+function cellBadge(day: ReturnType<typeof cell>): string {
+  if (!usable(day) || !day.value) return ''
+  const q = day.value.count
+  const r = resCount(day.value)
+  if (q > 0 && r > 0) return `${q}题·${r}讲`
+  if (q > 0) return `${q}题`
+  if (r > 0) return `${r}讲`
+  return ''
+}
 function label(day: ReturnType<typeof cell>) {
-  const state = day.key > todayKey.value ? '未来日期' : !day.value ? '未提供统计' : `答题${day.value.count}题，答对${day.value.correct}题`
-  return `${day.key}${day.key === todayKey.value ? '，今天' : ''}，${state}`
+  if (day.key > todayKey.value) return `${day.key}${day.key === todayKey.value ? '，今天' : ''}，未来日期`
+  if (!day.value) return `${day.key}${day.key === todayKey.value ? '，今天' : ''}，未提供统计`
+  const r = resCount(day.value)
+  const resourcePart = r > 0 ? `，阅读${r}份讲义` : ''
+  return `${day.key}${day.key === todayKey.value ? '，今天' : ''}，答题${day.value.count}题，答对${day.value.correct}题${resourcePart}`
 }
 function choose(key: string) { selected.value = key; focused.value = key }
 function changeMode(value: 'month' | 'heat') {
@@ -141,8 +160,8 @@ async function keyboard(event: KeyboardEvent, key: string) {
         <div v-if="mode === 'month'" class="month-view">
           <div class="weekdays" aria-hidden="true"><span v-for="day in weekdays" :key="day">{{ day }}</span></div>
           <div class="month-grid" role="group" :aria-label="monthLabel + '学习日期'" :style="{ '--calendar-rows': monthCells.length / 7 }">
-            <button v-for="day in monthCells" :key="day.key" type="button" :data-date="day.key" :disabled="!usable(day)" :tabindex="tabStop === day.key ? 0 : -1" :aria-label="label(day)" :aria-pressed="selected === day.key" :aria-current="day.key === todayKey ? 'date' : undefined" :class="{ 'is-outside': !day.key.startsWith(month), 'is-selected': selected === day.key, 'has-activity': day.value && day.value.count > 0 }" :title="label(day)" @focus="focused = day.key" @click="choose(day.key)" @keydown="keyboard($event, day.key)">
-              <span>{{ day.number }}</span><i v-if="day.key === todayKey" class="today-dot" aria-hidden="true" /><small v-if="usable(day) && day.value!.count > 0">{{ day.value!.count }}题</small>
+            <button v-for="day in monthCells" :key="day.key" type="button" :data-date="day.key" :disabled="!usable(day)" :tabindex="tabStop === day.key ? 0 : -1" :aria-label="label(day)" :aria-pressed="selected === day.key" :aria-current="day.key === todayKey ? 'date' : undefined" :class="{ 'is-outside': !day.key.startsWith(month), 'is-selected': selected === day.key, 'has-activity': hasDayActivity(day.value) }" :title="label(day)" @focus="focused = day.key" @click="choose(day.key)" @keydown="keyboard($event, day.key)">
+              <span>{{ day.number }}</span><i v-if="day.key === todayKey" class="today-dot" aria-hidden="true" /><small v-if="cellBadge(day)">{{ cellBadge(day) }}</small>
             </button>
           </div>
         </div>
@@ -154,11 +173,11 @@ async function keyboard(event: KeyboardEvent, key: string) {
         </div>
         <aside class="calendar-detail" aria-label="选中日期学习详情">
           <div class="selected-date"><h3>{{ selectedLabel }}</h3><span v-if="selected === todayKey" class="today-badge">今天</span></div>
-          <div class="day-statistics" aria-live="polite" aria-atomic="true"><p class="selected-count"><span v-if="mode === 'heat'" class="heat-count-label">答题</span><strong>{{ selectedDay?.count.toLocaleString('zh-CN') ?? '—' }}</strong> 题</p><p class="detail-label">当日答题</p><dl><div><dt>答对</dt><dd>{{ selectedDay?.correct.toLocaleString('zh-CN') ?? '—' }} 题</dd></div><div><dt>正确率</dt><dd>{{ accuracy === null ? '—' : `${accuracy}%` }}</dd></div></dl><div class="day-progress" aria-hidden="true"><i :style="{ width: `${accuracy ?? 0}%` }" /></div></div>
+          <div class="day-statistics" aria-live="polite" aria-atomic="true"><p v-if="selectedDay && selectedDay.count === 0 && selectedResourceCount > 0" class="selected-count"><span v-if="mode === 'heat'" class="heat-count-label">讲义</span><strong>{{ selectedResourceCount.toLocaleString('zh-CN') }}</strong> 份</p><p v-else class="selected-count"><span v-if="mode === 'heat'" class="heat-count-label">答题</span><strong>{{ selectedDay?.count.toLocaleString('zh-CN') ?? '—' }}</strong> 题</p><p class="detail-label">{{ selectedDay && selectedDay.count === 0 && selectedResourceCount > 0 ? '当日讲义' : '当日答题' }}</p><dl><div><dt>答对</dt><dd>{{ selectedDay?.correct.toLocaleString('zh-CN') ?? '—' }} 题</dd></div><div><dt>正确率</dt><dd>{{ accuracy === null ? '—' : `${accuracy}%` }}</dd></div><div v-if="totalResources > 0 || selectedResourceCount > 0"><dt>讲义</dt><dd>{{ selectedResourceCount.toLocaleString('zh-CN') }} 份</dd></div></dl><div class="day-progress" aria-hidden="true"><i :style="{ width: `${accuracy ?? 0}%` }" /></div></div>
           <RouterLink to="/subjects" class="calendar-continue learning-button">继续学习<ArrowRight :size="14" aria-hidden="true" /></RouterLink>
         </aside>
       </div>
-      <footer class="calendar-footer"><div class="calendar-summary" :aria-label="`${range}统计：学习${activeDays}天，答题${total}题`"><span>学习 <strong>{{ activeDays }}</strong> 天</span><span>答题 <strong>{{ total.toLocaleString('zh-CN') }}</strong> 题</span></div><span class="calendar-range">{{ range }}统计</span><div class="calendar-intensity" aria-label="答题量颜色：0题、1至4题、5至14题、15至29题、30题及以上"><span>少</span><i v-for="intensity in [0,1,2,3,4]" :key="intensity" :data-intensity="intensity" aria-hidden="true" /><span>多</span></div></footer>
+      <footer class="calendar-footer"><div class="calendar-summary" :aria-label="`${range}统计：学习${activeDays}天，答题${total}题${totalResources > 0 ? `，讲义${totalResources}份` : ''}`"><span>学习 <strong>{{ activeDays }}</strong> 天</span><span>答题 <strong>{{ total.toLocaleString('zh-CN') }}</strong> 题</span><span v-if="totalResources > 0">讲义 <strong>{{ totalResources.toLocaleString('zh-CN') }}</strong> 份</span></div><span class="calendar-range">{{ range }}统计</span><div class="calendar-intensity" aria-label="学习活跃度颜色：从少到多"><span>少</span><i v-for="intensity in [0,1,2,3,4]" :key="intensity" :data-intensity="intensity" aria-hidden="true" /><span>多</span></div></footer>
     </template>
     <div v-else class="calendar-empty" role="status"><CalendarDays :size="28" aria-hidden="true" /><p>{{ daily === null ? '学习活动加载失败' : '暂无每日统计' }}</p><RouterLink to="/subjects" class="calendar-continue learning-button">开始学习<ArrowRight :size="14" aria-hidden="true" /></RouterLink></div>
   </div>
@@ -186,7 +205,7 @@ async function keyboard(event: KeyboardEvent, key: string) {
 .month-grid small { font-size:9px; line-height:11px; color:var(--primary-700); }
 .month-grid button.has-activity { background:var(--primary-50); color:var(--primary-700); }
 .month-grid button.is-selected { box-shadow:inset 0 0 0 1px var(--primary-500); background:var(--primary-100); color:var(--primary-700); font-weight:600; }
-.today-dot { position:absolute; right:5px; top:4px; width:4px; height:4px; background:var(--primary-600); border-radius:50%; }
+.today-dot { position:absolute; right:5px; top:4px; width:4.5px; height:4.5px; background:var(--jade-600); border-radius:50%; box-shadow:0 0 6px var(--jade-glow); }
 .calendar-detail { display:flex; flex-direction:column; min-width:0; padding-left:16px; border-left:1px solid var(--border-200); }
 .selected-date { display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; }
 .selected-date h3 { color:var(--text-900); font-size:12px; font-weight:600; line-height:18px; margin:0; }
@@ -198,7 +217,7 @@ async function keyboard(event: KeyboardEvent, key: string) {
 .day-statistics dl > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; }
 .day-statistics dt,.day-statistics dd { margin:0; font-weight:400; font-variant-numeric:tabular-nums; }
 .day-progress { height:4px; margin:9px 0 10px; border-radius:3px; background:var(--border-200); overflow:hidden; }
-.day-progress i { display:block; height:100%; background:var(--primary-600); border-radius:inherit; }
+.day-progress i { display:block; height:100%; background:var(--jade-600); border-radius:inherit; }
 .calendar-continue.learning-button { min-height:30px; padding:4px 9px; border-radius:5px; gap:5px; font-size:11px; line-height:20px; width:100%; margin-top:auto; }
 .calendar-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; column-gap:8px; row-gap:3px; border-top:1px solid var(--border-200); padding-top:6px; font-size:10px; line-height:16px; min-width:0; }
 .calendar-summary { display:flex; gap:12px; white-space:nowrap; }
@@ -206,11 +225,11 @@ async function keyboard(event: KeyboardEvent, key: string) {
 .calendar-range { color:var(--text-700); font-variant-numeric:tabular-nums; font-size:9px; white-space:nowrap; }
 .calendar-intensity { display:flex; gap:3px; align-items:center; color:var(--text-700); }
 .calendar-intensity i { width:8px; height:8px; border-radius:2px; }
-[data-intensity='0'] { background:var(--primary-50); }
-[data-intensity='1'] { background:color-mix(in srgb,var(--primary-600) 25%,var(--bg-surface)); }
-[data-intensity='2'] { background:color-mix(in srgb,var(--primary-600) 50%,var(--bg-surface)); }
-[data-intensity='3'] { background:color-mix(in srgb,var(--primary-600) 75%,var(--bg-surface)); }
-[data-intensity='4'] { background:var(--primary-600); }
+[data-intensity='0'] { background:var(--surface-raised); }
+[data-intensity='1'] { background:color-mix(in srgb,var(--jade-600) 24%,var(--bg-surface)); }
+[data-intensity='2'] { background:color-mix(in srgb,var(--jade-600) 48%,var(--bg-surface)); }
+[data-intensity='3'] { background:color-mix(in srgb,var(--jade-600) 74%,var(--bg-surface)); }
+[data-intensity='4'] { background:var(--jade-600); }
 .heat-period { text-align:center; margin:0; color:var(--text-700); font-size:11px; }
 .calendar-content.is-heat { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:12px; }
 .heat-scroll { min-width:0; min-height:0; overflow-x:auto; padding:3px; margin:-3px; display:flex; align-items:center; scrollbar-width:thin; scrollbar-color:var(--primary-100) transparent; }

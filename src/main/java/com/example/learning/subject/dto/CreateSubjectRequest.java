@@ -7,8 +7,10 @@ import jakarta.validation.constraints.NotBlank;
  */
 public record CreateSubjectRequest(
         @NotBlank(message = "学科名称不能为空")
+        @jakarta.validation.constraints.Size(max = 50)
         String name,
 
+        @jakarta.validation.constraints.Size(max = 500)
         String description,
 
         Integer sort

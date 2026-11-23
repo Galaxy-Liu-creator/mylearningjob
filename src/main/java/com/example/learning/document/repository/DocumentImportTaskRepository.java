@@ -13,7 +13,11 @@ import java.util.Optional;
  * 文档导入任务Repository
  */
 @Repository
-public interface DocumentImportTaskRepository extends JpaRepository<DocumentImportTask, Long> {
+public interface DocumentImportTaskRepository extends JpaRepository<DocumentImportTask, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<DocumentImportTask> {
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select t from DocumentImportTask t where t.id = :id")
+    Optional<DocumentImportTask> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
 
     /**
      * 根据状态查询任务列表
@@ -39,4 +43,6 @@ public interface DocumentImportTaskRepository extends JpaRepository<DocumentImpo
     Optional<DocumentImportTask> findFirstByStoredFileId(Long storedFileId);
 
     boolean existsByStoredFileId(Long storedFileId);
+
+    boolean existsByCategoryIdAndImportTypeAndStatus(Long categoryId, ImportType importType, TaskStatus status);
 }

@@ -3,16 +3,11 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  ArrowRight,
   CircleAlert,
   Eye,
   EyeOff,
   LoaderCircle,
-  LockKeyhole,
-  Mail,
   ShieldCheck,
-  Smartphone,
-  UserRound,
   X,
 } from 'lucide-vue-next'
 import * as authApi from '@/api/auth'
@@ -376,8 +371,7 @@ watch(
   <AuthShell mode="register" :inert="sliderModalOpen">
     <main class="auth-panel auth-panel--register">
       <div class="auth-form-wrap">
-        <h1 class="auth-title">创建<span class="auth-title-accent">您的账号</span></h1>
-        <p class="auth-sub">加入精英学院，开启您的系统化学习之旅。</p>
+        <h1 class="auth-title">注册<span class="auth-title-accent">新账号</span></h1>
 
         <div class="line-tabs" role="tablist" aria-label="注册方式" @keydown="navigateMethods">
           <button
@@ -402,58 +396,147 @@ watch(
           {{ formError }}
         </p>
 
-        <form id="registration-panel" role="tabpanel" :aria-labelledby="`registration-tab-${method}`" novalidate @submit.prevent="handleSubmit">
+        <form
+          id="registration-panel"
+          class="field-stack"
+          role="tabpanel"
+          :aria-labelledby="`registration-tab-${method}`"
+          novalidate
+          @submit.prevent="handleSubmit"
+        >
           <div class="auth-field">
-            <div class="auth-label-row">
-              <label class="auth-label" for="reg-username">用户名</label>
-              <button
-                id="reg-nickname-toggle"
-                type="button"
-                class="auth-optional-toggle"
-                :aria-expanded="showNickname ? 'true' : 'false'"
-                @click="showNickname = !showNickname"
-              >
-                {{ showNickname ? '− 收起昵称' : '+ 添加昵称（选填）' }}
-              </button>
-            </div>
-            <div class="input-icon-wrap">
-              <UserRound class="input-leading" :size="18" aria-hidden="true" />
-              <input
-                id="reg-username"
-                v-model="form.username"
-                class="auth-input"
-                type="text"
-                autocomplete="username"
-                autocapitalize="none"
-                :spellcheck="false"
-                maxlength="20"
-                placeholder="4–20位字母或数字"
-                :disabled="loading"
-                :aria-invalid="fieldErrors.username ? 'true' : 'false'"
-                @blur="validateUsername"
-              />
-            </div>
+            <label class="auth-label" for="reg-username">用户名</label>
+            <input
+              id="reg-username"
+              v-model="form.username"
+              class="auth-input"
+              type="text"
+              autocomplete="username"
+              autocapitalize="none"
+              :spellcheck="false"
+              maxlength="20"
+              placeholder="4–20 位字母或数字"
+              :disabled="loading"
+              :aria-invalid="fieldErrors.username ? 'true' : 'false'"
+              @blur="validateUsername"
+            />
             <p v-if="fieldErrors.username" class="ea-error-text" role="alert">{{ fieldErrors.username }}</p>
           </div>
 
-          <div v-show="showNickname" class="auth-field">
-            <label class="auth-label" for="reg-nickname">昵称 <span class="field-optional">（可选）</span></label>
+          <div v-if="method === 'email'" class="auth-field">
+            <label class="auth-label" for="reg-email">电子邮箱与验证码</label>
+            <div class="verification-row">
+              <input
+                id="reg-email"
+                v-model="form.email"
+                class="auth-input"
+                type="email"
+                autocomplete="email"
+                autocapitalize="none"
+                :spellcheck="false"
+                maxlength="100"
+                placeholder="name@example.com"
+                :disabled="sending || loading"
+                :aria-invalid="fieldErrors.email ? 'true' : 'false'"
+                @blur="validateEmail"
+              />
+              <button
+                type="button"
+                class="verification-send"
+                :disabled="sending || loading || cooldown > 0"
+                @click="sendCode"
+              >
+                {{ sending ? '发送中…' : cooldown ? `${cooldown}秒后重发` : '发送验证码' }}
+              </button>
+            </div>
+            <p v-if="fieldErrors.email" class="ea-error-text" role="alert">{{ fieldErrors.email }}</p>
             <input
-              id="reg-nickname"
-              v-model="form.nickname"
-              class="auth-input"
+              id="reg-code"
+              v-model="form.code"
+              class="auth-input verification-code-sub"
               type="text"
-              autocomplete="nickname"
-              maxlength="50"
-              placeholder="您希望我们如何称呼您"
-              :disabled="loading"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              aria-label="邮箱验证码"
+              placeholder="输入 6 位邮箱验证码"
+              :disabled="loading || sending"
+              :aria-describedby="fieldErrors.code || sendError ? undefined : 'reg-code-status'"
+              :aria-invalid="fieldErrors.code ? 'true' : 'false'"
+              @blur="validateCode"
             />
+            <p v-if="fieldErrors.code || sendError" class="ea-error-text" role="alert">{{ fieldErrors.code || sendError }}</p>
+            <p v-if="!fieldErrors.code && !sendError && codeStatus" id="reg-code-status" class="field-hint" role="status">
+              {{ codeStatus }}
+            </p>
+          </div>
+
+          <div v-else class="auth-field">
+            <label class="auth-label" for="reg-phone">{{ usesPhoneSlider ? '手机号' : '手机号与验证码' }}</label>
+            <div v-if="!usesPhoneSlider" class="verification-row">
+              <input
+                id="reg-phone"
+                v-model="form.phone"
+                class="auth-input"
+                type="tel"
+                autocomplete="tel-national"
+                inputmode="tel"
+                maxlength="11"
+                placeholder="请输入 11 位中国大陆手机号"
+                :disabled="sending || loading"
+                :aria-invalid="fieldErrors.phone ? 'true' : 'false'"
+                @blur="validatePhone"
+              />
+              <button
+                type="button"
+                class="verification-send"
+                :disabled="sending || loading || cooldown > 0"
+                @click="sendCode"
+              >
+                {{ sending ? '发送中…' : cooldown ? `${cooldown}秒后重发` : '发送验证码' }}
+              </button>
+            </div>
+            <input
+              v-else
+              id="reg-phone"
+              v-model="form.phone"
+              class="auth-input"
+              type="tel"
+              autocomplete="tel-national"
+              inputmode="tel"
+              maxlength="11"
+              placeholder="11 位手机号（提交时弹出滑块验证）"
+              :disabled="sending || loading"
+              :aria-invalid="fieldErrors.phone ? 'true' : 'false'"
+              @blur="validatePhone"
+            />
+            <p v-if="fieldErrors.phone" class="ea-error-text" role="alert">{{ fieldErrors.phone }}</p>
+            <template v-if="!usesPhoneSlider">
+              <input
+                id="reg-sms-code"
+                v-model="form.code"
+                class="auth-input verification-code-sub"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                aria-label="短信验证码"
+                placeholder="输入 6 位短信验证码"
+                :disabled="loading || sending"
+                :aria-describedby="fieldErrors.code || sendError ? undefined : 'reg-code-status'"
+                :aria-invalid="fieldErrors.code ? 'true' : 'false'"
+                @blur="validateCode"
+              />
+              <p v-if="fieldErrors.code || sendError" class="ea-error-text" role="alert">{{ fieldErrors.code || sendError }}</p>
+              <p v-if="!fieldErrors.code && !sendError && codeStatus" id="reg-code-status" class="field-hint" role="status">
+                {{ codeStatus }}
+              </p>
+            </template>
           </div>
 
           <div class="auth-field">
-            <label class="auth-label" for="reg-password">设置密码</label>
-            <div class="input-icon-wrap password-wrap">
-              <LockKeyhole class="input-leading" :size="18" aria-hidden="true" />
+            <label class="auth-label" for="reg-password">登录密码</label>
+            <div class="password-wrap">
               <input
                 id="reg-password"
                 ref="passwordInput"
@@ -461,7 +544,7 @@ watch(
                 class="auth-input"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
-                placeholder="至少 12 个字符"
+                placeholder="12–128 位字母、数字及 #&amp;_"
                 maxlength="128"
                 pattern="[A-Za-z0-9#&amp;_]+"
                 :disabled="loading"
@@ -474,14 +557,11 @@ watch(
                 :aria-label="showPassword ? '隐藏密码' : '显示密码'"
                 @click="showPassword = !showPassword"
               >
-                <EyeOff v-if="showPassword" :size="18" :stroke-width="1.75" />
-                <Eye v-else :size="18" :stroke-width="1.75" />
+                <EyeOff v-if="showPassword" :size="16" :stroke-width="1.8" />
+                <Eye v-else :size="16" :stroke-width="1.8" />
               </button>
             </div>
             <p v-if="fieldErrors.password" class="ea-error-text" role="alert">{{ fieldErrors.password }}</p>
-            <p v-else-if="!passwordStrength.characterCount.value" class="field-hint">
-              12–128位，可用字母、数字及 # &amp; _，避免包含账号信息。
-            </p>
             <PasswordStrengthMeter
               v-if="!formError"
               compact
@@ -498,108 +578,53 @@ watch(
 
           <div class="auth-field">
             <label class="auth-label" for="reg-confirm">确认密码</label>
-            <div class="input-icon-wrap">
-              <LockKeyhole class="input-leading" :size="18" aria-hidden="true" />
-              <input
-                id="reg-confirm"
-                v-model="form.confirm"
-                class="auth-input"
-                :type="showPassword ? 'text' : 'password'"
-                autocomplete="new-password"
-                placeholder="请再次输入密码"
-                :disabled="loading"
-                :aria-invalid="fieldErrors.confirm ? 'true' : 'false'"
-                @blur="validateConfirm"
-              />
-            </div>
+            <input
+              id="reg-confirm"
+              v-model="form.confirm"
+              class="auth-input"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="请再次输入登录密码"
+              :disabled="loading"
+              :aria-invalid="fieldErrors.confirm ? 'true' : 'false'"
+              @blur="validateConfirm"
+            />
             <p v-if="fieldErrors.confirm" class="ea-error-text" role="alert">{{ fieldErrors.confirm }}</p>
           </div>
 
-          <div class="auth-field">
-            <label class="auth-label" :for="method === 'email' ? 'reg-email' : 'reg-phone'">
-              {{ method === 'email' ? '邮箱地址' : '手机号码' }}
-            </label>
-            <div class="input-icon-wrap">
-              <Mail v-if="method === 'email'" class="input-leading" :size="18" aria-hidden="true" />
-              <Smartphone v-else class="input-leading" :size="18" aria-hidden="true" />
-              <input
-                v-if="method === 'email'"
-                id="reg-email"
-                v-model="form.email"
-                class="auth-input"
-                type="email"
-                autocomplete="email"
-                autocapitalize="none"
-                :spellcheck="false"
-                maxlength="100"
-                placeholder="用于登录和找回密码"
-                :disabled="sending || loading"
-                :aria-invalid="fieldErrors.email ? 'true' : 'false'"
-                @blur="validateEmail"
-              />
-              <input
-                v-else
-                id="reg-phone"
-                v-model="form.phone"
-                class="auth-input"
-                type="tel"
-                autocomplete="tel-national"
-                inputmode="tel"
-                maxlength="11"
-                placeholder="请输入11位中国大陆手机号"
-                :disabled="sending || loading"
-                :aria-invalid="fieldErrors.phone ? 'true' : 'false'"
-                @blur="validatePhone"
-              />
-            </div>
-            <p v-if="method === 'email' ? fieldErrors.email : fieldErrors.phone" class="ea-error-text" role="alert">
-              {{ method === 'email' ? fieldErrors.email : fieldErrors.phone }}
-            </p>
-          </div>
+          <button
+            id="reg-nickname-toggle"
+            type="button"
+            class="inline-toggle"
+            :aria-expanded="showNickname ? 'true' : 'false'"
+            @click="showNickname = !showNickname"
+          >
+            {{ showNickname ? '− 收起昵称' : '+ 添加昵称（选填）' }}
+          </button>
 
-          <div v-if="!usesPhoneSlider" class="auth-field">
-            <label class="auth-label" :for="method === 'email' ? 'reg-code' : 'reg-sms-code'">
-              {{ method === 'email' ? '邮箱验证码' : '短信验证码' }}
-            </label>
-            <div class="verification-row">
-              <input
-                :id="method === 'email' ? 'reg-code' : 'reg-sms-code'"
-                v-model="form.code"
-                class="auth-input"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="6"
-                placeholder="6位数字"
-                :disabled="loading || sending"
-                :aria-describedby="fieldErrors.code || sendError ? undefined : 'reg-code-status'"
-                :aria-invalid="fieldErrors.code ? 'true' : 'false'"
-                @blur="validateCode"
-              />
-              <button
-                type="button"
-                class="verification-send"
-                :disabled="sending || loading || cooldown > 0"
-                @click="sendCode"
-              >
-                {{ sending ? '发送中…' : cooldown ? `${cooldown}秒后重发` : '发送验证码' }}
-              </button>
-            </div>
-            <p v-if="fieldErrors.code || sendError" class="ea-error-text" role="alert">{{ fieldErrors.code || sendError }}</p>
-            <p v-if="!fieldErrors.code && !sendError" id="reg-code-status" class="field-hint" role="status">
-              {{ codeStatus || '验证码5分钟内有效。' }}
-            </p>
+          <div v-show="showNickname" class="auth-field">
+            <label class="auth-label" for="reg-nickname">展示昵称 <span class="field-optional">（选填）</span></label>
+            <input
+              id="reg-nickname"
+              v-model="form.nickname"
+              class="auth-input"
+              type="text"
+              autocomplete="nickname"
+              maxlength="50"
+              placeholder="用于工作区右上角展示"
+              :disabled="loading"
+            />
           </div>
 
           <button ref="submitButton" type="submit" class="auth-submit" :disabled="loading || sending">
-            <LoaderCircle v-if="loading" class="submit-spinner" :size="18" aria-hidden="true" />
-            <span>创建我的账号</span>
-            <ArrowRight v-if="!loading" :size="18" :stroke-width="2" aria-hidden="true" />
+            <LoaderCircle v-if="loading" class="submit-spinner" :size="16" aria-hidden="true" />
+            <span>完成注册</span>
           </button>
         </form>
 
-        <div class="auth-divider"><span>已有账号？</span></div>
-        <RouterLink class="auth-secondary" to="/login">立即登录</RouterLink>
+        <div class="auth-foot-row">
+          <span>已有账号？<RouterLink class="text-link" to="/login">返回登录</RouterLink></span>
+        </div>
       </div>
     </main>
   </AuthShell>

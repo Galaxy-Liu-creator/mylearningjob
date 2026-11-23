@@ -1,0 +1,82 @@
+{
+  "release_tag": "homeunified20261122f260b0aeb674",
+  "previous_release_tag": "authfont20261122e2d6a83824da",
+  "rollback_tag": "authfont20261122e2d6a83824da",
+  "deployed_at": "2026-11-22T20:55:45+08:00",
+  "public_url": "https://150.158.179.219/",
+  "deploy_mode": "frontend-only (--no-deps frontend)",
+  "archive_sha256": "f260b0aeb67404b8a87634bf47d87550b5f8b4bde93bbc004b257059d83e0dc8",
+  "remote_release_dir": "/home/ubuntu/learning-deploy/releases/homeunified20261122f260b0aeb674",
+  "changed_files": [
+    "frontend/src/views/LandingView.vue",
+    "frontend/src/components/PublicHeader.vue",
+    "frontend/src/layouts/PublicLayout.vue",
+    "frontend/public/showcase/overview-light.jpg",
+    "frontend/public/showcase/overview-dark.jpg",
+    "frontend/public/showcase/practice-light.jpg",
+    "frontend/public/showcase/practice-dark.jpg",
+    "frontend/public/showcase/review-light.jpg",
+    "frontend/public/showcase/review-dark.jpg",
+    "frontend/public/showcase/preview-light.jpg",
+    "frontend/public/showcase/preview-dark.jpg",
+    "frontend/public/showcase/assistant-light.jpg",
+    "frontend/public/showcase/assistant-dark.jpg",
+    "frontend/public/subject-covers/computer-network.svg",
+    "frontend/public/subject-covers/computer-science.svg",
+    "frontend/public/subject-covers/english.svg",
+    "frontend/public/subject-covers/general-study.svg",
+    "frontend/public/subject-covers/mathematics.svg"
+  ],
+  "untouched_boundary_files": [
+    "frontend/src/views/import/ImportUploadView.vue"
+  ],
+  "containers": {
+    "frontend": { "id": "872c4a6b71b9", "status": "healthy", "recreated": true },
+    "backend": { "id": "64f42df86d8e", "status": "healthy", "recreated": false },
+    "mysql": { "id": "ffa6e6cc799a", "status": "healthy", "recreated": false },
+    "redis": { "id": "56f2773403ff", "status": "healthy", "recreated": false },
+    "clamav": { "id": "5b6dbf582911", "status": "healthy", "recreated": false }
+  },
+  "ops_checks": {
+    "env_file_mode": "600",
+    "certificate_timer": "active",
+    "dist_file_count": 156,
+    "http_to_https": 308,
+    "healthz": 200,
+    "root_page": 200,
+    "login_page": 200,
+    "register_page": 200,
+    "api_subjects": 200,
+    "api_study_stats_anon": 401
+  },
+  "verified_assets_sha256": {
+    "index.html": "af90a29b8511926864815c6801e5c0b4e98b4764f26757af780a3018a817da2a",
+    "assets/LandingView-DV4W1rcG.css": "f95f138fe688f2a1ef8f594d18c81780fe33c06d06ca56f49c6324a04cbe604b",
+    "assets/LandingView-GGf5ujMo.js": "a0e603b687ecab3919607dd24f182a7f92886091c0bcb813b77a6496dd87d9f2",
+    "assets/PublicHeader-CnbEGb4l.css": "4cd335477ce4540625448d62eef238fb45ace2522d2b0ee0d215e75b3112f1bc",
+    "assets/PublicHeader-qJW5nbMO.js": "73319017852ba636fb338001aaf735bfaaa5d4a81e274096ca8918a3a2152258",
+    "assets/PublicLayout-CjZaIBWS.js": "bcd7af1074c0c20a20ccd779af57868d9a475913a61e36afe01b7283a5bb3a41",
+    "assets/PublicLayout-D-cei5Ds.css": "6e941109cad4143ad193d821d72fce62e6f2b7a94531a514b72e01bbc09917a0",
+    "showcase/overview-light.jpg": "fd23236ad74a93a9c7d9738d93aa4a8624b3aa57c40639c1f69c8894e188c68a",
+    "showcase/overview-dark.jpg": "8a461ff944273914420a9887dc7b6983d146bd1e697f297be332191afb2c3be7",
+    "showcase/practice-light.jpg": "b047889a01802a6ec97f178395848bb41c64a9db1e0ffaf67b730cc65931f3e1",
+    "showcase/practice-dark.jpg": "bf73b76cfe7ee982777b8206e73d082267fb4adb78278c2ca7f44196b3d3ef50",
+    "showcase/review-light.jpg": "40d7702bad361ca1a82aae8bed706572126eabcb09103ca0a5340dda8cb5d470",
+    "showcase/review-dark.jpg": "1e671b718d0f327ced72d1a8c994f6189940b7727b189a9edb7382686973d9b5",
+    "showcase/preview-light.jpg": "ebcf5de8c2cf34546eccc0693cc5a4b1d19ed3207fbeb23cab6617b9e018bdcc",
+    "showcase/preview-dark.jpg": "b828695d8f53b76f4642374e3cbc54b66bcf4707340056d265b0c3b61e1c051d",
+    "showcase/assistant-light.jpg": "fa1ad32a328080ecc068a08e7ecff972093363f81d78571307ecc1dd8960f105",
+    "showcase/assistant-dark.jpg": "91d6e490d9489e6b13ac40e07cd5334cd80088c4783da519da59ac48d9d19c5e",
+    "subject-covers/computer-network.svg": "53e1aa526573c65cc04341f9dd57178d09f6823668e9084e1c11eeaea51424bd",
+    "subject-covers/computer-science.svg": "9df4ad2d0a43bedc63f75c9147bccad2d448762ba19c2df1612205b8daf46584",
+    "subject-covers/english.svg": "73b843950759cf654112b57c4ca89bd085dc82f9d235cba48205ad874ed3a841",
+    "subject-covers/general-study.svg": "59858582aef604191643eaee512e75565dafe7bd3330f0e288199024b0e52dc6",
+    "subject-covers/mathematics.svg": "ef97869654de29fd5c2726f8b6e32b80ab3aa37bee24155b923c1b865221d88e"
+  },
+  "verification": {
+    "unit_tests": "23 passed (155 tests)",
+    "build": "vue-tsc --noEmit && vite build passed",
+    "local_playwright_matrix": "8/8 passed (1024x768, 1280x680, 1440x900, 1920x1080 x light/dark)",
+    "public_chrome_checks": "passed (light & dark on https://150.158.179.219/, 0 console/page/request errors, 0 horizontal overflow, all 10 1408x858 real screenshots loaded, 2s auto-advance verified)"
+  }
+}

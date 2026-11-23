@@ -415,17 +415,16 @@ onMounted(() => {
 .catalog-search .learning-field { min-height: 46px; }
 .catalog-search .catalog-manage { height: 46px; margin: 0; padding-inline: 18px; }
 .catalog-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; }
-.catalog-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-width: 156px; min-height: 46px; padding: 10px 22px; background: var(--bg-page); color: var(--text-700); border: 1px solid transparent; border-radius: 6px; font-size: 14px; transition: background-color 160ms ease, color 160ms ease; }
-.catalog-filters button:hover { border-color: var(--primary-500); }
-.catalog-filters button.active { background: var(--primary-600); color: white; font-weight: 600; }
-.catalog-filters button span { font: 12px var(--font-mono); }
-html.dark .catalog-filters button.active { color: var(--ink-900); }
+.catalog-filters button { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-width: 148px; min-height: 42px; padding: 8px 20px; background: var(--bg-surface); color: var(--text-700); border: 1px solid var(--border-200); border-radius: 9px; font-size: 14px; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.catalog-filters button:hover { border-color: var(--ring-hover); color: var(--text-900); }
+.catalog-filters button.active { background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: var(--primary-600); box-shadow: var(--btn-primary-shadow); font-weight: 600; }
+.catalog-filters button span { font: 12px var(--font-mono); opacity: 0.78; }
 .catalog-search-result { color: var(--text-500); font-size: 13px; overflow-wrap: anywhere; }
-.catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.catalog-card { display: flex; flex-direction: column; min-width: 0; padding: 20px 18px 0; transition: border-color 160ms ease; }
-.catalog-card:hover { border-color: var(--primary-500); }
+.catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.catalog-card { display: flex; flex-direction: column; min-width: 0; padding: 20px 18px 0; transition: transform 180ms var(--ease-out), border-color 160ms ease, box-shadow 180ms var(--ease-out); }
+.catalog-card:hover { transform: translateY(-2px); border-color: var(--ring-hover); box-shadow: var(--shadow-lift); }
 .catalog-card-main { display: flex; gap: 16px; flex: 1; padding-bottom: 20px; }
-.catalog-icon { width: 60px; height: 60px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--primary-50); color: var(--primary-700); overflow: hidden; }
+.catalog-icon { width: 58px; height: 58px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--surface-raised); border: 1px solid var(--border-200); color: var(--text-900); overflow: hidden; }
 .catalog-icon img { width: 100%; height: 100%; object-fit: cover; }
 .catalog-card-copy { min-width: 0; }
 .catalog-card-copy h2 { font-size: 20px; line-height: 1.5; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; }
@@ -448,13 +447,10 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
 /* ---------- 管理学科 ---------- */
 :global(.subject-manager-drawer) {
   --el-drawer-bg-color: var(--bg-surface);
-  --text-500: #58716b;
   color: var(--text-700);
   scrollbar-color: var(--border-200) var(--bg-surface);
   transition: transform var(--dur-base) var(--ease-out);
 }
-
-:global(html.dark .subject-manager-drawer) { --text-500: #9ab1aa; }
 :global(.subject-manager-drawer button:focus-visible) { outline: 2px solid var(--primary-600); outline-offset: 3px; }
 
 :global(.subject-manager-drawer .el-drawer__header) {
@@ -582,7 +578,7 @@ html.dark .catalog-filters button.active { color: var(--ink-900); }
   margin: 16px 0;
   border: 1px solid var(--border-200);
   object-fit: cover;
-  background: #0b2422;
+  background: var(--surface-sunken);
 }
 
 .cover-operation-form {

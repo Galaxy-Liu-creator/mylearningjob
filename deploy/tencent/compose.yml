@@ -86,6 +86,8 @@ services:
       CLAMAV_REQUIRED: "true"
       CLAMAV_HOST: clamav
       CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT: "5000"
+      CLAMAV_SCAN_TIMEOUT: "60000"
       UPLOAD_CLEANUP_DRY_RUN: "true"
       UPLOAD_CLEANUP_INSTANCE_ID: tencent-single
       TRUSTED_PROXIES: 172.30.88.2

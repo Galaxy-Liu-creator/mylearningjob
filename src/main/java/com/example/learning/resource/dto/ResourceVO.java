@@ -20,6 +20,34 @@ public record ResourceVO(
         ResourceStatus status,
         List<ResourceBlockVO> blocks,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        ReadingBookmarkVO readingBookmark
 ) {
+    public ResourceVO(
+            Long id,
+            Long subjectId,
+            Long categoryId,
+            String title,
+            String summary,
+            Long sourceStoredFileId,
+            boolean canEdit,
+            boolean canDownloadSource,
+            ResourceStatus status,
+            List<ResourceBlockVO> blocks,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {
+        this(id, subjectId, categoryId, title, summary, sourceStoredFileId, canEdit,
+                canDownloadSource, status, blocks, createdAt, updatedAt, null);
+    }
+
+    /** 上次离开时的续读书签位置（用于未读完讲义的继续阅读导向提示） */
+    public record ReadingBookmarkVO(
+            int blockSort,
+            int totalBlocks,
+            double scrollRatio,
+            boolean completed,
+            LocalDateTime lastReadAt
+    ) {
+    }
 }

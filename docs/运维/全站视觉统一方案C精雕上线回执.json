@@ -1,0 +1,135 @@
+{
+  "date": "2026-11-22",
+  "purpose": "全站视觉统一（方案 C 精雕版：三层纯中性明度阶梯 + 实体键帽按钮 + 1% 翡翠光学微信号）、登录注册日夜定制建筑书斋背景图、错题本套题直达、单学科分场景动作与 AI 助教极简无流光输入框、练习室无浮动卡片全题连贯长卷与内联 AI 解析上线（首页 LandingView 与资料上传页 ImportUploadView 保持零改动）",
+  "releaseTag": "schemecui202611225e19668631de",
+  "previousReleaseTag": "subjectws20261121acf818d0a69e",
+  "sourceArchiveSha256": "5e19668631de41ae2f08c578024543cd5da8d790a52a986b5e268297b17e2af8",
+  "url": "https://150.158.179.219",
+  "frontendOnly": true,
+  "nonFrontendContainersUnchanged": true,
+  "mountsUnchanged": true,
+  "runtimeConfigurationUnchangedExceptReleaseTag": true,
+  "envPermissions": "600",
+  "certificateTimer": "active",
+  "containersAfter": {
+    "frontend": {
+      "id": "21e0026d32dda025a5265a87d77a897d070564ba4790748a8fa65b79f851dc3f",
+      "image": "sha256:3ced735227fa19c9616a308866e7d7e6637dfb72b7cb1b2ad970142822f2b1e3",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "64f42df86d8e97b1ba33ee09a6dc8c6405bfe6d0aded14dfb73a9548b3e978e3",
+      "image": "sha256:3a9c2dfa6500435ec4bf453ed59342dab0b5b83975f2e8a7fe2cc891f32f1f76",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "publicVerification": {
+    "healthz": 200,
+    "home": 200,
+    "login": 200,
+    "subjects": 200,
+    "subjectsApi": 200,
+    "anonymousPrivateApi": 401,
+    "httpToHttpsRedirect": 308,
+    "totalStaticAssets": 156,
+    "keyAssetsMatched": [
+      {
+        "file": "/index.html",
+        "sha256": "42ffdd152082a8cd87f614642cd8315bdd8ab45c7fa4bbb9e9b4401b29f25287"
+      },
+      {
+        "file": "/assets/index-BMcrPJWi.css",
+        "sha256": "2ef82a84504db19970677475356e5fbfb94a9e4a51e5199f6836463e1bbb924a"
+      },
+      {
+        "file": "/assets/auth-aside-light-DXT6YTeG.jpg",
+        "sha256": "d662ca27c86bde3e10664ecebda15b02ce41f6080db0db31c9f49d00856787ce"
+      },
+      {
+        "file": "/assets/auth-aside-dark-CJ_jWGm-.jpg",
+        "sha256": "02cc3f2a92b1a6a1a441f8bf70dded2f98a877a6ef4348343b18845b44d39aac"
+      },
+      {
+        "file": "/assets/AuthShell-DyiWWuuf.css",
+        "sha256": "c6e508df4fbc95491854616ff4e2902b125eb4b4b9c103aca15a599b9f00701f"
+      },
+      {
+        "file": "/assets/WrongBookView-DvT7A2VY.js",
+        "sha256": "6544e5eea7337b8899bcd17988431bc8555297d5f9d29029dba4132849db539c"
+      },
+      {
+        "file": "/assets/WrongBookView-Q8aCNI6o.css",
+        "sha256": "b515ee33ea898f8ba1b3bcfcd7a6b1c96c659eca3bc9857ae8416796cea90f43"
+      },
+      {
+        "file": "/assets/PracticeView-DRMzfkiR.js",
+        "sha256": "077bfa642e09fa0947d30d9262c7ae8ef133296230a479d891241751f0949390"
+      },
+      {
+        "file": "/assets/PracticeView-B_DwKadd.css",
+        "sha256": "faba0b9ad462b5318cddbb68ff23b5233bf847a17d8e9007972c2780f28e8de5"
+      },
+      {
+        "file": "/assets/SubjectDetailView-4f-uGf6a.css",
+        "sha256": "90ce65accd73b58c90312fa8b0656143210c8b2e3eafccd760e982bf2fe40a7a"
+      },
+      {
+        "file": "/assets/SubjectAssistantView-Bh37eu_n.css",
+        "sha256": "59b45983c0d965e4503ad53636abf0c745e68e55a23179b409879f2130204ac4"
+      },
+      {
+        "file": "/assets/PreferenceSettings-Cp-2wtEZ.css",
+        "sha256": "7957bceeb70f8985996ad2620203ed6d811fee60f231fd295d8800f26154a6dc"
+      }
+    ],
+    "chromePublicCheck": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "landing": {
+        "eaPrimary": "#19685F",
+        "rootBgTray": "#EFEFF2",
+        "rootBgPage": "#F8F8FA",
+        "rootBgSurface": "#FFFFFF",
+        "rootJade": "#0D7A6E",
+        "overflow": 0
+      },
+      "loginLight": {
+        "splitDiff": 0,
+        "bgLoaded": { "ok": true, "w": 896, "h": 1200 },
+        "overflow": 0
+      },
+      "loginDark": {
+        "splitDiff": 0,
+        "bgLoaded": { "ok": true, "w": 896, "h": 1200 },
+        "overflow": 0
+      },
+      "register": {
+        "splitDiff": 0,
+        "bgLoaded": { "ok": true, "w": 896, "h": 1200 },
+        "overflow": 0
+      },
+      "notFound": {
+        "code": "404",
+        "cardBg": "rgb(255, 255, 255)",
+        "overflow": 0
+      }
+    }
+  },
+  "rollbackTarget": {
+    "releaseTag": "subjectws20261121acf818d0a69e",
+    "frontendOnly": true
+  }
+}

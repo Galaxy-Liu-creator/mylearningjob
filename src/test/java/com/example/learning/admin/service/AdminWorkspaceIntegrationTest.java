@@ -106,12 +106,13 @@ class AdminWorkspaceIntegrationTest extends AbstractMySqlRedisIntegrationTest {
         var row=new ImportUpload();row.setOwnerUserId(owner.getId());row.setRequestId(UUID.randomUUID().toString());row.setFileName("upload.pdf");row.setSizeBytes(4);row.setImportType(ImportType.QUESTION_BANK);row.setSubjectId(subject.getId());row.setStatus(status);row.setTaskId(taskId);uploads.saveAndFlush(row);
     }
     @Test void pendingImportsDeduplicateWorkflowAndRecentRowsUseSafeMetadata() {
+        long baseline = snapshot().pendingImportCount();
         var active=task(subject,TaskStatus.REVIEWING,ImportType.QUESTION_BANK);
         upload(ImportUpload.Status.RUNNING,active.getId());upload(ImportUpload.Status.UPLOADING,null);upload(ImportUpload.Status.FAILED,null);upload(ImportUpload.Status.DONE,null);
-        assertEquals(2,snapshot().pendingImportCount());
+        assertEquals(baseline+2,snapshot().pendingImportCount());
         for(int i=0;i<6;i++) {var t=task(subject,TaskStatus.PUBLISHED,ImportType.QUESTION_BANK);question(t,1);t.setFileName("recent-"+i+".pdf");t.setAiResult("private extracted source");tasks.saveAndFlush(t);}
         var result=snapshot();assertEquals(5,result.recentImports().size());assertEquals("recent-5.pdf",result.recentImports().getFirst().fileName());assertEquals(1,result.recentImports().getFirst().questionCount());
-        active.setStatus(TaskStatus.FAILED);tasks.saveAndFlush(active);assertEquals(1,snapshot().pendingImportCount());
+        active.setStatus(TaskStatus.FAILED);tasks.saveAndFlush(active);assertEquals(baseline+1,snapshot().pendingImportCount());
     }
     org.springframework.security.core.Authentication httpIdentity(String role) {
         return new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(

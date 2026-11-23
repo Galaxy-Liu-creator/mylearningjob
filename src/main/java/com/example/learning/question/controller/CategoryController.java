@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * 契约 3.1 GET /api/categories（公开）
- * 3.1b POST /api/categories（登录即可）：题库共建——普通用户上传资料时可自建分类。
+ * POST /api/categories（管理员）：正式分类创建；普通用户通过上传请求提交待审核名称。
  * 管理端的增删改仍走 /api/admin/categories（需 ROLE_ADMIN）。
  */
 @RestController
@@ -24,19 +24,23 @@ public class CategoryController {
 
     private final CategoryService categoryService;
     private final AdminCategoryService adminCategoryService;
+    private final com.example.learning.subject.service.SubjectService subjectService;
 
-    public CategoryController(CategoryService categoryService, AdminCategoryService adminCategoryService) {
+    public CategoryController(CategoryService categoryService, AdminCategoryService adminCategoryService,
+                              com.example.learning.subject.service.SubjectService subjectService) {
         this.categoryService = categoryService;
         this.adminCategoryService = adminCategoryService;
+        this.subjectService = subjectService;
     }
 
     @GetMapping("/api/categories")
-    public Result<List<CategoryVO>> categories() {
-        return Result.ok(categoryService.tree());
+    public Result<List<CategoryVO>> categories(@org.springframework.web.bind.annotation.RequestParam(required = false) Long subjectId) {
+        return Result.ok(subjectId == null ? categoryService.tree() : categoryService.filteredTree(subjectService.uploadCategoryIds(subjectId)));
     }
 
-    /** 3.1b 新建分类（登录用户，用于上传资料时自定义分类）；复用管理端创建逻辑（含两级校验） */
+    /** 正式分类仅管理员创建；顶级分类同时建立学科。 */
     @PostMapping("/api/categories")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public Result<IdVO> create(@Valid @RequestBody CategoryCreateRequest request) {
         return Result.ok(new IdVO(adminCategoryService.create(request)));
     }

@@ -16,16 +16,21 @@ import com.example.learning.question.repository.AnswerRecordRepository;
 import com.example.learning.question.repository.CategoryRepository;
 import com.example.learning.question.repository.QuestionRepository;
 import com.example.learning.study.dto.AnswerRecordItemVO;
+import com.example.learning.study.dto.DailyResourceCountDTO;
 import com.example.learning.study.dto.FavoriteItemVO;
 import com.example.learning.study.dto.RecordSetGroupVO;
+import com.example.learning.study.dto.ResourceReadSummaryVO;
+import com.example.learning.study.dto.ResourceReadTotalsDTO;
 import com.example.learning.study.dto.StudyStatsVO;
 import com.example.learning.study.dto.StudyTotalsDTO;
 import com.example.learning.study.dto.WrongQuestionItemVO;
 import com.example.learning.study.dto.WrongSetGroupVO;
 import com.example.learning.study.entity.UserFavorite;
 import com.example.learning.study.entity.WrongQuestion;
+import com.example.learning.study.mapper.ResourceReadingMapper;
 import com.example.learning.study.mapper.StudySetMapper;
 import com.example.learning.study.mapper.StudyStatsMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.example.learning.study.repository.UserFavoriteRepository;
 import com.example.learning.study.repository.WrongQuestionRepository;
 import com.example.learning.subject.service.SubjectService;
@@ -59,6 +64,7 @@ public class StudyService {
     private final StudySetMapper studySetMapper;
     private final DocumentImportTaskRepository taskRepository;
     private final SubjectService subjectService;
+    private final ResourceReadingMapper resourceReadingMapper;
 
     public StudyService(UserFavoriteRepository favoriteRepository,
                         WrongQuestionRepository wrongQuestionRepository,
@@ -69,6 +75,21 @@ public class StudyService {
                         StudySetMapper studySetMapper,
                         DocumentImportTaskRepository taskRepository,
                         SubjectService subjectService) {
+        this(favoriteRepository, wrongQuestionRepository, answerRecordRepository, questionRepository,
+                categoryRepository, studyStatsMapper, studySetMapper, taskRepository, subjectService, null);
+    }
+
+    @Autowired
+    public StudyService(UserFavoriteRepository favoriteRepository,
+                        WrongQuestionRepository wrongQuestionRepository,
+                        AnswerRecordRepository answerRecordRepository,
+                        QuestionRepository questionRepository,
+                        CategoryRepository categoryRepository,
+                        StudyStatsMapper studyStatsMapper,
+                        StudySetMapper studySetMapper,
+                        DocumentImportTaskRepository taskRepository,
+                        SubjectService subjectService,
+                        ResourceReadingMapper resourceReadingMapper) {
         this.favoriteRepository = favoriteRepository;
         this.wrongQuestionRepository = wrongQuestionRepository;
         this.answerRecordRepository = answerRecordRepository;
@@ -78,6 +99,7 @@ public class StudyService {
         this.studySetMapper = studySetMapper;
         this.taskRepository = taskRepository;
         this.subjectService = subjectService;
+        this.resourceReadingMapper = resourceReadingMapper;
     }
 
     /** 4.1 收藏（幂等）；变更收藏数触发个人统计缓存失效 */
@@ -243,7 +265,24 @@ public class StudyService {
         return PageResult.of(records, result.getTotalElements(), page, size);
     }
 
-    /** 4.7 个人统计（缓存 5 分钟；sync 防击穿：并发首查只放一个线程进 DB；聚合 SQL 走 MyBatis） */
+    /** 4.6c 讲义阅读学习记录（按讲义汇总，支持学科过滤与分页） */
+    @Transactional(readOnly = true)
+    public PageResult<ResourceReadSummaryVO> resourceReads(Long userId, int page, int size, Long subjectId) {
+        if (resourceReadingMapper == null) {
+            return PageResult.of(List.of(), 0L, page, size);
+        }
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        long total = resourceReadingMapper.countDistinctResources(userId, subjectId);
+        if (total == 0) {
+            return PageResult.of(List.of(), 0L, safePage, safeSize);
+        }
+        int offset = (safePage - 1) * safeSize;
+        List<ResourceReadSummaryVO> records = resourceReadingMapper.selectReadSummaries(userId, subjectId, offset, safeSize);
+        return PageResult.of(records, total, safePage, safeSize);
+    }
+
+    /** 4.7 个人统计（缓存 5 分钟；sync 防击穿：并发首查只放一个线程进 DB；合并答题与讲义阅读记录） */
     @Cacheable(cacheNames = CacheConfig.CACHE_STUDY_STATS, key = "#userId", sync = true)
     public StudyStatsVO stats(Long userId) {
         LocalDate today = LocalDate.now();
@@ -253,12 +292,26 @@ public class StudyService {
         double accuracy = totalAnswered == 0 ? 0.0
                 : Math.round(totalCorrect * 1000.0 / totalAnswered) / 10.0;
 
-        // streakDays：近 365 天去重答题日期，在 Java 端计算连续天数
-        Set<LocalDate> answerDates = new HashSet<>(
-                studyStatsMapper.selectAnswerDates(userId, today.minusDays(365).atStartOfDay()));
+        ResourceReadTotalsDTO resourceTotals = resourceReadingMapper == null
+                ? new ResourceReadTotalsDTO(0L, 0L, 0L)
+                : resourceReadingMapper.selectTotals(userId, today);
+        long totalResourcesRead = resourceTotals == null ? 0L : resourceTotals.totalResourcesRead();
+        long todayResourcesRead = resourceTotals == null ? 0L : resourceTotals.todayResourcesRead();
+        long totalReadSeconds = resourceTotals == null ? 0L : resourceTotals.totalReadSeconds();
+
+        // streakDays：近 365 天去重答题日期与讲义阅读日期并集，统一计入连续学习天数
+        LocalDate streakFrom = today.minusDays(365);
+        Set<LocalDate> studyDates = new HashSet<>(
+                studyStatsMapper.selectAnswerDates(userId, streakFrom.atStartOfDay()));
+        if (resourceReadingMapper != null) {
+            List<LocalDate> readDates = resourceReadingMapper.selectReadDates(userId, streakFrom);
+            if (readDates != null) {
+                studyDates.addAll(readDates);
+            }
+        }
         int streakDays = 0;
-        LocalDate cursor = answerDates.contains(today) ? today : today.minusDays(1);
-        while (answerDates.contains(cursor)) {
+        LocalDate cursor = studyDates.contains(today) ? today : today.minusDays(1);
+        while (studyDates.contains(cursor)) {
             streakDays++;
             cursor = cursor.minusDays(1);
         }
@@ -268,7 +321,8 @@ public class StudyService {
 
         List<StudyStatsVO.DailyStat> daily = loadDailyStats(userId, today, 30);
         return new StudyStatsVO(totalAnswered, totalCorrect, accuracy, totals.todayAnswered(),
-                streakDays, favoriteCount, wrongCount, daily);
+                streakDays, favoriteCount, wrongCount,
+                totalResourcesRead, todayResourcesRead, totalReadSeconds, daily);
     }
 
     /** Bounded, user-scoped daily series; fresh reads avoid adding a second cache invalidation contract. */
@@ -282,9 +336,17 @@ public class StudyService {
         LocalDate from = today.minusDays(days - 1L);
         Map<LocalDate, StudyStatsVO.DailyStat> dailyMap = studyStatsMapper.selectDailyStats(userId, from.atStartOfDay())
                 .stream().collect(Collectors.toMap(StudyStatsVO.DailyStat::date, Function.identity()));
+        Map<LocalDate, Long> resourceCountMap = resourceReadingMapper == null
+                ? Map.of()
+                : resourceReadingMapper.selectDailyCounts(userId, from)
+                        .stream().collect(Collectors.toMap(DailyResourceCountDTO::date, DailyResourceCountDTO::resourceCount));
         List<StudyStatsVO.DailyStat> daily = new ArrayList<>(days);
         for (LocalDate date = from; !date.isAfter(today); date = date.plusDays(1)) {
-            daily.add(dailyMap.getOrDefault(date, new StudyStatsVO.DailyStat(date, 0L, 0L)));
+            StudyStatsVO.DailyStat answer = dailyMap.get(date);
+            long count = answer == null ? 0L : answer.count();
+            long correct = answer == null ? 0L : answer.correct();
+            long resCount = resourceCountMap.getOrDefault(date, 0L);
+            daily.add(new StudyStatsVO.DailyStat(date, count, correct, resCount));
         }
         return daily;
     }

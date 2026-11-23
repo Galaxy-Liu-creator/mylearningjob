@@ -180,7 +180,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .review-option-marker { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; color: var(--primary-700); background: var(--primary-50); font: 600 15px var(--font-mono); }
 .review-option-content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .review-option.is-selected { border-color: var(--primary-600); background: var(--primary-50); }
-.review-option.is-selected .review-option-marker { color: var(--bg-surface); background: var(--primary-600); }
+.review-option.is-selected .review-option-marker { color: var(--btn-primary-fg); background: var(--primary-600); }
 .review-option.is-correct { color: var(--success-600); border-color: var(--success-600); background: var(--success-50); }
 .review-option.is-wrong { color: var(--revision-danger-ink); border-color: var(--revision-danger-ink); background: var(--danger-50); }
 .review-option.is-wrong .review-option-marker { color: var(--bg-surface); background: var(--danger-600); }
@@ -199,8 +199,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .review-rating { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-200); border-radius: 7px; font-size: 12px; }
 .review-rating.is-again { color: var(--revision-danger-ink); background: var(--danger-50); border-color: var(--danger-200); }
 .review-rating.is-hard { color: var(--revision-gold-ink); background: var(--accent-100); border-color: var(--accent-500); }
-.review-rating.is-good { color: var(--primary-700); background: var(--primary-50); border-color: var(--primary-500); }
-.review-rating.is-easy { color: var(--bg-surface); background: var(--primary-600); border-color: var(--primary-600); }
+.review-rating.is-good { color: var(--jade-700); background: var(--jade-soft); border-color: var(--jade-ring); }
+.review-rating.is-easy { color: var(--btn-primary-fg); background: var(--btn-primary-bg); border-color: var(--primary-600); box-shadow: var(--btn-primary-shadow); }
 .review-rating:hover:not(:disabled) { border-color: var(--text-700); }
 .review-rating:disabled, .review-favorite:disabled { opacity: .6; cursor: wait; }
 .review-submit { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }

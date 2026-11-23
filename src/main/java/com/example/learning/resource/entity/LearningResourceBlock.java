@@ -37,6 +37,10 @@ public class LearningResourceBlock {
     @Column(columnDefinition = "TEXT")
     private String summary;
 
+    /** 详尽原理解析（Markdown） */
+    @Column(name = "content_markdown", columnDefinition = "MEDIUMTEXT")
+    private String contentMarkdown;
+
     /** 关键知识点JSON数组 */
     @Column(name = "key_points_json", columnDefinition = "TEXT")
     private String keyPointsJson;
@@ -44,6 +48,14 @@ public class LearningResourceBlock {
     /** 示例JSON数组 */
     @Column(name = "examples_json", columnDefinition = "TEXT")
     private String examplesJson;
+
+    /** 典型例题JSON数组 */
+    @Column(name = "worked_examples_json", columnDefinition = "MEDIUMTEXT")
+    private String workedExamplesJson;
+
+    /** 关联配图JSON数组 */
+    @Column(name = "images_json", columnDefinition = "TEXT")
+    private String imagesJson;
 
     /** 排序序号 */
     @Column(nullable = false)

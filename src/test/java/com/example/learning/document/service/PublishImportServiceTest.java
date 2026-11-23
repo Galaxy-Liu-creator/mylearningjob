@@ -68,13 +68,15 @@ class PublishImportServiceTest {
     /** 真实 ObjectMapper：直接传入构造器，保证 aiResult 的序列化/反序列化走真实 Jackson 逻辑 */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    @Mock private ImportTargetService targets;
+    @Mock private com.example.learning.document.repository.DocumentImportTaskRepository tasks;
     private PublishImportService publishImportService;
 
     @BeforeEach
     void setUp() {
         publishImportService = new PublishImportService(
                 importService, resourceService, questionRepository,
-                optionRepository, categoryRepository, subjectRepository, objectMapper, storedFileService);
+                optionRepository, categoryRepository, subjectRepository, objectMapper, storedFileService, targets, tasks);
     }
 
     // ---------- 工具方法 ----------
@@ -132,7 +134,7 @@ class PublishImportServiceTest {
                 new QuestionBankExtractionResult.Option("B", "3")));
         DocumentImportTask task = buildQuestionBankTask(42L, 5L, aiResultJson("第一章", single));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
         stubQuestionSaveAssignsId();
 
         publishImportService.publishTask(TASK_ID, 99L, true);
@@ -164,7 +166,7 @@ class PublishImportServiceTest {
         DocumentImportTask task = buildQuestionBankTask(null, 5L,
                 aiResultJson("第一章 绪论", draft("SINGLE", "栈是先进先出吗？", "B")));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
         stubQuestionSaveAssignsId();
 
         Subject subject = new Subject();
@@ -174,7 +176,7 @@ class PublishImportServiceTest {
 
         // 顶级分类与子分类都不存在 → 走创建分支
         when(categoryRepository.findFirstByNameAndParentIdIsNull("数据结构")).thenReturn(Optional.empty());
-        when(categoryRepository.findFirstByNameAndParentId(eq("第一章 绪论"), eq(100L))).thenReturn(Optional.empty());
+        when(categoryRepository.findChildForUpdate(eq("第一章 绪论"), eq(100L))).thenReturn(Optional.empty());
         AtomicLong categoryIdGen = new AtomicLong(100);
         when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> {
             Category c = inv.getArgument(0);
@@ -207,7 +209,7 @@ class PublishImportServiceTest {
         DocumentImportTask task = buildQuestionBankTask(null, 5L,
                 aiResultJson("第二章 线性表", draft("JUDGE", "链表支持随机访问。", "B")));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
         stubQuestionSaveAssignsId();
 
         Subject subject = new Subject();
@@ -224,7 +226,7 @@ class PublishImportServiceTest {
         existingChild.setParentId(200L);
         when(categoryRepository.findFirstByNameAndParentIdIsNull("数据结构"))
                 .thenReturn(Optional.of(existingParent));
-        when(categoryRepository.findFirstByNameAndParentId("第二章 线性表", 200L))
+        when(categoryRepository.findChildForUpdate("第二章 线性表", 200L))
                 .thenReturn(Optional.of(existingChild));
 
         publishImportService.publishTask(TASK_ID, 99L, true);
@@ -244,7 +246,7 @@ class PublishImportServiceTest {
         DocumentImportTask task = buildQuestionBankTask(42L, null,
                 aiResultJson("第三章", draft("ESSAY", "简述快速排序的原理。", longAnswer)));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
         stubQuestionSaveAssignsId();
 
         publishImportService.publishTask(TASK_ID, 99L, true);
@@ -263,7 +265,7 @@ class PublishImportServiceTest {
         DocumentImportTask task = buildQuestionBankTask(42L, null,
                 aiResultJson("第四章", draft("SINGLE", "超长答案题", longAnswer)));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
 
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> publishImportService.publishTask(TASK_ID, 99L, true));
@@ -281,7 +283,7 @@ class PublishImportServiceTest {
                 draft("UNKNOWN", "非法题型的题目", "A"),
                 draft("SINGLE", "合法的单选题", "B")));
 
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
 
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> publishImportService.publishTask(TASK_ID, 99L, true));
@@ -294,7 +296,7 @@ class PublishImportServiceTest {
     @Test
     void publishTask_aiResultNull_throwsBusinessException() {
         DocumentImportTask task = buildQuestionBankTask(42L, null, null);
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> publishImportService.publishTask(TASK_ID, 99L, true));
@@ -306,16 +308,13 @@ class PublishImportServiceTest {
     }
 
     @Test
-    void publishTask_alreadyPublished_isRejectedBeforeWritingOutputs() throws Exception {
+    void publishTask_alreadyPublished_returnsWithoutWritingOutputs() throws Exception {
         DocumentImportTask task = buildQuestionBankTask(42L, null,
                 aiResultJson("第一章", draft("SINGLE", "测试题", "A")));
         task.setStatus(TaskStatus.PUBLISHED);
-        when(importService.getTask(TASK_ID)).thenReturn(task);
+        when(tasks.findByIdForUpdate(TASK_ID)).thenReturn(Optional.of(task));
 
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> publishImportService.publishTask(TASK_ID, 99L, true));
-
-        assertEquals(ErrorCode.PARAM_ERROR, ex.getErrorCode());
+        assertDoesNotThrow(() -> publishImportService.publishTask(TASK_ID, 99L, true));
         verify(importService, never()).markAsPublished(any(), any());
         verifyNoInteractions(questionRepository, optionRepository, resourceService);
     }

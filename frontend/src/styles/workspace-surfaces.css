@@ -1,38 +1,38 @@
-/* Workspace canvas and raised content surfaces.
-   Keep the explicit surface list here: controls, chart plots and chat messages
-   are not cards. All colors inherit the existing light/dark theme. */
-/* Preserve the original sidebar tone; the main canvas follows it. */
+/* 方案 C 精雕表面层级：L0 托盘侧栏 → L1 瓷白/暗墨画板 → L2 纯白/炭面实体卡
+   练习室（.practice-page）已彻底移除浮动卡片包装，采用 1px 无缝拼接长卷。 */
 html .learning-workspace[data-ui-version] {
-  --workspace-canvas: #fbfcfc;
-  --workspace-card-fill: #ffffff;
-  --workspace-card-border: #dce5e1;
-  --workspace-card-shadow: 0 2px 6px #173d2f0d, 0 8px 20px -12px #173d2f26;
-  background: var(--workspace-canvas);
+  --workspace-canvas: var(--bg-page);
+  --workspace-card-fill: var(--bg-surface);
+  --workspace-card-border: var(--border-200);
+  --workspace-card-shadow: var(--shadow-card);
+  background-color: var(--workspace-canvas);
 }
+
 html.dark .learning-workspace[data-ui-version] {
-  --workspace-canvas: #0d2621;
-  --workspace-card-fill: #172f28;
-  --workspace-card-border: #2d4b41;
-  --workspace-card-shadow: 0 2px 5px #020b0826, 0 8px 18px -10px #020b0866;
-  background: var(--workspace-canvas);
+  --workspace-canvas: var(--bg-page);
+  --workspace-card-fill: var(--bg-surface);
+  --workspace-card-border: var(--border-200);
+  --workspace-card-shadow: var(--shadow-card);
+  background-color: var(--workspace-canvas);
 }
+
 .learning-workspace[data-ui-version] .app-sidebar {
-  background: var(--workspace-canvas);
+  background: var(--bg-tray);
   backdrop-filter: none;
   box-shadow: none;
 }
+
 .learning-workspace[data-ui-version] .learning-workspace-content,
 .learning-workspace[data-ui-version] :is(.subject-detail-view, .preference-settings, .security-settings, .admin-categories) {
   background: transparent;
 }
 
-/* Existing cards and reading/table surfaces share a visible edge and elevation. */
+/* 常规卡片与阅读/表格承载面统一三层阶梯质感（不含 .practice-page 练习室） */
 .learning-workspace[data-ui-version] .learning-workspace-content :is(
   .workspace-card, .learning-panel, .dashboard-main > section, .identity-banner,
   .toolbar-card, .table-card, .admin-sets-view > .el-table,
   .favorites-list, .resource-list, .set-list, .question-list,
   .subject-history .history-list, .history-empty,
-  .question-area, .palette-col, .exam-topbar,
   .resource-document, .resource-block,
   .result-summary, .answer-counts, .answer-distribution,
   .preview-content, .upload-form, .upload-guide, .history-panel,
@@ -46,11 +46,12 @@ html.dark .learning-workspace[data-ui-version] {
   background: var(--workspace-card-fill);
   box-shadow: var(--workspace-card-shadow);
 }
+
 .learning-workspace[data-ui-version] .learning-workspace-content .glass-surface {
   backdrop-filter: none;
 }
 
-/* Keep nested summaries inside their parent card, with a single elevation. */
+/* 嵌套内部面板去重阴影与边框 */
 .learning-workspace[data-ui-version] .learning-workspace-content :is(.learning-panel, .dashboard-main > section) .learning-panel {
   border: 0;
   border-radius: 0;
@@ -62,7 +63,7 @@ html.dark .learning-workspace[data-ui-version] {
   content: none;
 }
 
-/* Table headings and their lists form one surface, without nested shadows. */
+/* 列表标题头与正文列表合为一体 */
 .learning-workspace[data-ui-version] .learning-workspace-content :is(.favorites-list-heading, .resource-count) {
   border: 1px solid var(--workspace-card-border);
   border-radius: 12px 12px 0 0;
@@ -76,7 +77,6 @@ html.dark .learning-workspace[data-ui-version] {
   padding: 18px 20px;
 }
 
-/* Course history is one reading surface; rows retain their dividers. */
 .learning-workspace[data-ui-version] .learning-workspace-content .subject-history .history-list {
   padding-inline: 24px;
 }
@@ -84,7 +84,6 @@ html.dark .learning-workspace[data-ui-version] {
   border-bottom: 0;
 }
 
-/* Former open reading sections gain their own surface and breathing room. */
 .learning-workspace[data-ui-version] .learning-workspace-content .question-list {
   padding-inline: 24px;
 }
@@ -115,7 +114,7 @@ html.dark .learning-workspace[data-ui-version] {
   background: transparent;
 }
 
-/* Flush settings pages retain their internal layout within raised surfaces. */
+/* 设置与分类管理保留原有严格排版，统一使用方案 C 表面 */
 .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories) {
   padding: 24px clamp(24px, 2.7vw, 48px) 40px;
 }
@@ -132,21 +131,12 @@ html.dark .learning-workspace[data-ui-version] {
   min-height: calc(100svh - 129px);
 }
 
-/* The question and palette float separately; feedback remains inside the paper. */
+/* 练习室：无缝全幅一体化，不套浮动卡片和外留白 */
 .learning-workspace[data-ui-version] .learning-workspace-content .practice-page {
-  padding: 24px clamp(24px, 2.7vw, 48px) 40px;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .exam-topbar {
-  margin-bottom: 20px;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .exam-body {
-  gap: 20px;
-}
-.learning-workspace[data-ui-version] .learning-workspace-content .nav-row {
-  background: transparent;
+  padding: 0;
 }
 
-/* AI assistant is an open conversation on the same canvas, with no outer card. */
+/* AI 助教保持纯净无外框画布 */
 .learning-workspace[data-ui-version] .learning-workspace-content :is(.assistant-view, .session-panel, .assistant-conversation) {
   border: 0;
   border-radius: 0;
@@ -163,7 +153,7 @@ html.dark .learning-workspace[data-ui-version] {
 }
 
 @media (max-width: 1180px) {
-  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories, .practice-page) {
+  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories) {
     padding: 24px;
   }
   .learning-workspace[data-ui-version] .learning-workspace-content :is(.resource-document, .preview-content, .upload-form, .upload-guide, .history-panel, .result-summary, .answer-counts, .answer-distribution) {
@@ -171,7 +161,7 @@ html.dark .learning-workspace[data-ui-version] {
   }
 }
 @media (max-width: 880px) {
-  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories, .practice-page) {
+  .learning-workspace[data-ui-version] .learning-workspace-content :is(.preference-settings, .security-settings, .admin-categories) {
     padding: 20px 18px 32px;
   }
   .learning-workspace[data-ui-version] .learning-workspace-content .question-list {

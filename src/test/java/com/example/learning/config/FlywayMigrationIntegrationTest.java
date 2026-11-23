@@ -40,7 +40,7 @@ class FlywayMigrationIntegrationTest {
 
         flyway.migrate();
 
-        assertEquals("14.12", flyway.info().current().getVersion().getVersion());
+        assertEquals("14.18", flyway.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              ResultSet resultSet = connection.getMetaData().getColumns(null, null, "question", "source_stored_file_id")) {
             assertEquals(true, resultSet.next(), "V11 的题目来源文件 ID 列必须存在");
@@ -48,10 +48,81 @@ class FlywayMigrationIntegrationTest {
         try (Connection connection = connection();
              ResultSet providerCol = connection.getMetaData().getColumns(null, null, "user_ai_provider", "api_key_encrypted");
              ResultSet prefCol = connection.getMetaData().getColumns(null, null, "user_ai_preference", "reasoning_effort");
-             ResultSet qaLogCol = connection.getMetaData().getColumns(null, null, "rag_qa_log", "model_label")) {
+             ResultSet qaLogCol = connection.getMetaData().getColumns(null, null, "rag_qa_log", "model_label");
+             ResultSet catSubjectCol = connection.getMetaData().getColumns(null, null, "category", "subject_id");
+             ResultSet appTable = connection.getMetaData().getTables(null, null, "subject_application", null)) {
             assertEquals(true, providerCol.next(), "V14.12 的 user_ai_provider.api_key_encrypted 列必须存在");
             assertEquals(true, prefCol.next(), "V14.12 的 user_ai_preference.reasoning_effort 列必须存在");
             assertEquals(true, qaLogCol.next(), "V14.12 的 rag_qa_log.model_label 列必须存在");
+            assertEquals(true, catSubjectCol.next(), "V14.13 的 category.subject_id 列必须存在");
+            assertEquals(true, appTable.next(), "V14.13 的 subject_application 表必须存在");
+        }
+        try (Connection connection = connection();
+             ResultSet readTable = connection.getMetaData().getTables(null, null, "resource_reading_record", null);
+             ResultSet bookmarkCol = connection.getMetaData().getColumns(null, null, "resource_reading_record", "current_block_sort");
+             ResultSet completedCol = connection.getMetaData().getColumns(null, null, "resource_reading_record", "completed")) {
+            assertEquals(true, readTable.next(), "V14.16 的 resource_reading_record 表必须存在");
+            assertEquals(true, bookmarkCol.next(), "V14.17 的 current_block_sort 列必须存在");
+            assertEquals(true, completedCol.next(), "V14.17 的 completed 列必须存在");
+        }
+        try (Connection connection = connection();
+             ResultSet storedSubjectCol = connection.getMetaData().getColumns(null, null, "stored_file", "subject_id");
+             PreparedStatement ftCheck = connection.prepareStatement(
+                     "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics "
+                             + "WHERE table_schema = DATABASE() AND index_name IN ('ft_block_rich_text', 'ft_option_content')");
+             ResultSet ftRs = ftCheck.executeQuery()) {
+            assertEquals(true, storedSubjectCol.next(), "V14.18 的 stored_file.subject_id 列必须存在");
+            assertEquals(true, ftRs.next());
+            assertEquals(2, ftRs.getInt(1), "V14.18 必须创建 ft_block_rich_text 与 ft_option_content 全文索引");
+        }
+    }
+
+    @Test
+    void v14_18BackfillsOnlyPublishedActiveShortDocumentChunks() throws Exception {
+        flyway("14.17").migrate();
+        try (Connection c = connection()) {
+            try (PreparedStatement s = c.prepareStatement(
+                    "INSERT INTO subject(id, name, sort, status, created_at) VALUES (1, '操作系统', 0, 1, NOW(6))")) {
+                s.executeUpdate();
+            }
+            try (PreparedStatement u = c.prepareStatement(
+                    "INSERT INTO user(id, created_at, password, role, status, username, deleted, must_change_password, session_version) "
+                            + "VALUES (1, NOW(6), 'test', 'ROLE_ADMIN', 1, 'v1418-admin', 0, 0, 0)")) {
+                u.executeUpdate();
+            }
+            // 已发布且存在已发布资源 -> 应回填
+            try (PreparedStatement t1 = c.prepareStatement(
+                    "INSERT INTO document_import_task(id, owner_user_id, version, file_name, import_type, subject_id, status, extracted_text, created_at) "
+                            + "VALUES (101, 1, 0, '短讲义.pdf', 'LEARNING_RESOURCE', 1, 'PUBLISHED', '银行家算法用于死锁避免', NOW(6))")) {
+                t1.executeUpdate();
+            }
+            try (PreparedStatement r1 = c.prepareStatement(
+                    "INSERT INTO learning_resource(id, subject_id, task_id, title, status, created_at) "
+                            + "VALUES (201, 1, 101, '死锁讲义', 'PUBLISHED', NOW(6))")) {
+                r1.executeUpdate();
+            }
+            // 待审核任务 -> 不应回填
+            try (PreparedStatement t2 = c.prepareStatement(
+                    "INSERT INTO document_import_task(id, owner_user_id, version, file_name, import_type, subject_id, status, extracted_text, created_at) "
+                            + "VALUES (102, 1, 0, '未审核.pdf', 'LEARNING_RESOURCE', 1, 'REVIEWING', '未审核机密内容', NOW(6))")) {
+                t2.executeUpdate();
+            }
+            // 已发布但资源已被删 -> 不应回填
+            try (PreparedStatement t3 = c.prepareStatement(
+                    "INSERT INTO document_import_task(id, owner_user_id, version, file_name, import_type, subject_id, status, extracted_text, created_at) "
+                            + "VALUES (103, 1, 0, '已删资源.pdf', 'LEARNING_RESOURCE', 1, 'PUBLISHED', '已删除讲义内容', NOW(6))")) {
+                t3.executeUpdate();
+            }
+        }
+
+        flyway(null).migrate();
+
+        try (Connection c = connection();
+             PreparedStatement q = c.prepareStatement("SELECT task_id FROM document_chunk ORDER BY task_id");
+             ResultSet rs = q.executeQuery()) {
+            assertEquals(true, rs.next(), "已发布且有活跃资源的短文档应被 V14.18 回填切片");
+            assertEquals(101L, rs.getLong(1));
+            assertEquals(false, rs.next(), "未审核与已删资源任务不得被回填");
         }
     }
 
@@ -97,7 +168,7 @@ class FlywayMigrationIntegrationTest {
         Flyway latest = flyway(null);
         latest.migrate();
 
-        assertEquals("14.12", latest.info().current().getVersion().getVersion());
+        assertEquals("14.15", latest.info().current().getVersion().getVersion());
         try (Connection connection = connection();
              PreparedStatement statement = connection.prepareStatement(
                      "select source_stored_file_id from question where id = 3001");

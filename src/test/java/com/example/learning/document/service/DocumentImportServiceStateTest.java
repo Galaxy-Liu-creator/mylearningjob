@@ -300,6 +300,7 @@ class DocumentImportServiceStateTest {
     @Test
     void capabilitiesDistinguishOwnerReviewerAndFrozenTasks() {
         DocumentImportTask task = uploadedTask();
+        task.setSubjectId(3L);
         task.setStatus(TaskStatus.REVIEWING);
         AuthUser owner = new AuthUser(OWNER_ID, "owner", "ROLE_USER", "jti", null);
         AuthUser reviewer = new AuthUser(11L, "reviewer", "ROLE_REVIEWER", "jti", null);
@@ -308,6 +309,10 @@ class DocumentImportServiceStateTest {
         assertEquals(new DocumentImportService.TaskCapabilities(true, false, false), service.capabilities(task, owner));
         assertEquals(new DocumentImportService.TaskCapabilities(true, true, false), service.capabilities(task, reviewer));
         assertEquals(new DocumentImportService.TaskCapabilities(false, false, false), service.capabilities(task, other));
+
+        task.setSubjectId(null);
+        task.setSubjectApplicationId(8L);
+        assertEquals(new DocumentImportService.TaskCapabilities(true, false, false), service.capabilities(task, reviewer));
 
         task.setStoredFileId(null);
         assertEquals(new DocumentImportService.TaskCapabilities(false, false, true), service.capabilities(task, reviewer));

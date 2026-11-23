@@ -115,6 +115,12 @@ class SecurityHttpContractTest {
     private SubjectRepository subjectRepository;
 
     @MockitoBean
+    private com.example.learning.document.service.ImportTargetService importTargetService;
+
+    @MockitoBean
+    private com.example.learning.document.upload.ImportUploadService importUploadService;
+
+    @MockitoBean
     private TokenBlacklist tokenBlacklist;
 
     @MockitoBean

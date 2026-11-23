@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useAttrs, watch } from 'vue'
-import { download } from '@/utils/request'
+import {
+  evictAuthenticatedImage,
+  getCachedAuthenticatedImage,
+  loadAuthenticatedImage,
+} from '@/utils/authenticatedImageCache'
 
 defineOptions({ inheritAttrs: false })
 
@@ -8,50 +12,56 @@ const props = withDefaults(defineProps<{ src: string; alt?: string }>(), { alt: 
 const emit = defineEmits<{ error: [] }>()
 const attrs = useAttrs()
 
-const resolvedSrc = ref('')
-let objectUrl: string | undefined
+const resolvedSrc = ref(getCachedAuthenticatedImage(props.src))
 let requestVersion = 0
-
-function revokeObjectUrl() {
-  if (objectUrl) {
-    URL.revokeObjectURL(objectUrl)
-    objectUrl = undefined
-  }
-}
 
 async function resolveSource(src: string) {
   const version = ++requestVersion
-  revokeObjectUrl()
-  resolvedSrc.value = ''
-
-  // 受保护下载端点要求 Bearer Token；原生 <img> 无法附带该请求头。
-  if (!src.startsWith('/api/files/')) {
-    resolvedSrc.value = src
+  const immediate = getCachedAuthenticatedImage(src)
+  if (immediate) {
+    resolvedSrc.value = immediate
     return
   }
 
-  try {
-    const response = await download(src)
-    const contentType = String(response.headers['content-type'] ?? '')
-    if (!contentType.toLowerCase().startsWith('image/')) {
-      throw new Error('Protected image response is not an image')
-    }
-    if (version !== requestVersion) return
+  resolvedSrc.value = ''
+  if (!src) return
 
-    objectUrl = URL.createObjectURL(response.data)
+  try {
+    const objectUrl = await loadAuthenticatedImage(src)
+    if (version !== requestVersion) return
     resolvedSrc.value = objectUrl
   } catch {
     if (version === requestVersion) emit('error')
   }
 }
 
-watch(() => props.src, resolveSource, { immediate: true })
+function handleImgError() {
+  evictAuthenticatedImage(props.src)
+  emit('error')
+}
+
+watch(
+  () => props.src,
+  (src) => {
+    void resolveSource(src)
+  },
+  { immediate: true },
+)
+
 onBeforeUnmount(() => {
   requestVersion += 1
-  revokeObjectUrl()
 })
 </script>
 
 <template>
-  <img v-if="resolvedSrc" :src="resolvedSrc" :alt="alt" v-bind="attrs" @error="emit('error')" />
+  <img v-if="resolvedSrc" :src="resolvedSrc" :alt="alt" v-bind="attrs" @error="handleImgError" />
+  <span v-else class="auth-img-placeholder" v-bind="attrs" aria-hidden="true" />
 </template>
+
+<style scoped>
+.auth-img-placeholder {
+  display: inline-block;
+  flex-shrink: 0;
+  background: var(--surface-raised, rgba(128, 128, 128, 0.14));
+}
+</style>

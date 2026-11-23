@@ -22,10 +22,11 @@ public class ImportUploadWorker {
     private final SubjectRepository subjects;
     private final ImportTaskAuditService audit;
     private final Executor executor;
+    private final ImportTargetService targets;
     private final Map<Long,String> active=new ConcurrentHashMap<>();
     public ImportUploadWorker(ImportUploadService uploads,DocumentImportService imports,SubjectRepository subjects,
-                              ImportTaskAuditService audit,@Qualifier("importUploadExecutor") Executor executor) {
-        this.uploads=uploads;this.imports=imports;this.subjects=subjects;this.audit=audit;this.executor=executor;
+                              ImportTaskAuditService audit,@Qualifier("importUploadExecutor") Executor executor,ImportTargetService targets) {
+        this.uploads=uploads;this.imports=imports;this.subjects=subjects;this.audit=audit;this.executor=executor;this.targets=targets;
     }
     @Scheduled(fixedDelay=5000,initialDelay=1000,scheduler="importUploadScheduler")
     public void dispatch() {
@@ -51,7 +52,7 @@ public class ImportUploadWorker {
             imports.parseDocument(task.getId(),item.getOwnerUserId(),false);
             if(!uploads.heartbeat(item.getId(),token))return;
             stage="AI_EXTRACT";
-            String name=subjects.findById(item.getSubjectId()).orElseThrow(()->new BusinessException(ErrorCode.SUBJECT_NOT_FOUND)).getName();
+            String name=targets.subjectName(task);
             imports.prepareAiExtract(task.getId(),item.getOwnerUserId(),false);
             imports.aiExtract(task.getId(),name);
             audit.record(task.getId(),item.getOwnerUserId(),"AI_EXTRACT_COMPLETE","AI_EXTRACTING","REVIEWING",null);

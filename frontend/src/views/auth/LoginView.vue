@@ -9,8 +9,6 @@ import {
   KeyRound,
   LoaderCircle,
   Mail,
-  LockKeyhole,
-  UserRound,
   X,
 } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
@@ -250,44 +248,38 @@ watch(
   <AuthShell mode="login" :inert="resetDrawerOpen">
     <main class="auth-panel auth-panel--login">
       <div class="auth-form-wrap">
-        <p class="auth-eyebrow">WELCOME BACK</p>
         <h1 class="auth-title">登录<span class="auth-title-accent">精英学院</span></h1>
-        <p class="auth-sub">继续您的学习之旅，探索更广阔的知识世界。</p>
 
         <p v-if="formError" class="auth-alert" role="alert">
           <CircleAlert :size="16" :stroke-width="2" aria-hidden="true" />
           {{ formError }}
         </p>
 
-        <form novalidate @submit.prevent="handleSubmit">
+        <form class="field-stack" novalidate @submit.prevent="handleSubmit">
           <div class="auth-field">
-            <label class="auth-label" for="login-username">用户名 / 邮箱 / 手机号</label>
-            <div class="input-icon-wrap">
-              <UserRound class="input-leading" :size="19" aria-hidden="true" />
+            <label class="auth-label" for="login-username">账号</label>
             <input
               id="login-username"
               v-model="form.username"
               class="auth-input"
               type="text"
-              placeholder="请输入用户名 / 邮箱 / 手机号"
+              placeholder="用户名 / 已验证邮箱 / 手机号"
               autocomplete="username"
               :aria-invalid="fieldErrors.username ? 'true' : 'false'"
               @blur="validateUsername"
             />
-            </div>
             <p v-if="fieldErrors.username" class="ea-error-text" role="alert">{{ fieldErrors.username }}</p>
           </div>
 
           <div class="auth-field">
-            <label class="auth-label" for="login-password">登录密码</label>
-            <div class="password-wrap input-icon-wrap">
-              <LockKeyhole class="input-leading" :size="19" aria-hidden="true" />
+            <label class="auth-label" for="login-password">密码</label>
+            <div class="password-wrap">
               <input
                 id="login-password"
                 v-model="form.password"
                 class="auth-input"
                 :type="showPassword ? 'text' : 'password'"
-                placeholder="请输入您的密码"
+                placeholder="请输入登录密码"
                 autocomplete="current-password"
                 :aria-invalid="fieldErrors.password ? 'true' : 'false'"
                 @blur="validatePassword"
@@ -298,30 +290,30 @@ watch(
                 :aria-label="showPassword ? '隐藏密码' : '显示密码'"
                 @click="showPassword = !showPassword"
               >
-                <EyeOff v-if="showPassword" :size="18" :stroke-width="1.75" />
-                <Eye v-else :size="18" :stroke-width="1.75" />
+                <EyeOff v-if="showPassword" :size="16" :stroke-width="1.8" />
+                <Eye v-else :size="16" :stroke-width="1.8" />
               </button>
             </div>
             <p v-if="fieldErrors.password" class="ea-error-text" role="alert">{{ fieldErrors.password }}</p>
           </div>
 
-          <div class="auth-remember-forgot">
+          <div class="auth-remember-row">
             <label class="remember-label">
               <input v-model="rememberLogin" type="checkbox" class="remember-checkbox" />
-              <span class="remember-text">记住登录状态</span>
+              <span>记住登录状态</span>
             </label>
-            <button ref="resetTrigger" type="button" class="forgot-link" @click="openResetDrawer">忘记密码？</button>
           </div>
 
           <button type="submit" class="auth-submit" :disabled="loading">
-            <LoaderCircle v-if="loading" class="submit-spinner" :size="18" aria-hidden="true" />
-            <span>立即登录</span>
-            <ArrowRight v-if="!loading" :size="18" :stroke-width="2" aria-hidden="true" class="submit-arrow" />
+            <LoaderCircle v-if="loading" class="submit-spinner" :size="16" aria-hidden="true" />
+            <span>登录</span>
           </button>
         </form>
 
-        <div class="auth-divider"><span>还没有账号？</span></div>
-        <RouterLink to="/register" class="auth-secondary">注册账号</RouterLink>
+        <div class="auth-foot-row">
+          <button ref="resetTrigger" type="button" class="inline-toggle" @click="openResetDrawer">忘记密码？</button>
+          <span>还没有账号？<RouterLink to="/register" class="text-link">立即注册</RouterLink></span>
+        </div>
       </div>
     </main>
 
@@ -495,62 +487,64 @@ watch(
   inset: 0;
   display: flex;
   justify-content: flex-end;
-  background: rgba(8, 27, 26, 0.48);
-  backdrop-filter: blur(4px);
+  background: rgba(9, 9, 11, 0.52);
+  backdrop-filter: blur(5px);
 }
 
 .reset-drawer {
   position: relative;
-  width: min(100%, 540px);
+  width: min(100%, 480px);
   height: 100dvh;
   overflow-y: auto;
-  padding: 38px 42px 44px;
-  border-left: 1px solid var(--border-200);
-  background:
-    radial-gradient(420px 220px at 92% -50px, var(--primary-100), transparent 72%),
-    var(--bg-surface);
+  padding: 36px 38px 42px;
+  border-left: 1px solid var(--ring-subtle);
+  background: var(--bg-surface);
   color: var(--text-900);
-  box-shadow: -28px 0 80px rgba(5, 24, 22, 0.22);
+  box-shadow: -24px 0 64px rgba(9, 9, 11, 0.22);
+}
+
+.reset-drawer .auth-field {
+  margin-bottom: 16px;
 }
 
 .reset-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .reset-close {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 9px;
   color: var(--text-500);
   transition: color var(--dur-fast), background-color var(--dur-fast);
 }
 
-.reset-close:hover { color: var(--text-900); background: var(--bg-page); }
+.reset-close:hover { color: var(--text-900); background: var(--surface-hover); }
 
 .reset-icon {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   place-items: center;
-  border: 1px solid var(--primary-200);
-  border-radius: 16px;
-  background: var(--primary-50);
-  color: var(--primary-600);
+  border: 1px solid var(--ring-default);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--jade-600);
 }
 
-.reset-kicker { margin-bottom: 7px; color: var(--primary-600); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; }
-.reset-title { margin: 0 0 9px; font-size: 30px; font-weight: 900; }
-.reset-description { min-height: 48px; margin-bottom: 22px; color: var(--text-500); font-size: 13px; line-height: 1.75; }
+.reset-kicker { margin-bottom: 6px; color: var(--jade-600); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+.reset-title { margin: 0 0 8px; font-family: var(--font-body); font-size: 26px; font-weight: 900; letter-spacing: -0.03em; }
+.reset-description { min-height: 44px; margin-bottom: 20px; color: var(--text-500); font-size: 13px; line-height: 1.7; }
 .reset-steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin: 0 0 30px;
+  margin: 0 0 26px;
   padding: 0;
   list-style: none;
 }
@@ -584,27 +578,30 @@ watch(
 }
 
 .reset-steps li.active,
-.reset-steps li.complete { border-color: var(--primary-600); color: var(--primary-600); }
-.reset-steps li.complete span { background: var(--primary-600); color: #fff; }
-.reset-alert { margin-bottom: 18px; }
+.reset-steps li.complete { border-color: var(--jade-600); color: var(--jade-600); }
+.reset-steps li.complete span { background: var(--jade-600); color: #fff; }
+html.dark .reset-steps li.complete span { color: #09090B; }
+.reset-alert { margin-bottom: 16px; }
 .reset-submit { margin-top: 8px; }
-.reset-compact-field { margin-bottom: 16px; }
-.reset-code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 21px; letter-spacing: 0.34em; text-align: center; }
-.reset-privacy { margin-top: -7px; color: var(--text-500); font-size: 11px; line-height: 1.6; }
-.reset-actions { display: grid; grid-template-columns: minmax(130px, 0.72fr) minmax(210px, 1.28fr); gap: 12px; }
+.reset-compact-field { margin-bottom: 15px; }
+.reset-code-input { font-family: var(--font-mono); font-size: 20px; letter-spacing: 0.34em; text-align: center; }
+.reset-privacy { margin-top: -6px; margin-bottom: 8px; color: var(--text-500); font-size: 12px; line-height: 1.6; }
+.reset-actions { display: grid; grid-template-columns: minmax(118px, 0.72fr) minmax(190px, 1.28fr); gap: 10px; }
 
 .reset-secondary {
-  height: 52px;
+  height: 46px;
   margin-top: 8px;
-  border: 1px solid var(--border-200);
-  border-radius: 12px;
-  color: var(--text-700);
-  font-size: 13px;
-  font-weight: 600;
-  transition: border-color var(--dur-fast), color var(--dur-fast), background-color var(--dur-fast);
+  border: 0;
+  border-radius: 10px;
+  background: var(--btn-outline-bg);
+  color: var(--text-900);
+  box-shadow: var(--btn-outline-shadow), 0 0 0 1px var(--ring-default);
+  font-size: 14.5px;
+  font-weight: 500;
+  transition: box-shadow 140ms ease, opacity 140ms ease;
 }
 
-.reset-secondary:hover:not(:disabled) { border-color: var(--primary-600); color: var(--primary-600); background: var(--primary-50); }
+.reset-secondary:hover:not(:disabled) { box-shadow: var(--btn-outline-shadow), 0 0 0 1px var(--ring-hover); }
 .reset-secondary:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .reset-drawer-enter-active,

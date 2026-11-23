@@ -39,6 +39,9 @@ provide('subjectInfo', subject)
 
 const subjectId = computed(() => Number(route.params.subjectId))
 const isAssistantRoute = computed(() => route.name === 'subject-assistant')
+const isFlushMainRoute = computed(
+  () => route.name === 'subject-assistant' || route.name === 'subject-resource-detail',
+)
 
 const manualRailOverride = ref<boolean | null>(null)
 const isRailCollapsed = computed(() =>
@@ -299,7 +302,7 @@ async function handleLogout(): Promise<void> {
     </aside>
 
     <main class="course-main">
-      <div v-if="isAssistantRoute" class="course-main-flush">
+      <div v-if="isFlushMainRoute" class="course-main-flush">
         <router-view />
       </div>
 
@@ -320,42 +323,23 @@ async function handleLogout(): Promise<void> {
 
 <style scoped>
 .course-workspace {
-  --cw-canvas: #FFFFFF;
-  --cw-sidebar: #FFFFFF;
-  --cw-rail: #FFFFFF;
-  --cw-card: #FFFFFF;
-  --cw-sunken: #F4F4F5;
-  --cw-nav-hover: #F5F5F7;
-  --cw-nav-active: #EFEFF2;
-  --cw-border: #E8E8EC;
-  --cw-border-hover: #D4D4D8;
-  --cw-border-soft: #EFEFF2;
-  --cw-text-muted: #52525B;
+  /* 与全站方案 C 精雕版 100% 同源三层物理明度阶梯 */
+  --cw-canvas: var(--bg-page);
+  --cw-sidebar: var(--bg-tray);
+  --cw-rail: var(--bg-tray);
+  --cw-card: var(--bg-surface);
+  --cw-sunken: var(--surface-raised);
+  --cw-nav-hover: var(--surface-hover);
+  --cw-nav-active: var(--bg-surface);
+  --cw-border: var(--border-200);
+  --cw-border-hover: var(--ring-hover);
+  --cw-border-soft: var(--border-100);
+  --cw-text-muted: var(--text-500);
 
-  /* 覆盖工作区内的中性令牌，彻底去除绿色偏色 */
-  --bg-page: #FFFFFF;
-  --bg-surface: #FFFFFF;
-  --surface-sunken: #F4F4F5;
-  --border-200: #E8E8EC;
-  --border-100: #EFEFF2;
-  --text-900: #18181B;
-  --text-700: #3F3F46;
-  --text-500: #52525B;
-
-  --cw-card-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 6px 18px -2px rgba(0, 0, 0, 0.08),
-    0 14px 34px -6px rgba(0, 0, 0, 0.065);
-  --cw-card-shadow-hover:
-    0 2px 6px rgba(0, 0, 0, 0.055),
-    0 12px 28px -4px rgba(0, 0, 0, 0.12),
-    0 24px 48px -8px rgba(0, 0, 0, 0.09);
-  --cw-control-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.035),
-    0 2px 6px rgba(0, 0, 0, 0.03);
-  --cw-pop-shadow:
-    0 16px 40px -10px rgba(0, 0, 0, 0.16),
-    0 2px 8px rgba(0, 0, 0, 0.06);
+  --cw-card-shadow: var(--shadow-card);
+  --cw-card-shadow-hover: var(--shadow-lift);
+  --cw-control-shadow: var(--btn-outline-shadow);
+  --cw-pop-shadow: var(--shadow-float);
   --cw-rail-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   width: 100%;
@@ -364,40 +348,6 @@ async function handleLogout(): Promise<void> {
   overflow: hidden;
   background: var(--cw-canvas);
   color: var(--text-900);
-}
-
-html.dark .course-workspace {
-  --cw-canvas: #171719;
-  --cw-sidebar: #171719;
-  --cw-rail: #171719;
-  --cw-card: #202024;
-  --cw-sunken: #27272C;
-  --cw-nav-hover: #222227;
-  --cw-nav-active: #2A2A31;
-  --cw-border: #2F2F36;
-  --cw-border-hover: #45454F;
-  --cw-border-soft: #25252B;
-  --cw-text-muted: #A1A1AA;
-
-  --bg-page: #171719;
-  --bg-surface: #202024;
-  --surface-sunken: #27272C;
-  --border-200: #2F2F36;
-  --border-100: #25252B;
-  --text-900: #F4F4F5;
-  --text-700: #D4D4D8;
-  --text-500: #A1A1AA;
-
-  --cw-card-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.36),
-    0 12px 28px -4px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --cw-card-shadow-hover:
-    0 4px 12px rgba(0, 0, 0, 0.44),
-    0 20px 42px -6px rgba(0, 0, 0, 0.66),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --cw-control-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --cw-pop-shadow: 0 22px 48px -10px rgba(0, 0, 0, 0.72);
 }
 
 .course-workspace :deep(:is(a, button, select):focus-visible) {
@@ -564,10 +514,27 @@ html.dark .course-workspace {
   color: var(--text-900);
 }
 
+.sb-link {
+  position: relative;
+}
+
 .sb-link.is-active {
   background: var(--cw-nav-active);
   color: var(--text-900);
   font-weight: 600;
+  box-shadow: var(--shadow-pill);
+}
+
+.sb-link.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2.5px;
+  border-radius: 0 3px 3px 0;
+  background: var(--jade-600);
+  box-shadow: 0 0 8px var(--jade-glow);
 }
 
 .course-workspace.is-rail .sb-link {
@@ -576,6 +543,11 @@ html.dark .course-workspace {
   padding: 0;
   justify-content: center;
   border-radius: 10px;
+}
+
+.course-workspace.is-rail .sb-link.is-active::before {
+  top: 9px;
+  bottom: 9px;
 }
 
 .sb-divider {

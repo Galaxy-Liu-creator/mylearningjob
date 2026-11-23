@@ -100,7 +100,7 @@ function upload(): void {
       <div class="bar-actions">
         <button type="button" class="btn-primary" @click="upload">
           <Plus :size="16" :stroke-width="2.1" aria-hidden="true" />
-          上传资料
+          上传讲义资料
         </button>
       </div>
     </div>
@@ -243,12 +243,13 @@ function upload(): void {
 }
 
 .btn-primary {
-  height: 42px;
-  padding: 0 clamp(16px, 1.4vw, 21px);
-  border-radius: 10px;
-  border: 1px solid #18181b;
-  background: #18181b;
-  color: #ffffff;
+  height: 40px;
+  padding: 0 clamp(16px, 1.4vw, 20px);
+  border-radius: 9px;
+  border: 1px solid var(--primary-600);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
   font-size: clamp(13.5px, 0.94vw, 14.5px);
   font-weight: 600;
   display: inline-flex;
@@ -257,23 +258,16 @@ function upload(): void {
   gap: 8px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: transform 120ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .btn-primary:hover {
-  background: #27272a;
-  border-color: #27272a;
+  background: var(--primary-700);
+  box-shadow: var(--shadow-lift);
 }
 
-html.dark .btn-primary {
-  background: #f4f4f5;
-  border-color: #f4f4f5;
-  color: #18181b;
-}
-
-html.dark .btn-primary:hover {
-  background: #ffffff;
-  border-color: #ffffff;
+.btn-primary:active {
+  transform: translateY(1px) scale(0.985);
 }
 
 /* 版式 C：极简知识书签多列独立浮动卡片 */

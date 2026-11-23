@@ -990,7 +990,7 @@ async function onFilesChosen(e: Event): Promise<void> {
     }
     uploadingCount.value++
     try {
-      const attachment = await uploadAssistantAttachment(file)
+      const attachment = await uploadAssistantAttachment(file, subjectId.value)
       if (seq === conversationSeq) attachments.value.push(attachment)
     } catch (cause) {
       attachmentError.value = cause instanceof Error ? cause.message : '附件上传失败，请重新选择文件'
@@ -1080,35 +1080,20 @@ watch(subjectId, (id) => {
    AI 助教全屏沉浸布局：常驻可收展会话栏 + 满屏纯白画布 + 零聚焦光晕胶囊输入
    ============================================================================ */
 .assistant-view {
-  --bg-surface: #ffffff;
-  --rail-surface: #ffffff;
-  --surface-sunken: #f4f4f5;
-  --user-bubble-bg: #f4f4f5;
-  --user-bubble-border: #e8e8ec;
-  --border-200: #e8e8ec;
-  --border-100: #efeff2;
-  --pill-shadow: 0 2px 8px rgba(0, 0, 0, 0.05), 0 10px 26px -4px rgba(0, 0, 0, 0.08);
-  --ai-shadow-pop: 0 16px 38px -12px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+  /* 100% 继承全局方案 C 精雕三层明度阶梯，输入框保持纯净简约无流光 */
+  --rail-surface: var(--bg-page);
+  --user-bubble-bg: var(--surface-raised);
+  --user-bubble-border: var(--border-200);
+  --pill-shadow: var(--shadow-card);
+  --ai-shadow-pop: var(--shadow-float);
 
-  --text-900: #18181b;
-  --text-700: #3f3f46;
-  --text-500: #52525b;
-  --text-400: #52525b;
-  --muted-fg: #52525b;
+  --text-400: var(--text-500);
+  --muted-fg: var(--text-500);
+  --assistant-primary-fg: var(--btn-primary-fg);
 
-  --primary-700: #18181b;
-  --primary-600: #27272a;
-  --primary-500: #52525b;
-  --primary-100: #efeff2;
-  --primary-50: #f4f4f5;
-  --assistant-primary-fg: #ffffff;
-
-  --warn-surface: #faf6ec;
-  --warn-border: #e5d8b8;
-  --warn-text: #7a5819;
-  --danger-600: #b53e36;
-  --danger-50: #fbf0ef;
-  --danger-200: #f0cecb;
+  --warn-surface: var(--accent-100);
+  --warn-border: var(--border-200);
+  --warn-text: var(--accent-700);
 
   display: flex;
   flex-direction: column;
@@ -1117,38 +1102,6 @@ watch(subjectId, (id) => {
   min-height: 0;
   color: var(--text-900);
   background: var(--bg-surface);
-}
-
-:global(html.dark .assistant-view) {
-  --bg-surface: #171719;
-  --rail-surface: #171719;
-  --surface-sunken: #232328;
-  --user-bubble-bg: #232328;
-  --user-bubble-border: #303038;
-  --border-200: #2f2f36;
-  --border-100: #25252b;
-  --pill-shadow: 0 4px 18px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --ai-shadow-pop: 0 20px 46px -10px rgba(0, 0, 0, 0.72);
-
-  --text-900: #f4f4f5;
-  --text-700: #d4d4d8;
-  --text-500: #a1a1aa;
-  --text-400: #a1a1aa;
-  --muted-fg: #a1a1aa;
-
-  --primary-700: #ffffff;
-  --primary-600: #f4f4f5;
-  --primary-500: #d4d4d8;
-  --primary-100: #2a2a31;
-  --primary-50: #222227;
-  --assistant-primary-fg: #18181b;
-
-  --warn-surface: #242119;
-  --warn-border: #4d4024;
-  --warn-text: #dfbe7b;
-  --danger-600: #ea8880;
-  --danger-50: #341d1b;
-  --danger-200: #522b29;
 }
 
 .assistant-stage {
@@ -1740,8 +1693,8 @@ watch(subjectId, (id) => {
 }
 
 .source-pill.is-selected {
-  border-color: var(--primary-600);
-  background: var(--primary-50);
+  border-color: var(--jade-ring);
+  background: var(--jade-soft);
   color: var(--text-900);
 }
 
@@ -1749,7 +1702,7 @@ watch(subjectId, (id) => {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: var(--primary-700);
+  color: var(--jade-700);
 }
 
 .source-kind {
@@ -1814,7 +1767,8 @@ watch(subjectId, (id) => {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--primary-600);
+  background: var(--jade-600);
+  box-shadow: 0 0 8px var(--jade-glow);
   animation: ai-pulse 1.2s ease-in-out infinite;
 }
 

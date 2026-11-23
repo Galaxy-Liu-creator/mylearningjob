@@ -60,12 +60,12 @@ defineProps<{
   opacity: 0.75;
 }
 
-/* 选中：墨绿渐变胶囊 + 金色英文 */
+/* 选中：方案 C 实体黑/白键帽胶囊 */
 .auth-tab.is-active {
-  background: linear-gradient(135deg, var(--ink-800), var(--primary-600));
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(16, 56, 52, 0.28);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
 }
 
-.auth-tab.is-active .tab-en { color: var(--accent-500); opacity: 1; }
+.auth-tab.is-active .tab-en { color: var(--jade-500); opacity: 1; }
 </style>

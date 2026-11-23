@@ -208,16 +208,11 @@ function link(group: WrongSetGroupVO | RecordSetGroupVO) {
 }
 
 .s-tab.is-on {
-  border-color: #18181b;
-  background: #18181b;
-  color: #ffffff;
+  border-color: var(--primary-600);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
   font-weight: 600;
-}
-
-html.dark .s-tab.is-on {
-  border-color: #f4f4f5;
-  background: #f4f4f5;
-  color: #18181b;
 }
 
 .search-box {

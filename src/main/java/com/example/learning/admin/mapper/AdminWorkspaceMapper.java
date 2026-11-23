@@ -7,6 +7,8 @@ import java.util.List;
 @Mapper
 public interface AdminWorkspaceMapper {
     List<AdminWorkspaceVO.CategoryCount> courseCategoryCounts();
+    List<AdminWorkspaceVO.CourseResource> publishedResources();
+    List<AdminWorkspaceVO.CourseQuestionSet> publishedQuestionSets();
     long pendingImportCount();
     List<AdminWorkspaceVO.RecentImport> recentImports();
 }

@@ -28,6 +28,9 @@ public class Category {
     @Column(name = "parent_id")
     private Long parentId;
 
+    @Column(name = "subject_id")
+    private Long subjectId;
+
     @Column(nullable = false)
     private Integer sort;
 }

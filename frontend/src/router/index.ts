@@ -169,6 +169,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '套题管理' },
       },
       {
+        path: 'import-reviews',
+        name: 'admin-import-reviews',
+        component: () => import('@/views/admin/AdminImportReviewsView.vue'),
+        meta: { title: '导入审核' },
+      },
+      {
         path: 'users',
         name: 'admin-users',
         component: () => import('@/views/admin/AdminUsersView.vue'),

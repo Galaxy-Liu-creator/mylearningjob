@@ -94,10 +94,10 @@ class DocumentImportServiceChunkTest {
         return new QuestionBankExtractionResult(SUBJECT, new java.util.ArrayList<>(List.of(chapter)));
     }
 
-    // ---- 短文本：单次抽取，不分块 ----
+    // ---- 短文本：仍走单次 AI 抽取，但同步落库 document_chunk 消除短文档 RAG 检索盲区 ----
 
     @Test
-    void shortText_singleShot_noChunking() {
+    void shortText_singleShot_persistsChunksWithoutSplittingAiCalls() {
         String text = "短文本题目内容";
         task(ImportType.QUESTION_BANK, text);
         when(aiExtractionService.extractQuestions(text, SUBJECT))
@@ -106,8 +106,9 @@ class DocumentImportServiceChunkTest {
         service.aiExtract(TASK_ID, SUBJECT);
 
         verify(aiExtractionService, times(1)).extractQuestions(text, SUBJECT);
-        verify(chunkRepository, never()).deleteByTaskId(any());
-        verify(chunkRepository, never()).save(any());
+        verify(chunkRepository).deleteByTaskId(TASK_ID);
+        verify(chunkRepository, times(1)).save(argThat(chunk ->
+                TASK_ID.equals(chunk.getTaskId()) && text.equals(chunk.getContent()) && chunk.getChunkIndex() == 0));
     }
 
     // ---- 长文本：分块落库、逐块抽取、按章节合并 ----

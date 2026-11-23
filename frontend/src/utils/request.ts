@@ -62,6 +62,7 @@ export function refreshAccessToken(): Promise<string> {
 
 function redirectToLogin(): void {
   clearAuthStorage()
+  void import('@/utils/authenticatedImageCache').then((m) => m.clearAuthenticatedImageCache())
   if (!window.location.pathname.startsWith('/login')) {
     window.location.href = '/login'
   }

@@ -1,5 +1,89 @@
 # 变更记录
 
+## 2026-11-23 学科 AI 助教 RAG 全文检索补全与学科隔离加固（V14_18）
+
+- ① 用户体验：消除短文档（≤12000 字）无法检索原文、富文本讲义（原理解析 `content_markdown` 与典型例题）及选择题 A/B/C/D 选项无法命中与拼入回答上下文的盲区；助教明确立足当前学科语境并杜绝未过审/驳回/已删资料切片泄露及历史同名/改名导致的串题与失忆。
+- ② 开发体验：新增增量迁移 [V14_18__rag_fulltext_and_isolation.sql](../src/main/resources/db/migration/V14_18__rag_fulltext_and_isolation.sql) 扩展 `learning_resource_block` 富文本全文索引、新增 `question_option` 全文索引、`stored_file.subject_id` 与存量已发布短文档切片回填；重构 [FulltextRetriever.java](../src/main/java/com/example/learning/assistant/retrieve/FulltextRetriever.java) 为轻量化候选检索 + 批量水合 + 关键词开窗摘录，补齐 `CHUNK` 发布态+存活实体双门禁及 `QUESTION` 套题/`category.subject_id`/无歧义历史根分类三层隔离；[DocumentImportService.java](../src/main/java/com/example/learning/document/service/DocumentImportService.java) 统一落库切片，[LearningResourceService.java](../src/main/java/com/example/learning/resource/service/LearningResourceService.java) 与 [QuestionSetService.java](../src/main/java/com/example/learning/questionset/service/QuestionSetService.java) 删除联动清理孤儿切片；[SubjectCatalogService.java](../src/main/java/com/example/learning/subject/service/SubjectCatalogService.java) 改名同步绑定唯一历史根分类；[AssistantService.java](../src/main/java/com/example/learning/assistant/service/AssistantService.java) 改为服务端会话历史并注入学科名，[AssistantAttachmentService.java](../src/main/java/com/example/learning/assistant/service/AssistantAttachmentService.java) 与前端对齐附件 `subjectId` 绑定并显式拒绝跨学科引用。
+- ③ AI Agent 使用体验：新增 [学科AI助教RAG检索与隔离改造记录.md](学科AI助教RAG检索与隔离改造记录.md) 归档设计目录结构、改造对照与验证清单；新增 `FulltextRetrieverTest`、`AssistantAttachmentServiceTest` 与真实 MySQL `FulltextRetrieverIntegrationTest` 并更新 `FlywayMigrationIntegrationTest` 至 `14.18`。
+
+## 2026-11-23 上传页可原位编辑学科/分类输入框与讲义续读书签导向（V14_17）
+
+- ① 用户体验：改造「资料入库」的所属学科与资料分类为标准可编辑文本框 + 下拉选择框（选中或填写已有内容后可直接点击定位光标原位增删改字，无需清空重写；点击右侧下拉箭头随时查看全部已有选项，兼容自由输入新学科/新分类与键盘导航）；讲义阅读台新增未读完讲义的「续读书签导向」，再次打开上次未读完的讲义时顶部优雅呈现上次停留板块与进度百分比，支持「从上次位置继续」（平滑跳转并轻柔高亮定位目标板块）或「从头开始」（重置进度），已读完讲义不再打扰，关闭标签页或切页时通过 `keepalive` 可靠落盘离开位置。
+- ② 开发体验：前端新增通用无依赖可访问组件 [EditableCombobox.vue](../frontend/src/components/EditableCombobox.vue) 接入 [ImportUploadView.vue](../frontend/src/views/import/ImportUploadView.vue)；新增迁移 [V14_17__resource_reading_bookmark.sql](../src/main/resources/db/migration/V14_17__resource_reading_bookmark.sql) 在 `resource_reading_record` 增加 `current_block_sort`、`scroll_ratio`、`completed` 列，并在 `GET /api/resources/{id}`（`ResourceVO.readingBookmark`）与 `POST /api/resources/{id}/read-progress`（`preserveBookmark` 保护机制）打通跨端续读书签闭环；前后端测试（前端 28 套件 175 测、`vue-tsc`、`vite build`、`impeccable detect` `0` 告警；后端续读书签单测与 `bootJar`）全通过，备份生产库后联合上线（标签 `combobm2026112322f0270155320`，Flyway 已升至 `14.17`），公网 Chrome 5 组桌面视口/浅深色实测两项功能均 `0` 报错、`0` 溢出。
+- ③ AI Agent 使用体验：可编辑组合输入框独立封装为 `EditableCombobox.vue`，续读书签契约同步更新至 [API契约.md §4.8](API契约.md)。
+
+## 2026-11-23 学习总览与学习记录纳入讲义阅读统计（V14_16）
+
+- ① 用户体验：阅读讲义自动计入学习数据，不再只统计刷题——打开讲义时自动记录阅读进度（最深板块序号）与有效在屏阅读时长（后台标签页自动暂停不虚增），「学习总览」新增「已读讲义」核心指标卡（累计去重份数、今日份数与累计阅读时长）、「学习活动」图表与每日数据表纳入「阅读讲义」柱状系列、「学习日历」将讲义阅读纳入活跃天数/热力深度/月历 `X讲` 标记/日详情与摘要统计、「连续学习天数」合并答题日期与讲义阅读日期、「最近学习」按时间融合展示讲义阅读（点击直达续读）与答题记录；「学习记录」新增「答题记录 / 讲义阅读」双标签，「个人资料」概览同步补齐「已读讲义」。
+- ② 开发体验：新增增量迁移 [V14_16__resource_reading_records.sql](../src/main/resources/db/migration/V14_16__resource_reading_records.sql)（以 `UNIQUE(user_id, resource_id, study_date)` 数据库级幂等约束防刷新重复计数）；后端新增 `POST /api/resources/{id}/read-progress`（`ResourceReadingService` + `ResourceReadingMapper` 原子 `ON DUPLICATE KEY UPDATE` 并立即失效 `studyStats` 缓存）与 `GET /api/study/resource-reads`，并向后兼容扩展 `StudyStatsVO` 与 `DailyStat`；前后端单测（前端 28 套件 174 测、`vue-tsc`、`vite build`、`impeccable detect` `0` 告警；后端 `ResourceReadingServiceTest`、`StudyServiceTest`、`FlywayMigrationIntegrationTest` 与 `bootJar`）全通过，备份生产库后联合部署上线（标签 `studyreads2026112322f0270121726`，Flyway 已升至 `14.16`），公网 Chrome 覆盖 5 组桌面视口/浅深色 × 3 页面实测 `0` 报错、`0` 溢出。
+- ③ AI Agent 使用体验：同步更新 [API契约.md §4](API契约.md) 明确讲义阅读上报与查询契约及 `StudyStatsVO` 扩展字段。
+
+## 2026-11-23 修复切换页面头像消失/塌陷：受控图片会话缓存、占位锁定与头像高清缩放
+
+- ① 用户体验：彻底解决上传较大头像后每次切换页面重复下载、头像消失且个人资料横幅塌成只剩相机图标的问题；同一会话内切页时头像 0ms 瞬出且零重复下载（讲义配图放大 Lightbox 也同步受益），首次冷加载期间头像区保持 `84×84` / `30×30` 圆形占位不再塌陷；继续允许上传最高 `10 MB` 原图，服务端自动等比缩放为最大边 `512px` 的高清视网膜头像（约 `30–90 KB`），冷刷新也秒开。
+- ② 开发体验：新增会话级按用户隔离的受控图片缓存与并发单飞去重模块 [authenticatedImageCache.ts](../frontend/src/utils/authenticatedImageCache.ts)（带 64 条 LRU 上限，并在 `userStore.clear`、切号与 401 登出跳转时自动释放所有 Blob URL）；升级 [AuthenticatedImage.vue](../frontend/src/components/AuthenticatedImage.vue) 同步命中缓存且冷加载期渲染继承类名的占位元素；锁定 [ProfileSettings.vue](../frontend/src/views/settings/ProfileSettings.vue) `.avatar-wrap` 与 [UserMenu.vue](../frontend/src/components/UserMenu.vue) 尺寸；后端新增 [AvatarImageNormalizer.java](../src/main/java/com/example/learning/file/service/AvatarImageNormalizer.java) 接入 `StoredFileService.uploadAvatar`（严格在魔数校验与 ClamAV 扫描之后执行，含 64 MP 防解压炸弹像素校验、PNG 透明通道保留与损坏图片显式拒绝）；前后端全量测试（前端 27 套件 171 测、`vue-tsc`、`vite build`、`impeccable detect` `0` 告警；后端含 `AvatarImageNormalizerTest` 与 6MB+ 真实 PNG 压测、`bootJar`）通过并联合部署上线（标签 `avatarcache2026112322f0270111629`），公网 Chrome 实测慢网冷加载 `84×84`/`30×30` 零塌陷、连续跨 Layout 切换 3 次路由总下载次数严格为 `1`。
+- ③ AI Agent 使用体验：受控图片缓存与登出清理逻辑收敛于单一工具模块，后续新增任何需要鉴权的缩略图或预览图直接复用 `<AuthenticatedImage>` 即可自动获得去重与缓存能力。
+
+## 2026-11-23 头像上传上限调整至 10MB
+
+- ① 用户体验：个人资料页头像上传大小上限由 `2 MB` 上调至 `10 MB`（同步更新上传按钮提示与超限提醒文案），且后端图片超限提示语改为面向图片的「请压缩或裁剪图片后重试」。
+- ② 开发体验：后端 `application.yml` / `.env.example` 新增 `app.upload.max-avatar-bytes`（`UPLOAD_MAX_AVATAR_BYTES`，默认 `10485760`），`StoredFileService` 新增 `uploadAvatar` 并接入 `UserService.uploadAvatar` 与 `FileController` `scene=avatar`（其余图片入口维持 `5 MB`，魔数校验与 ClamAV 扫描基线不变）；补充前后端边界单测（前端 26 套件 170 测、`vue-tsc`、`vite build`；后端文件上传与安全策略单测、`bootJar`）并通过联合部署上线（标签 `avatar10mb2026112322f0270110110`），公网真实无头 Chrome 实测 8MB 放行、11MB 拦截提示「头像不能超过 10MB」。
+- ③ AI Agent 使用体验：同步更新 [API契约.md](API契约.md) 与 [运行手册.md](运维/运行手册.md) 上传限额说明。
+
+## 2026-11-23 讲义阅读器：大篇幅列举自动表格化渲染与 AI 表格提取强化
+
+- ① 用户体验：讲义阅读页自动将大篇幅并列列举（`≥ 5` 项，如 17 项操作系统产品、11 项国产操作系统）和键值对列表（`≥ 3` 项，如课程考核占比、三类用户接口、单道/多道特点对比）装入带 `1px` 细边框的圆角表格容器，大幅收紧纵向篇幅并提升扫读效率；同时保留普通流程步骤 `<ol>` 与嵌套 `<ul>` 原貌并修复此前被全局样式抹除的圆点/序号、被白名单剥离的 `##` 小节标题、窄表未撑满宽幅以及偶发残留的 `[文档图片 IMG_k ...]` 占位文本，完整适配浅/深色主题。
+- ② 开发体验：新增独立纯函数工具 [readerMarkdown.ts](../frontend/src/utils/readerMarkdown.ts)（先经 DOMPurify 白名单消毒，再在惰性 `<template>` DOM 中完成标题归并、结构化列表转表及原生表格全宽容器包裹，零 XSS 风险），由 [ResourceDetailView.vue](../frontend/src/views/resource/ResourceDetailView.vue) 调用并补充 [资源详情权限.spec.ts](../frontend/src/tests/资源详情权限.spec.ts) 回归测试；同步强化后端 [AiExtractionService.java](../src/main/java/com/example/learning/ai/service/AiExtractionService.java) 提示词，引导后续导入资料在遇到 4 项及以上并列列举/评分占比时直接生成带语义表头的 Markdown 表格；前端 25 套件 169 项单测、`vue-tsc`、`vite build`、`impeccable detect`（`0` 告警）与后端文档/AI 单元测试及 `bootJar` 全通过，前后端联合上线（标签 `readertable2026112322f0270104442`，无新增数据库迁移），公网真实无头 Chrome 5 组桌面视口/浅深色实测 `0` 报错、`0` 溢出。
+- ③ AI Agent 使用体验：讲义 Markdown 消毒与排版增强逻辑收敛至单一纯函数模块，后续若扩展导入预览页渲染或新增排版规则可直接复用和独立单测。
+
+## 2026-11-23 分类管理完善：章节下新增「讲义 / 套题」平滑切换双子分类
+
+- ① 用户体验：修复「分类管理」此前只统计题目而完全不展示已上传讲义的问题；左侧分类目录保持简洁两级（课程 → 章节）并展示真实讲义/套题计数（如 `1 讲义`、`1 套题`）；右侧选中章节时去掉冗余的章节大标题，将底部「下级分类」替换为带 GPU 滑动指示条与淡入过渡的「讲义 / 套题」双子分类视图，每个子分类下直观列出并直接管理对应讲义（查看阅读、重命名、删除）与套题（浏览套题、重命名、删除及可选连带软删题目），切章时智能默认落到有资料的一侧。
+- ② 开发体验：扩展 `AdminWorkspaceMapper.xml`、`AdminWorkspaceVO` 与 `AdminWorkspaceService`，在 `/api/admin/workspace` 中聚合并返回每个课程及章节下的已发布讲义与有效套题列表及 `rootCategoryId`（无新增数据库迁移，仍为 `V14.15`）；`AdminCategoryService.delete` 补齐讲义与已发布套题的删除引用保护（`40900` 显式拦截防孤儿数据）；前后端测试（后端新增 `AdminWorkspaceAndCategoryTest`，前端 25 套件 168 测、`vue-tsc`、`vite build`、`impeccable detect` `0` 告警）全通过并部署上线（标签 `catsubtabs20261123f0c9039cc705`），公网真实 Chrome 5 组桌面视口/暗色模式实测 `0` 溢出、`0` 报错。
+- ③ AI Agent 使用体验：同步更新 [API契约.md §9.4](API契约.md) 与 [ui-craft-principles.md](design/ui-craft-principles.md)。
+
+## 2026-11-23 学习资料 AI 富内容提取与受控插图渲染全栈升级
+
+- ① 用户体验：学习资料入库不再仅浓缩为简短提纲——后端现按真实页码解析 `.pptx / .ppt / .pdf / .docx`，自动过滤母版装饰图、小图标与跨页重复水印后抽取重要插图，AI 同步产出详尽精讲正文（Markdown 段落、对比表格与代码块）、完整关键点、具体示例、典型例题（含解析与答案，严禁凭空编造）及配图图注；导入预览页支持核对/编辑精讲、例题与配图（可改图注或移除配图）；方案 A 讲义阅读页支持安全 Markdown 表格/代码块排版、例题默认折叠解析（先思考再核对）及受控配图画廊（点击放大、`Esc` 关闭、加载失败兜底）。
+- ② 开发体验：新增 `V14_15__rich_resource_blocks_and_assets.sql`（扩展 `learning_resource_block` 3 列并新建 `document_import_asset` / `learning_resource_asset` 关联表）；`StoredFileService.storeDerivedImage` 复用魔数校验与 ClamAV 扫描；`FileAccessAuthorizer` 严格隔离预览草稿图（仅 owner/审核员/管理员）与已发布讲义配图（任意已登录用户，匿名 401）；`FileReferenceChecker` 防止清理器误删讲义配图；预览保存与发布双重校验 `stored_file_id` 归属防跨任务伪造；后端 10 类测试（含真实 PPTX/PDF/DOCX 抽图测试）、前端 24 套件 167 测、`vue-tsc`、`vite build` 与 `impeccable detect`（`0` 告警）全通过，并完成生产库备份与前后端联合上线（标签 `richresource20261123f4954bda7972`）。
+- ③ AI Agent 使用体验：同步 [API 契约 §9.3](API契约.md) 明确富内容 Schema、资产归属校验与鉴权边界，兼容历史纯提纲讲义数据零回归。
+
+## 2026-11-22 讲义阅读界面重构上线（方案 A：精排长卷 + 右侧常驻目录）
+
+- ① 用户体验：重设计课程讲义详情页 [ResourceDetailView.vue](../frontend/src/views/resource/ResourceDetailView.vue)，将原先多个横跨全屏的割裂大白盒替换为连续单张 `760px` 精排纸面长卷 + 右侧 `248px` 吸顶目录（含实时滚动高亮、关键词筛选、直达 AI 助教）与顶部常驻半透明阅读栏（含 `2px` 翡翠阅读进度线、「只看关键点」速览、全部收起/展开及原编辑/原文件下载能力）；内联代码（如 `fopen()`、`GRUB`）与冒号引导词自动分层排版，完整适配方案 C 日/夜主题。
+- ② 开发体验：[SubjectDetailView.vue](../frontend/src/views/subject/SubjectDetailView.vue) 为 `subject-resource-detail` 启用全高无外框容器 `.course-main-flush`（保留 `220px` 展开课程侧栏），避免双滚动条与旧白盒样式劫持；富文本高亮采用纯分段渲染（零 `v-html` XSS 风险）；补齐单测后 24 套件 166 项测试、`vue-tsc`、`vite build` 与 `impeccable detect`（`0` 告警）全通过；仅热更新前端容器部署至公网（标签 `readerredesign2026112222f0fd6a6ddf`），公网真实 Chrome 5 组桌面视口/日夜实测 `0` 溢出、`0` 报错。
+- ③ AI Agent 使用体验：保留三方向设计稿 [resource-reader-redesign-drafts.html](design/resource-reader-redesign-drafts.html) 并追记至 [ui-craft-principles.md](design/ui-craft-principles.md)「实战演进记录」。
+
+## 2026-11-22 补正：排除 dom4j 传递的 pull-parser/xpp3 修复 PPTX/DOCX 解析失败
+
+- ① 用户体验：修复 `.pptx`/`.docx` 文档在后台解析（`PARSE`）阶段因 `pull-parser-2` 劫持 `SAXParserFactory` 抛出 `lexical-handler` 不支持导致的解析失败。
+- ② 开发体验：在 [build.gradle](../build.gradle) 排除 `com.aliyun:dypnsapi20170525` 经 `dom4j:2.0.3` 间接引入的 `pull-parser` 与 `xpp3`，补充真实 PPTX/DOCX 解析单测 `DocumentParserServiceOoxmlTest` 并通过构建；仅更新后端上线（标签 `ooxmlparse20261122b1a02eb56a67`），5 容器全部 `healthy`，后端启动日志已实现 `0` 条 SAX/pull-parser 告警。
+- ③ AI Agent 使用体验：在依赖声明注释与单测中固化约束，避免后续依赖升级再次引入旧 SAX SPI 实现。
+
+## 2026-11-22 修复 PPTX/DOCX 落库截断误报并支持上传历史原地重试与删除
+
+- ① 用户体验：修复 `.pptx`/`.docx` 上传因 `document_import_task.file_type` 列宽不足（`VARCHAR(50)`）触发 1406 截断并被误报为「该文件已创建导入任务」的问题；「上传历史」页失败任务点击「重新上传」改为就地重试并直接在当前记录行展示上传/处理进度（不跳回上传资料页，本会话内有文件缓存免重选、刷新后就地弹出文件选择器）；所有上传记录均新增「删除」按钮（删除历史记录不影响已发布题库与学习资源）。
+- ② 开发体验：新增迁移 `V14_14__widen_import_task_file_type.sql` 扩宽 `file_type` 至 `VARCHAR(150)`；修正 `DocumentImportService.createTask` 不再把 SQLState `22001` 数据截断误判为重复任务冲突；新增 `POST /api/import-uploads/{id}/retry` 与 `DELETE /api/import-uploads/{id}` 接口及并发安全条件 SQL；前后端单测（前端 24 套件 165 项、后端 36 项）与联合部署上线（标签 `uploadretry20261122f43b53d8463e`）均通过，真实 Chrome 覆盖 5 组桌面视口/暗色模式实测 0 溢出、0 报错。
+- ③ AI Agent 使用体验：同步 [API 契约](API契约.md) 新增重试/删除契约与 `V14_14` 升级记录，服务器数据库备份留存至 `before-v14-14-uploadretry20261122f43b53d8463e.sql.gz`。
+
+## 2026-11-22 补正：拆分 ClamAV 扫描读超时避免大文档/PPTX 超时误报
+
+- ① 用户体验：修复上传 2 MB+ PPTX 等压缩类文档在 4 GB 服务器 Swap 换入场景下触发 `5s` 读超时、误报「文件安全扫描暂时不可用」的问题。
+- ② 开发体验：`ClamAvMalwareScanner` 拆分连接/探活超时（`app.upload.clamav.timeout`，默认 `5000 ms`）与 `zINSTREAM` 扫描读超时（`app.upload.clamav.scan-timeout` / `CLAMAV_SCAN_TIMEOUT`，默认 `60000 ms`），补充慢扫描单测并通过本地构建测试；仅更新后端部署上线（标签 `clamavtimeout20261122a7e8edf87bb7`），5 容器全部 `healthy`，线上 2.45 MB 多文件 ZIP 实测 `3.982s` 返回 `stream: OK`。
+- ③ AI Agent 使用体验：异常日志补齐当前 `timeout` 配置毫秒数便于后续排障。
+
+## 2026-11-22 资料入库学科/分类新建与导入审核全栈对齐上线
+
+- ① 用户体验：资料入库页「所属学科」支持直接输入新名称（管理员自动创建/复用启用学科，普通用户提交待审申请）；选已有学科时「资料分类」按 `GET /api/categories?subjectId=` 联动过滤，选新学科或无既有分类时自动切为直接输入框，避免空下拉框丢失输入；上传历史与导入预览展示待审学科、新分类名称与驳回原因，支持原上传者调整归属重提与管理员在预览页或管理后台「导入审核」页审批/驳回。
+- ② 开发体验：移除 `importUploads` Store 上传前预调 `POST /api/categories` 的旧逻辑，通过 `resolveImportTarget` 统一规范 `subjectId/newSubjectName` 与 `categoryId/newCategoryName` 互斥边界；工作区未上线的 `V14_11` 迁移重编号为 `V14_13` 并在 `V14_12` 之后平滑升级；前端 24 套件 162 项单测、`vue-tsc`、`vite build` 与后端 12 类离线单测及 `bootJar` 通过；真实 Chrome 实测公网 `https://150.158.179.219` 多桌面视口（1024×768 / 1280×680 / 1440×900 日夜 / 1920×1080）均 0 溢出、0 报错。
+- ③ AI Agent 使用体验：同步 [API 契约](API契约.md) 迁移版本号（`V14.13`）与前端接入状态，并留存 [上线回执](运维/导入学科创建与审核对齐上线回执.json) 与生产库升级前备份记录。
+
+## 2026-11-21 学科创建与导入审核后端
+
+- ① 用户体验：管理员可直接创建学科；用户上传新名称先形成申请，管理员通过并发布或带原因驳回，原上传者保留文件和预览重新提交。
+- ② 开发体验：新增审核接口、V14.11 申请/分类 ID 关联迁移、名称行锁与上传请求指纹；原正式学科上传字段保持兼容。115 项后端定向测试、真实 MySQL/Redis/Flyway 验证及 JAR 构建通过；补齐默认测试端口的隔离依赖后，Stop 门禁原 Gradle 局部测试复跑通过。
+- ③ AI Agent 使用体验：同步 [API 契约](API契约.md)、统一与第二阶段方案；[本轮验证](代码审查/2026-11-21-学科创建与导入审核后端局部验证/验证记录.md) 明确接口、迁移、测试与兼容边界。本轮仅后端，前端与部署留待接入。
+
 ## 2026-11-05 注册页自然布局
 
 - 移除固定撑高与分散排列，改为正常字段间距；密码前置，手机号及滑块置于其后，创建按钮自然下移。

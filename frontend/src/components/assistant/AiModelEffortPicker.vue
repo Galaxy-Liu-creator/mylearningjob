@@ -331,38 +331,28 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .ai-picker-wrap {
-  --picker-card-fill: var(--workspace-card-fill, var(--bg-surface));
-  --picker-card-border: var(--workspace-card-border, var(--border-200));
-  --picker-shadow: 0 14px 36px -12px rgba(15, 23, 21, 0.16), 0 2px 6px rgba(15, 23, 21, 0.06);
-  --muted-fg: #6b7271;
-  --slider-track: #e6e8e8;
+  --picker-card-fill: var(--bg-surface);
+  --picker-card-border: var(--border-200);
+  --picker-shadow: var(--shadow-float);
+  --muted-fg: var(--text-500);
+  --slider-track: var(--surface-sunken);
   --notch-passed-bg: rgba(255, 255, 255, 0.85);
   --notch-passed-opacity: 0.9;
-  --proto-openai-bg: #f1f6f4;
-  --proto-openai-fg: #19685f;
-  --proto-anthropic-bg: #f7f3eb;
-  --proto-anthropic-fg: #7a5819;
-  --warn-surface: #faf6ec;
-  --warn-border: #e5d8b8;
-  --warn-text: #7a5819;
+  --proto-openai-bg: var(--jade-soft);
+  --proto-openai-fg: var(--jade-700);
+  --proto-anthropic-bg: var(--surface-raised);
+  --proto-anthropic-fg: var(--text-700);
+  --warn-surface: var(--accent-100);
+  --warn-border: var(--border-200);
+  --warn-text: var(--accent-700);
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
 :global(html.dark .ai-picker-wrap) {
-  --muted-fg: #8b9391;
-  --picker-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.72);
-  --slider-track: #262b2a;
-  --notch-passed-bg: #0a1412;
-  --notch-passed-opacity: 0.72;
-  --proto-openai-bg: #172724;
-  --proto-openai-fg: #6fd3c1;
-  --proto-anthropic-bg: #292319;
-  --proto-anthropic-fg: #e2c283;
-  --warn-surface: #242119;
-  --warn-border: #4d4024;
-  --warn-text: #dfbe7b;
+  --notch-passed-bg: #09090B;
+  --notch-passed-opacity: 0.78;
 }
 
 .unified-pill-trigger {
@@ -580,7 +570,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #ffffff;
   border: 2px solid var(--primary-600);
-  box-shadow: 0 2px 6px rgba(11, 36, 34, 0.22);
+  box-shadow: 0 2px 6px rgba(9, 9, 11, 0.24);
   transform: translateX(-50%);
   transition: left 220ms cubic-bezier(.22, 1, .36, 1), transform 140ms ease;
   pointer-events: none;

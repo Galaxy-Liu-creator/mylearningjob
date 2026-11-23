@@ -14,10 +14,14 @@ public class ImportUpload {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(name="owner_user_id", nullable=false) private Long ownerUserId;
     @Column(name="request_id", nullable=false, length=64) private String requestId;
+    @Column(name="request_fingerprint", length=64) private String requestFingerprint;
     @Column(name="file_name", nullable=false, length=255) private String fileName;
     @Column(name="size_bytes", nullable=false) private long sizeBytes;
     @Enumerated(EnumType.STRING) @Column(name="import_type", nullable=false, length=30) private ImportType importType;
     @Column(name="subject_id") private Long subjectId;
+    @Column(name="subject_application_id") private Long subjectApplicationId;
+    @Column(name="requested_subject_name", length=50) private String requestedSubjectName;
+    @Column(name="requested_category_name", length=50) private String requestedCategoryName;
     @Column(name="category_id") private Long categoryId;
     @Column(name="task_id") private Long taskId;
     @Enumerated(EnumType.STRING) @Column(nullable=false, length=20) private Status status;

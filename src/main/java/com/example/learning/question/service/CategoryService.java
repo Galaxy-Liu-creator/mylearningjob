@@ -56,4 +56,17 @@ public class CategoryService {
         }
         return roots;
     }
+
+    /** Retain only this subject's categories and the ancestors needed to render the tree. */
+    public List<CategoryVO> filteredTree(java.util.Set<Long> ids) {
+        List<CategoryVO> result = new ArrayList<>();
+        for (CategoryVO root : tree()) {
+            var children = root.children().stream().filter(child -> ids.contains(child.id())).toList();
+            if (!ids.contains(root.id()) && children.isEmpty()) continue;
+            long direct = ids.contains(root.id()) ? root.questionCount() - root.children().stream().mapToLong(CategoryVO::questionCount).sum() : 0;
+            result.add(new CategoryVO(root.id(), root.name(), root.parentId(), root.sort(),
+                    direct + children.stream().mapToLong(CategoryVO::questionCount).sum(), children));
+        }
+        return result;
+    }
 }

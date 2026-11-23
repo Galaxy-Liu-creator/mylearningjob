@@ -27,6 +27,12 @@ public record ImportTaskVO(
         boolean legacyFrozen,
         LocalDateTime publishedAt,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        Long subjectApplicationId,
+        String subjectName,
+        String subjectReviewStatus,
+        String requestedCategoryName,
+        String reviewReason,
+        boolean canResubmit
 ) {
 }

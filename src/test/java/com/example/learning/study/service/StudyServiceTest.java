@@ -13,6 +13,12 @@ import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.study.dto.WrongQuestionItemVO;
 import com.example.learning.study.entity.UserFavorite;
 import com.example.learning.study.entity.WrongQuestion;
+import com.example.learning.study.dto.DailyResourceCountDTO;
+import com.example.learning.study.dto.ResourceReadSummaryVO;
+import com.example.learning.study.dto.ResourceReadTotalsDTO;
+import com.example.learning.study.dto.StudyStatsVO;
+import com.example.learning.study.dto.StudyTotalsDTO;
+import com.example.learning.study.mapper.ResourceReadingMapper;
 import com.example.learning.study.mapper.StudySetMapper;
 import com.example.learning.study.mapper.StudyStatsMapper;
 import com.example.learning.study.repository.UserFavoriteRepository;
@@ -75,13 +81,16 @@ class StudyServiceTest {
     @Mock
     private SubjectService subjectService;
 
+    @Mock
+    private ResourceReadingMapper resourceReadingMapper;
+
     private StudyService studyService;
 
     @BeforeEach
     void setUp() {
         studyService = new StudyService(favoriteRepository, wrongQuestionRepository,
                 answerRecordRepository, questionRepository, categoryRepository,
-                studyStatsMapper, studySetMapper, taskRepository, subjectService);
+                studyStatsMapper, studySetMapper, taskRepository, subjectService, resourceReadingMapper);
     }
 
     private Question question(Long id, Integer status) {
@@ -244,5 +253,55 @@ class StudyServiceTest {
         studyService.removeWrongQuestion(USER_ID, QUESTION_ID);
 
         verify(wrongQuestionRepository).deleteByUserIdAndQuestionId(USER_ID, QUESTION_ID);
+    }
+
+    // ===== 统计：纳入讲义阅读 =====
+
+    @Test
+    void stats_mergesLectureReadsIntoTotalsStreakAndDailySeries() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate yesterday = today.minusDays(1);
+
+        when(studyStatsMapper.selectTotals(eq(USER_ID), any())).thenReturn(new StudyTotalsDTO(2L, 2L, 0L));
+        when(studyStatsMapper.selectAnswerDates(eq(USER_ID), any())).thenReturn(List.of(yesterday));
+        when(studyStatsMapper.selectDailyStats(eq(USER_ID), any()))
+                .thenReturn(List.of(new StudyStatsVO.DailyStat(yesterday, 2L, 2L)));
+
+        when(resourceReadingMapper.selectTotals(USER_ID, today))
+                .thenReturn(new ResourceReadTotalsDTO(3L, 1L, 420L));
+        when(resourceReadingMapper.selectReadDates(eq(USER_ID), any()))
+                .thenReturn(List.of(today));
+        when(resourceReadingMapper.selectDailyCounts(eq(USER_ID), any()))
+                .thenReturn(List.of(new DailyResourceCountDTO(today, 1L)));
+
+        when(favoriteRepository.countByUserId(USER_ID)).thenReturn(0L);
+        when(wrongQuestionRepository.countByUserIdAndResolved(USER_ID, 0)).thenReturn(0L);
+
+        StudyStatsVO stats = studyService.stats(USER_ID);
+
+        assertEquals(2L, stats.totalAnswered());
+        assertEquals(3L, stats.totalResourcesRead());
+        assertEquals(1L, stats.todayResourcesRead());
+        assertEquals(420L, stats.totalReadSeconds());
+        // 昨天刷题 + 今天读讲义 -> 连续学习 2 天
+        assertEquals(2, stats.streakDays());
+        StudyStatsVO.DailyStat todayStat = stats.daily().get(stats.daily().size() - 1);
+        assertEquals(today, todayStat.date());
+        assertEquals(0L, todayStat.count());
+        assertEquals(1L, todayStat.resourceCount());
+    }
+
+    @Test
+    void resourceReads_returnsPagedLectureSummaries() {
+        when(resourceReadingMapper.countDistinctResources(USER_ID, 5L)).thenReturn(1L);
+        ResourceReadSummaryVO summary = new ResourceReadSummaryVO(
+                2L, 5L, "操作系统", "第一章 操作系统概述", 180L, 2L, 10, 25, java.time.LocalDateTime.now());
+        when(resourceReadingMapper.selectReadSummaries(USER_ID, 5L, 0, 10)).thenReturn(List.of(summary));
+
+        PageResult<ResourceReadSummaryVO> page = studyService.resourceReads(USER_ID, 1, 10, 5L);
+
+        assertEquals(1L, page.total());
+        assertEquals("第一章 操作系统概述", page.records().get(0).title());
+        assertEquals(10, page.records().get(0).maxBlockSort());
     }
 }

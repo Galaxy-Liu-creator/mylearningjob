@@ -34,8 +34,8 @@ async function onAvatarChange(event: Event) {
     ElMessage.warning('仅支持 jpg / png / webp 格式')
     return
   }
-  if (file.size > 2 * 1024 * 1024) {
-    ElMessage.warning('头像不能超过 2MB')
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.warning('头像不能超过 10MB')
     return
   }
   avatarUploading.value = true
@@ -66,6 +66,7 @@ const joinedDays = computed(() => {
 const roleName = computed(() => user.value?.role === 'ROLE_ADMIN' ? '管理员' : '学员')
 const learningMetrics = computed(() => stats.value ? [
   { value: stats.value.totalAnswered, label: '累计答题', unit: '题' },
+  { value: stats.value.totalResourcesRead ?? 0, label: '已读讲义', unit: '份' },
   { value: stats.value.accuracy, label: '答题正确率', unit: '%' },
   { value: stats.value.streakDays, label: '连续学习', unit: '天' },
   { value: stats.value.favoriteCount, label: '收藏题目', unit: '题' },
@@ -121,7 +122,7 @@ onMounted(loadStats)
         <div class="avatar-wrap">
           <AuthenticatedImage v-if="user?.avatar && !avatarLoadFailed" :src="user.avatar" alt="当前头像" class="avatar-img" @error="avatarLoadFailed = true" />
           <span v-else class="avatar-fallback" aria-hidden="true"><UserRound :size="36" :stroke-width="1.5" /></span>
-          <button type="button" class="avatar-edit" :aria-label="avatarUploading ? '头像上传中' : '更换头像'" :disabled="avatarUploading" title="JPG / PNG / WebP，最大 2 MB" @click="pickAvatar"><LoaderCircle v-if="avatarUploading" :size="15" class="is-spinning" aria-hidden="true" /><Camera v-else :size="15" aria-hidden="true" /></button>
+          <button type="button" class="avatar-edit" :aria-label="avatarUploading ? '头像上传中' : '更换头像'" :disabled="avatarUploading" title="JPG / PNG / WebP，最大 10 MB" @click="pickAvatar"><LoaderCircle v-if="avatarUploading" :size="15" class="is-spinning" aria-hidden="true" /><Camera v-else :size="15" aria-hidden="true" /></button>
           <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" tabindex="-1" aria-label="上传头像文件" @change="onAvatarChange" />
         </div>
         <div class="identity-copy"><h1 class="font-display">{{ userStore.displayName }}</h1><p class="identity-username">@{{ user?.username || '—' }}</p></div>
@@ -155,13 +156,13 @@ onMounted(loadStats)
 <style scoped>
 .profile-page { padding: 24px clamp(24px, 2.7vw, 48px) 40px; max-width: 1480px; margin-inline: auto; }
 .identity-banner { overflow: hidden; border: 1px solid var(--border-200); border-radius: 10px; background: var(--bg-surface); }
-.identity-person { display: flex; align-items: center; gap: 24px; min-height: 178px; padding: 32px; background: linear-gradient(90deg, #e8f0eecc, #edf4f033), url('/profile-art/mountains.png') center 46% / cover; }
-:global(html.dark .identity-person) { background-image: linear-gradient(90deg, #0b1917c9, #0b19174d), url('/profile-art/mountains.png'); }
-.avatar-wrap { position: relative; flex-shrink: 0; }
-.avatar-img, .avatar-fallback { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--bg-surface); }
+.identity-person { display: flex; align-items: center; gap: 24px; min-height: 178px; padding: 32px; background: linear-gradient(90deg, rgba(248, 248, 250, 0.88), rgba(244, 244, 246, 0.36)), url('/profile-art/mountains.png') center 46% / cover; }
+:global(html.dark .identity-person) { background-image: linear-gradient(90deg, rgba(9, 9, 11, 0.84), rgba(14, 14, 17, 0.44)), url('/profile-art/mountains.png'); }
+.avatar-wrap { position: relative; width: 84px; height: 84px; flex-shrink: 0; }
+.avatar-img, .avatar-fallback { display: block; width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--bg-surface); }
 .avatar-img { object-fit: cover; }
 .avatar-fallback { display: grid; place-items: center; color: var(--text-500); background: var(--bg-surface); }
-.avatar-edit { position: absolute; bottom: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--bg-surface); border-radius: 50%; color: #fff; background: #19685f; }
+.avatar-edit { position: absolute; bottom: 0; right: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--bg-surface); border-radius: 50%; color: var(--btn-primary-fg); background: var(--btn-primary-bg); box-shadow: var(--btn-primary-shadow); }
 .avatar-edit:disabled { opacity: .6; cursor: wait; }
 .identity-copy { min-width: 0; }
 .identity-copy h1 { font-size: 28px; overflow-wrap: anywhere; }
@@ -170,7 +171,7 @@ onMounted(loadStats)
 :global(html.dark .identity-copy h1) { color: #fff; }
 :global(html.dark .identity-username) { color: #e7f0ed; }
 .learning-rail { padding: 22px 12px; }
-.identity-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.identity-metrics { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .learning-metric { display: flex; flex-direction: column-reverse; gap: 6px; min-width: 0; text-align: center; padding-inline: 10px; border-left: 1px solid var(--border-200); }
 .learning-metric:first-child { border: 0; }
 .learning-metric dt { color: var(--text-700); font-size: 12px; }

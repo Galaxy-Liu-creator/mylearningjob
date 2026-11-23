@@ -9,6 +9,7 @@ import com.example.learning.security.SecurityUtils;
 import com.example.learning.study.dto.AnswerRecordItemVO;
 import com.example.learning.study.dto.FavoriteItemVO;
 import com.example.learning.study.dto.RecordSetGroupVO;
+import com.example.learning.study.dto.ResourceReadSummaryVO;
 import com.example.learning.study.dto.StudyStatsVO;
 import com.example.learning.study.dto.WrongQuestionItemVO;
 import com.example.learning.study.dto.WrongSetGroupVO;
@@ -102,6 +103,15 @@ public class StudyController {
     public Result<List<RecordSetGroupVO>> recordSets(
             @RequestParam(required = false) Long subjectId) {
         return Result.ok(studyService.recordSets(SecurityUtils.currentUserId(), subjectId));
+    }
+
+    /** 4.6c 讲义阅读学习记录（按讲义汇总分页） */
+    @GetMapping("/resource-reads")
+    public Result<PageResult<ResourceReadSummaryVO>> resourceReads(
+            @Valid @ModelAttribute PageQuery pageQuery,
+            @RequestParam(required = false) Long subjectId) {
+        return Result.ok(studyService.resourceReads(
+                SecurityUtils.currentUserId(), pageQuery.getPage(), pageQuery.getSize(), subjectId));
     }
 
     /** 4.7 个人统计 */

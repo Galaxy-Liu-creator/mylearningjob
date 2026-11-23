@@ -21,6 +21,13 @@ public class ImportUploadController {
     @PostMapping("/{id}/interrupted") public Result<ImportUploadVO> interrupted(@PathVariable Long id) {
         return Result.ok(service.interrupted(id,SecurityUtils.currentUserId()));
     }
+    @PostMapping("/{id}/retry") public Result<ImportUploadVO> retry(@PathVariable Long id,@Valid @RequestBody(required=false) RetryImportUploadRequest request) {
+        return Result.ok(service.retry(id,SecurityUtils.currentUserId(),request));
+    }
+    @DeleteMapping("/{id}") public Result<Void> delete(@PathVariable Long id) {
+        service.delete(id,SecurityUtils.currentUserId());
+        return Result.ok(null);
+    }
     @GetMapping("/{id}") public Result<ImportUploadVO> detail(@PathVariable Long id) {
         return Result.ok(service.detail(id,SecurityUtils.currentUserId()));
     }

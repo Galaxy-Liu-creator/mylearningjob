@@ -20,12 +20,29 @@ function back() { if(window.history.length>1)router.back();else home() }
   </component>
 </template>
 <style scoped>
-.recovery-shell { min-height:100svh; color:var(--text-700); background:var(--bg-surface); }
-.recovery-content { width:100%; max-width:760px; margin:0 auto; padding:56px 24px; }
-.recovery-code { margin:0 0 16px; color:var(--text-700); font-size:18px; font-variant-numeric:tabular-nums; }
-h1 { margin:0 0 16px; font-size:28px; line-height:1.5; font-weight:600; color:var(--text-900); }
-.recovery-message { margin:0; font-size:15px; line-height:1.9; color:var(--text-700); }
-.recovery-content :is(button,a):focus-visible { outline:2px solid var(--primary-600); outline-offset:4px; }
-.recovery-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
-@media(max-height:650px) { .recovery-content { padding-top:28px; } }
+.recovery-shell { min-height: 100svh; color: var(--text-700); background: var(--bg-page); }
+.recovery-content {
+  width: min(100%, 600px);
+  margin: 64px auto;
+  padding: 40px 42px;
+  border: 1px solid var(--border-200);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+.recovery-code {
+  display: inline-block;
+  margin: 0 0 18px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--jade-600);
+  color: var(--text-900);
+  font: 800 42px/1 var(--font-mono);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+h1 { margin: 0 0 12px; font-family: var(--font-display); font-size: 24px; line-height: 1.4; font-weight: 700; color: var(--text-900); }
+.recovery-message { margin: 0; font-size: 14.5px; line-height: 1.85; color: var(--text-500); }
+.recovery-content :is(button, a):focus-visible { outline: 2px solid var(--primary-600); outline-offset: 4px; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+@media (max-height: 650px) { .recovery-content { margin-top: 28px; padding: 28px 32px; } }
 </style>

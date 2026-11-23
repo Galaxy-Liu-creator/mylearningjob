@@ -3,12 +3,20 @@ import { computed, ref, watch } from 'vue'
 import type { TreeInstance } from 'element-plus'
 import { ChevronRight, Folder, FolderOpen } from 'lucide-vue-next'
 
-interface DirectoryNode { key: string; name: string; questionCount: number; children: DirectoryNode[] }
+interface DirectoryNode {
+  key: string
+  name: string
+  searchText?: string
+  children: DirectoryNode[]
+}
 const props = defineProps<{ nodes: DirectoryNode[]; currentKey: string | null; query: string; label: string }>()
 const emit = defineEmits<{ select: [key: string] }>()
 const tree = ref<TreeInstance>()
 const query = computed(() => props.query.trim().toLocaleLowerCase())
-const matches = (value: string, node: DirectoryNode) => !value || node.name.toLocaleLowerCase().includes(value)
+const matches = (value: string, node: DirectoryNode) =>
+  !value ||
+  node.name.toLocaleLowerCase().includes(value) ||
+  (node.searchText?.toLocaleLowerCase().includes(value) ?? false)
 const hasMatches = computed(() => {
   const any = (nodes: DirectoryNode[]): boolean => nodes.some(node => matches(query.value, node) || any(node.children))
   return any(props.nodes)
@@ -42,7 +50,7 @@ function keyboard(event: KeyboardEvent) {
 </script>
 <template>
   <el-tree v-if="nodes.length" v-show="hasMatches" ref="tree" class="category-folder-tree" :data="nodes" node-key="key" :props="{ label: 'name', children: 'children' }" :icon="ChevronRight" :indent="22" default-expand-all highlight-current :current-node-key="currentKey ?? undefined" :expand-on-click-node="false" :filter-node-method="matches" :aria-label="label" @node-click="choose" @keydown.capture="keyboard">
-    <template #default="{ node, data }"><span class="category-folder-node" :class="{ 'is-selected': currentKey === data.key }"><component :is="currentKey === data.key || (node.expanded && !node.isLeaf) ? FolderOpen : Folder" :size="17" :stroke-width="1.7" class="category-folder-icon" aria-hidden="true" /><span class="category-node-name">{{ data.name }}</span><small class="category-node-count">{{ data.questionCount }}</small></span></template>
+    <template #default="{ node, data }"><span class="category-folder-node" :class="{ 'is-selected': currentKey === data.key }"><component :is="currentKey === data.key || (node.expanded && !node.isLeaf) ? FolderOpen : Folder" :size="17" :stroke-width="1.7" class="category-folder-icon" aria-hidden="true" /><span class="category-node-name">{{ data.name }}</span></span></template>
   </el-tree>
   <p v-if="!nodes.length || !hasMatches" class="category-directory-empty" role="status">{{ query ? '未找到匹配分类' : '暂无分类' }}</p>
 </template>
@@ -51,8 +59,7 @@ function keyboard(event: KeyboardEvent) {
 .category-folder-node { display:flex; align-items:center; gap:9px; min-width:0; flex:1; padding-right:10px; font-size:13px; }
 .category-folder-icon { flex-shrink:0; color:var(--text-500);  }
 .category-node-name { min-width:0; overflow-wrap:anywhere; white-space:normal; line-height:1.5; }
-.category-node-count { flex-shrink:0; margin-left:auto; color:var(--text-500); font-size:12px; font-variant-numeric:tabular-nums; }
-.category-folder-node.is-selected, .category-folder-node.is-selected :is(.category-folder-icon,.category-node-count) { color:var(--primary-700); }
+.category-folder-node.is-selected, .category-folder-node.is-selected .category-folder-icon { color:var(--primary-700); }
 .category-folder-node.is-selected { font-weight:600; }
 .category-folder-tree :deep(.el-tree-node__content) { min-height:38px; height:auto; padding-block:7px; border-radius:6px; }
 .category-folder-tree :deep(.el-tree-node__expand-icon) { padding:5px; flex-shrink:0; color:var(--text-500); }

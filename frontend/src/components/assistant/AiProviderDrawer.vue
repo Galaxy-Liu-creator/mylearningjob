@@ -674,36 +674,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 <style scoped>
 .provider-drawer-backdrop {
   --drawer-surface: var(--bg-surface);
-  --drawer-sunken: var(--surface-sunken);
+  --drawer-sunken: var(--surface-raised);
   --drawer-border: var(--border-200);
-  --muted-fg: #546c67;
-  --btn-primary-fg: #ffffff;
-  --proto-openai-bg: #eaf5f0;
-  --proto-openai-fg: #1c5e44;
-  --proto-anthropic-bg: #f7efe2;
-  --proto-anthropic-fg: #845916;
-  --switch-off-bg: #cdd8d4;
+  --muted-fg: var(--text-500);
+  --proto-openai-bg: var(--jade-soft);
+  --proto-openai-fg: var(--jade-700);
+  --proto-anthropic-bg: var(--surface-raised);
+  --proto-anthropic-fg: var(--text-700);
+  --switch-off-bg: #D4D4D8;
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(11, 36, 34, 0.34);
-  backdrop-filter: blur(2px);
+  background: rgba(9, 9, 11, 0.44);
+  backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
 }
 
 :global(html.dark .provider-drawer-backdrop) {
-  --drawer-surface: #152825;
-  --drawer-sunken: #1c342f;
-  --drawer-border: #26433d;
-  --muted-fg: #9ab1aa;
-  --btn-primary-fg: var(--ink-900);
-  --proto-openai-bg: #143b2e;
-  --proto-openai-fg: #7be0b7;
-  --proto-anthropic-bg: #3b2d19;
-  --proto-anthropic-fg: #eac27b;
-  --switch-off-bg: #26433d;
-  background: rgba(2, 10, 8, 0.56);
+  --switch-off-bg: #3A3A44;
+  background: rgba(0, 0, 0, 0.64);
 }
 
 .provider-drawer {
@@ -711,7 +701,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   height: 100%;
   background: var(--drawer-surface);
   border-left: 1px solid var(--drawer-border);
-  box-shadow: -16px 0 40px -12px rgba(11, 36, 34, 0.2);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   outline: none;
@@ -856,7 +846,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   background: var(--drawer-surface);
   color: var(--primary-700);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(11, 36, 34, 0.08);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.1);
 }
 
 .btn-primary {
@@ -1238,7 +1228,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   background: var(--drawer-surface);
   color: var(--primary-700);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(11, 36, 34, 0.08);
+  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.1);
 }
 
 .endpoint-preview {

@@ -27,7 +27,7 @@ const route = useRoute()
 .el-dialog {
   --el-color-primary: var(--primary-600);
   --el-color-primary-light-3: var(--primary-500);
-  --el-color-primary-light-5: #7FB3AB;
+  --el-color-primary-light-5: #71717A;
   --el-color-primary-light-7: var(--primary-100);
   --el-color-primary-light-8: var(--primary-100);
   --el-color-primary-light-9: var(--primary-50);

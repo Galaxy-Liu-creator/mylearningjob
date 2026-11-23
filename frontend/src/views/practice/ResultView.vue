@@ -155,7 +155,7 @@ onMounted(() => {
 .answer-distribution h2 { font-size: 16px; font-weight: 650; margin: 0 0 20px; color: var(--text-900); }
 .answer-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
 .answer-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border: 1px solid var(--border-200); border-radius: 6px; font-size: 14px; color: var(--text-700); font-variant-numeric: tabular-nums; }
-.answer-chip.is-correct { background: var(--primary-50); color: var(--primary-700); border-color: var(--primary-100); }
+.answer-chip.is-correct { background: var(--success-50); color: var(--success-600); border-color: var(--jade-ring); }
 .answer-chip.is-wrong { background: var(--danger-50); color: var(--text-900); border-color: var(--danger-200); }
 .answer-chip.is-wrong svg { color: var(--danger-600); }
 :global(html.dark .result-page .app-btn.is-primary) { color: var(--ink-900); }

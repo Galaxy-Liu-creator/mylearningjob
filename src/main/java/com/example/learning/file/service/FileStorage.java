@@ -28,6 +28,11 @@ public interface FileStorage {
     /** 使用服务端生成的对象键保存文件；对象键不得来自用户输入。 */
     void storeAs(MultipartFile file, String storageKey);
 
+    /** 使用服务端生成的对象键保存字节内容（用于文档派生图片等受控资产）。 */
+    default void storeBytes(byte[] bytes, String storageKey) {
+        throw new UnsupportedOperationException("当前存储实现不支持直接写入字节数组");
+    }
+
     /** 按相对路径加载文件 */
     Resource load(String relativePath);
 

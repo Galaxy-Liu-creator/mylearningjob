@@ -15,6 +15,8 @@ import com.example.learning.assistant.retrieve.Snippet;
 import com.example.learning.assistant.service.AssistantAttachmentService.AttachmentContext;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.subject.entity.Subject;
+import com.example.learning.subject.repository.SubjectRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,6 +56,8 @@ public class AssistantService {
     static final int MAX_SESSION_MESSAGES = 200;
     /** 新会话标题取首问前缀的最大长度 */
     static final int TITLE_MAX_LEN = 20;
+    /** 注入提示词的最近历史问答轮数（仅从服务端本学科会话日志读取） */
+    static final int MAX_HISTORY_ROUNDS = 3;
 
     private final AiClient aiClient;
     private final UserAiConfigService userAiConfigService;
@@ -61,6 +65,7 @@ public class AssistantService {
     private final RagQaLogRepository qaLogRepository;
     private final RagQaSessionRepository sessionRepository;
     private final AssistantAttachmentService attachmentService;
+    private final SubjectRepository subjectRepository;
     private final ObjectMapper objectMapper;
 
     public Flux<ServerSentEvent<String>> ask(Long userId, Long subjectId, AskRequest request) {
@@ -78,12 +83,28 @@ public class AssistantService {
             return Flux.just(sse("error", e.getMessage()));
         }
 
+        Subject subject = subjectRepository.findById(subjectId)
+                .filter(s -> Integer.valueOf(1).equals(s.getStatus()))
+                .orElse(null);
+        if (subject == null) {
+            return Flux.just(sse("error", "学科不存在或已禁用"));
+        }
+        String subjectName = subject.getName();
+
+        final AttachmentContext attachments;
+        try {
+            attachments = attachmentService.buildContext(userId, subjectId, request.attachments());
+        } catch (BusinessException e) {
+            return Flux.just(sse("error", e.getMessage()));
+        }
+
         RagQaSession session = resolveSession(userId, subjectId, request);
         // 续聊复用已有会话；否则本次新建（失败/中断时需要回收，避免空会话堆积）
         boolean createdNew = !session.getId().equals(request.sessionId());
-        String query = rewriteQuery(target, request.question());
+        // 多轮历史一律从当前用户+本学科的持久化会话读取，忽略客户端透传的 history，防止跨学科串台或伪造上下文
+        List<RagQaLog> recentHistory = createdNew ? List.of() : loadRecentHistory(session.getId());
+        String query = rewriteQuery(target, subjectName, request.question());
         List<Snippet> snippets = retriever.retrieve(subjectId, query, TOP_K);
-        AttachmentContext attachments = attachmentService.buildContext(userId, request.attachments());
 
         StringBuilder full = new StringBuilder();
         Flux<ServerSentEvent<String>> sessionEvent = Flux.just(sse("session", toJson(Map.of(
@@ -95,7 +116,7 @@ public class AssistantService {
                 : Flux.just(sse("sources", toJson(snippets)));
         return sessionEvent
                 .concatWith(sourcesEvent)
-                .concatWith(streamAnswer(target, request, snippets, attachments)
+                .concatWith(streamAnswer(target, subjectName, request, snippets, attachments, recentHistory)
                         .doOnNext(full::append)
                         .map(delta -> sse("delta", delta)))
                 .concatWith(Mono.fromCallable(() -> {
@@ -211,25 +232,37 @@ public class AssistantService {
         }
     }
 
+    /** 从当前本学科会话加载最近 N 轮持久化对话（反转为时间正序）。 */
+    private List<RagQaLog> loadRecentHistory(Long sessionId) {
+        List<RagQaLog> logs = new ArrayList<>(qaLogRepository.findBySessionIdOrderByIdDesc(
+                sessionId, PageRequest.of(0, MAX_HISTORY_ROUNDS)));
+        Collections.reverse(logs);
+        return logs;
+    }
+
     /** 按用户个人配置流式作答（纯文本或图片多模态）。 */
-    private Flux<String> streamAnswer(AiCallTarget target, AskRequest request, List<Snippet> snippets, AttachmentContext attachments) {
-        String system = systemPrompt(!snippets.isEmpty(), !attachments.isEmpty());
-        String prompt = userPrompt(request, snippets, attachments.text());
+    private Flux<String> streamAnswer(AiCallTarget target, String subjectName, AskRequest request,
+                                      List<Snippet> snippets, AttachmentContext attachments,
+                                      List<RagQaLog> recentHistory) {
+        String system = systemPrompt(subjectName, !snippets.isEmpty(), !attachments.isEmpty());
+        String prompt = userPrompt(request, snippets, attachments.text(), recentHistory);
         return aiClient.chatCompletionStream(target, system, attachments.images(), prompt);
     }
 
     /**
-     * LLM 查询改写：口语问题 → 检索关键词。使用当前用户配置，单次调用失败时仅降级为原句检索，绝不回落服务端默认 Key。
+     * LLM 查询改写：结合当前学科语境，将口语问题改写为检索关键词。
+     * 使用当前用户配置，单次调用失败时仅降级为原句检索，绝不回落服务端默认 Key。
      */
-    String rewriteQuery(AiCallTarget target, String question) {
+    String rewriteQuery(AiCallTarget target, String subjectName, String question) {
         try {
             AiCallTarget rewriteTarget = new AiCallTarget(
                     target.protocol(), target.baseUrl(), target.apiKey(), target.model(),
                     com.example.learning.ai.dto.ReasoningEffort.LOW, target.providerName());
-            String rewritten = aiClient.chatCompletion(rewriteTarget, """
-                    你是检索查询改写器。把用户的口语化问题改写为适合全文检索的 3-5 个中文关键词，
+            String rewriteSystem = """
+                    你是「%s」学科知识库的检索查询改写器。请结合该学科语境，把用户的口语化问题改写为适合全文检索的 3-5 个中文关键词，
                     关键词之间用空格分隔，每个关键词至少 2 个字。只输出关键词，不要任何解释。
-                    """, question);
+                    """.formatted(subjectName);
+            String rewritten = aiClient.chatCompletion(rewriteTarget, rewriteSystem, question);
             String cleaned = rewritten == null ? "" : rewritten.strip().replaceAll("\\s+", " ");
             if (cleaned.isEmpty()) {
                 return question;
@@ -242,21 +275,24 @@ public class AssistantService {
     }
 
     /**
-     * 系统提示词按检索/附件情况组合：
-     * 有命中片段（学习资料+题库）→ 贴合资料回答并引用编号，资料外补充需注明；
-     * 零命中 → 基于通用知识正常回答，但开头向学生声明未引用本学科资料。
+     * 系统提示词按当前学科与检索/附件情况组合：
+     * 注入当前学科身份约束术语口径；有命中片段（学习资料+题库）→ 贴合资料回答并引用编号；
+     * 零命中 → 基于通用知识正常回答，但开头向学生声明未引用本学科资料并在超纲时提醒。
      */
-    private String systemPrompt(boolean hasSnippets, boolean hasAttachments) {
+    private String systemPrompt(String subjectName, boolean hasSnippets, boolean hasAttachments) {
         StringBuilder sb = new StringBuilder("""
-                你是学科 AI 助教，请用 Markdown 回答学生问题，条理清晰、面向学生讲解。
+                你当前担任「%s」学科的专属 AI 助教，请用 Markdown 回答学生问题，条理清晰、面向学生讲解。
 
                 要求：
-                """);
+                - 始终立足「%s」学科语境理解术语和概念；遇到跨学科多义词时优先按本学科含义解释。
+                """.formatted(subjectName, subjectName));
         if (hasSnippets) {
             sb.append("- 优先依据提供的编号资料片段（学习资料与题库题目）回答，回答要贴合资料内容，引用资料时在句末标注编号，如 [1]、[2]。\n");
             sb.append("- 资料未覆盖的部分可以用你自己的知识补充，但需自然注明该部分为资料外的补充说明。\n");
         } else {
-            sb.append("- 本学科资料库中没有与该问题直接相关的内容：请基于你自己的知识正常、完整地回答问题，并在回答开头用一句话说明本次回答未引用本学科资料（例如「说明：本学科资料中暂无直接相关内容，以下回答基于通用知识。」）。\n");
+            sb.append("- 本学科资料库中没有与该问题直接相关的内容：请基于你自己的知识正常、完整地回答问题，并在回答开头用一句话说明本次回答未引用本学科资料（例如「说明：本学科资料中暂无直接相关内容，以下回答基于通用知识。」）。若问题明显超出「")
+                    .append(subjectName)
+                    .append("」学科范围，也请在开头提醒学生。\n");
         }
         if (hasAttachments) {
             sb.append("- 学生随问题上传了附件（图片已作为图像输入提供），可直接结合附件内容回答；附件内容无需标注引用编号。\n");
@@ -265,7 +301,8 @@ public class AssistantService {
         return sb.toString();
     }
 
-    private String userPrompt(AskRequest request, List<Snippet> snippets, String attachmentText) {
+    private String userPrompt(AskRequest request, List<Snippet> snippets, String attachmentText,
+                              List<RagQaLog> recentHistory) {
         StringBuilder sb = new StringBuilder();
         if (!snippets.isEmpty()) {
             sb.append("资料片段：\n");
@@ -276,11 +313,12 @@ public class AssistantService {
         if (!attachmentText.isEmpty()) {
             sb.append("学生上传附件：\n").append(attachmentText);
         }
-        if (request.history() != null && !request.history().isEmpty()) {
+        if (recentHistory != null && !recentHistory.isEmpty()) {
             sb.append("最近对话：\n");
-            request.history().stream()
-                    .limit(3)
-                    .forEach(h -> sb.append("问：").append(h.q()).append("\n答：").append(abbreviate(h.a())).append('\n'));
+            recentHistory.stream()
+                    .limit(MAX_HISTORY_ROUNDS)
+                    .forEach(h -> sb.append("问：").append(h.getQuestion())
+                            .append("\n答：").append(abbreviate(h.getAnswer())).append('\n'));
             sb.append('\n');
         }
         sb.append("学生问题：").append(request.question());

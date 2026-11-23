@@ -39,7 +39,7 @@ public class FileController {
         this.storedFileService = storedFileService;
     }
 
-    /** 6.1 通用上传（scene=question|avatar|subject-cover，图片≤5MB；subject-cover 仅管理员） */
+    /** 6.1 通用上传（scene=question|avatar|subject-cover，头像≤10MB，其余图片≤5MB；subject-cover 仅管理员） */
     @PostMapping("/upload")
     public Result<UploadResultVO> upload(@RequestPart("file") MultipartFile file,
                                          @RequestParam("scene") String scene,
@@ -53,7 +53,9 @@ public class FileController {
         if ("subject-cover".equals(scene) && !"ROLE_ADMIN".equals(actor.role())) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅管理员可以上传学科封面");
         }
-        StoredFile stored = storedFileService.uploadImage(actor.id(), file);
+        StoredFile stored = "avatar".equals(scene)
+                ? storedFileService.uploadAvatar(actor.id(), file)
+                : storedFileService.uploadImage(actor.id(), file);
         return Result.ok(new UploadResultVO(stored.getId(), "/api/files/" + stored.getId() + "/download",
                 stored.getOriginalName()));
     }

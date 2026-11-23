@@ -139,4 +139,19 @@ describe('学习日历日期、数据与交互', () => {
     await view.setProps({ daily: [] })
     expect(view.get('[role="status"]').text()).toContain('暂无每日统计')
   })
+
+  it('将讲义阅读纳入活跃天数、月历标记、日详情与摘要统计', async () => {
+    const days = windowDays().map((item) =>
+      item.date === '2026-10-20' ? { ...item, count: 0, correct: 0, resourceCount: 2 } : item,
+    )
+    const view = open(days)
+    expect(view.get('.calendar-summary').text()).toContain('学习 2 天')
+    expect(view.get('.calendar-summary').text()).toContain('讲义 2 份')
+    expect(view.get('[data-date="2026-10-20"]').classes()).toContain('has-activity')
+    expect(view.get('[data-date="2026-10-20"]').text()).toContain('2讲')
+    await view.get('[data-date="2026-10-20"]').trigger('click')
+    expect(view.get('.selected-count').text()).toBe('2 份')
+    expect(view.get('.detail-label').text()).toBe('当日讲义')
+    expect(view.get('.day-statistics dl').text()).toContain('2 份')
+  })
 })

@@ -1,18 +1,55 @@
-import { get, put, del, download } from '@/utils/request'
+import { get, post, put, del, download } from '@/utils/request'
+import { getAccessToken } from '@/utils/auth'
 
 /**
  * 学习资源相关接口
  */
+
+export interface ResourceWorkedExampleVO {
+  title?: string | null
+  prompt: string
+  solution?: string | null
+  answer?: string | null
+}
+
+export interface ResourceBlockImageVO {
+  storedFileId: number
+  url: string
+  caption?: string | null
+  pageNo?: number | null
+  width?: number | null
+  height?: number | null
+}
 
 export interface ResourceBlockVO {
   id: number
   resourceId: number
   title: string
   summary?: string
+  contentMarkdown?: string | null
   keyPoints: string[]
   examples: string[]
+  workedExamples?: ResourceWorkedExampleVO[]
+  images?: ResourceBlockImageVO[]
   sort: number
   pageRange?: string
+}
+
+export interface ResourceReadingBookmarkVO {
+  blockSort: number
+  totalBlocks: number
+  scrollRatio: number
+  completed: boolean
+  lastReadAt: string
+}
+
+export interface ResourceReadProgressPayload {
+  deltaSeconds?: number
+  lastBlockSort?: number
+  opened?: boolean
+  scrollRatio?: number
+  completed?: boolean
+  preserveBookmark?: boolean
 }
 
 export interface ResourceVO {
@@ -28,6 +65,7 @@ export interface ResourceVO {
   blocks: ResourceBlockVO[]
   createdAt: string
   updatedAt: string
+  readingBookmark?: ResourceReadingBookmarkVO | null
 }
 
 /**
@@ -63,3 +101,26 @@ export const deleteResource = (id: number) =>
 /** 受保护下载资源的原始导入文件 */
 export const downloadResourceSource = (storedFileId: number) =>
   download(`/api/files/${storedFileId}/download`)
+
+/** 上报讲义阅读进度、有效时长与续读书签位置 */
+export const recordResourceRead = (id: number, data: ResourceReadProgressPayload) =>
+  post<null>(`/api/resources/${id}/read-progress`, data, { silent: true })
+
+/** 页面关闭/切后台时通过 keepalive 可靠落盘最后阅读位置 */
+export function recordResourceReadKeepalive(id: number, data: ResourceReadProgressPayload): void {
+  const token = getAccessToken()
+  if (!token || typeof fetch !== 'function') return
+  try {
+    void fetch(`/api/resources/${id}/read-progress`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    }).catch(() => {})
+  } catch {
+    // 忽略卸载期浏览器拦截
+  }
+}

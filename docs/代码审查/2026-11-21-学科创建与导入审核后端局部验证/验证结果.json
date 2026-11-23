@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-21",
+  "timezone": "Asia/Taipei",
+  "baseCommit": "bf492eeb40d9699fafe408466e9aa47a7bcb5527",
+  "scope": "backend only, working tree",
+  "dependencies": {
+    "mysql": "8.4.11, isolated temporary container",
+    "redis": "7.4.11, isolated temporary container"
+  },
+  "totals": {
+    "tests": 115,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suites": [
+    {
+      "class": "com.example.learning.admin.service.AdminWorkspaceIntegrationTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.service.DocumentImportServiceChunkTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.service.DocumentImportServiceStateTest",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.service.ImportTaskAuditPropagationIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.service.ImportUploadWorkerTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.service.PublishImportServiceTest",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.upload.ImportUploadIntegrationTest",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.document.upload.ImportUploadMigrationIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.questionset.service.QuestionSetServiceTest",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.security.http.SecurityHttpContractTest",
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.subject.service.SubjectApplicationMigrationIntegrationTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.subject.service.SubjectImportReviewIntegrationTest",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.subject.service.SubjectQuestionCountIntegrationTest",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "class": "com.example.learning.subject.service.SubjectServiceCoverTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "build": "bootJar passed, Gradle 9.5.1 offline",
+  "migration": "V14.11; empty schema and upgrade paths 14.6/14.10 to latest",
+  "excluded": [
+    "frontend and browser verification",
+    "production data migration and deployment",
+    "live AI and file-scanning/storage verification",
+    "historical category ownership backfill",
+    "V15 and existing release gates"
+  ],
+  "sourceSha256": {
+    "src/main/resources/db/migration/V14_11__subject_applications_and_import_review.sql": "e6db9f7007cf8f5f6261b7d5f33450befbd1b3b79eb38ee9c3f69acf65b19793",
+    "src/main/java/com/example/learning/document/service/ImportReviewService.java": "f74b5b45aa55ae0951ca4862f2bfc5ba31ac786d78e973957a2ffcde75b6b6d3",
+    "src/main/java/com/example/learning/subject/service/SubjectCatalogService.java": "dea92da6d05fc68d3725380bf127a01dbc629191f46bf0f5833f653167e94a97"
+  }
+}

@@ -235,10 +235,23 @@ export interface WrongSetGroupVO {
   lastWrongAt: string | null
 }
 
+export interface ResourceReadSummaryVO {
+  resourceId: number
+  subjectId: number
+  subjectName: string
+  title: string
+  totalReadSeconds: number
+  readDays: number
+  maxBlockSort: number
+  totalBlocks: number
+  lastReadAt: string
+}
+
 export interface DailyStatVO {
   date: string
   count: number
   correct: number
+  resourceCount?: number
 }
 
 export interface StudyStatsVO {
@@ -249,6 +262,9 @@ export interface StudyStatsVO {
   streakDays: number
   favoriteCount: number
   wrongCount: number
+  totalResourcesRead?: number
+  todayResourcesRead?: number
+  totalReadSeconds?: number
   daily: DailyStatVO[]
 }
 

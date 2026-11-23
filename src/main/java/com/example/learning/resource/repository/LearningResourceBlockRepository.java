@@ -21,4 +21,6 @@ public interface LearningResourceBlockRepository extends JpaRepository<LearningR
      * 删除资源的所有板块
      */
     void deleteByResourceId(Long resourceId);
+
+    long countByResourceId(Long resourceId);
 }

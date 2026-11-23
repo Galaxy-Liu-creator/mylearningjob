@@ -22,13 +22,36 @@
           <h2><span class="step-number font-mono">02</span>归档与分类</h2>
           <div class="field-pair">
             <el-form-item label="所属学科" prop="subjectId">
-              <el-select v-model="form.subjectId" placeholder="选择所属学科" filterable aria-label="所属学科"><el-option v-for="subject in subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></el-select>
+              <EditableCombobox
+                :model-value="subjectText"
+                :options="subjectOptions"
+                :selected-id="typeof form.subjectId === 'number' ? form.subjectId : null"
+                placeholder="输入或下拉选择学科"
+                aria-label="所属学科"
+                :disabled="busy"
+                :new-value-hint="subjectText.trim() ? `将按新学科「${subjectText.trim()}」提交` : ''"
+                @update:model-value="onSubjectInput"
+                @select="onSubjectSelect"
+                @clear="onSubjectClear"
+              />
             </el-form-item>
             <el-form-item label="资料分类（选填）" prop="categoryId">
-              <el-select v-model="form.categoryId" placeholder="选择或输入新分类" filterable allow-create clearable default-first-option aria-label="资料分类"><el-option v-for="c in flatCategories" :key="c.id" :label="c.label" :value="c.id" /></el-select>
+              <EditableCombobox
+                :model-value="categoryText"
+                :options="categoryOptions"
+                :selected-id="typeof form.categoryId === 'number' ? form.categoryId : null"
+                :placeholder="isNewSubject ? '输入新分类名称（留空按章节分类）' : '输入或下拉选择分类（选填）'"
+                aria-label="资料分类"
+                :disabled="busy"
+                :loading="categoriesLoading"
+                :new-value-hint="categoryText.trim() ? `将按新分类「${categoryText.trim()}」提交` : ''"
+                @update:model-value="onCategoryInput"
+                @select="onCategorySelect"
+                @clear="onCategoryClear"
+              />
             </el-form-item>
           </div>
-          <p class="field-hint">选择已有学科；分类支持输入新名称创建为顶级分类。</p>
+          <p class="field-hint">{{ targetHint }}</p>
         </section>
         <section class="form-section file-section">
           <h2><span class="step-number font-mono">03</span>上传源文件</h2>
@@ -54,10 +77,11 @@
       </el-form>
       <aside class="upload-guide" aria-label="资料上传指南">
         <section class="guide-section"><h2>导入须知</h2><ul class="recognition-tips"><li>支持 PDF、DOC、DOCX、PPT 与 PPTX，单个文件不超过 20 MB。</li><li>保留清晰题号、独立选项和答案解析；较大资料可按章节拆分。</li><li>处理完成后核对预览内容，再发布到系统。</li></ul></section>
-        <section class="guide-section recent-imports"><div class="recent-imports-heading"><h2>最近导入记录</h2><button type="button" class="learning-text-link" @click="openHistory">查看全部<ArrowRight :size="14" aria-hidden="true" /></button></div><p v-if="uploads.historyLoading && !uploads.records.length" role="status">加载记录…</p><p v-else-if="uploads.historyError" class="learning-error" role="alert">{{ uploads.historyError }}<button type="button" @click="uploads.refreshHistory()">重试</button></p><ul v-else-if="uploads.records.length"><li v-for="record in uploads.records.slice(0,5)" :key="record.id"><FileText :size="19" aria-hidden="true" /><div><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><span :class="{ 'is-failed': record.status === 'FAILED' }">{{ statusText(record.status) }}</span></div></li></ul><p v-else>暂无导入记录</p></section>
+        <section class="guide-section recent-imports"><div class="recent-imports-heading"><h2>最近导入记录</h2><button type="button" class="learning-text-link" @click="openHistory">查看全部<ArrowRight :size="14" aria-hidden="true" /></button></div><p v-if="uploads.historyLoading && !uploads.records.length" role="status">加载记录…</p><p v-else-if="uploads.historyError" class="learning-error" role="alert">{{ uploads.historyError }}<button type="button" @click="uploads.refreshHistory()">重试</button></p><ul v-else-if="uploads.records.length"><li v-for="record in uploads.records.slice(0,5)" :key="record.id"><FileText :size="19" aria-hidden="true" /><div><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><span :class="{ 'is-failed': record.status === 'FAILED' || record.status === 'REJECTED' }">{{ statusText(record.status) }}</span></div></li></ul><p v-else>暂无导入记录</p></section>
       </aside>
     </div>
     <section v-else class="history-panel" aria-label="上传历史">
+      <input ref="retryFileInput" type="file" class="visually-hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" tabindex="-1" aria-label="重新选择资料文件" @change="onRetryFileChange" />
       <form class="history-controls" @submit.prevent="searchHistory">
         <label class="history-search"><span class="visually-hidden">搜索上传文件</span><input v-model="uploads.params.keyword" maxlength="200" placeholder="搜索文件名" /></label>
         <el-select v-model="uploads.params.subjectId" clearable placeholder="全部学科" aria-label="筛选上传学科" @change="searchHistory"><el-option v-for="subject in subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></el-select>
@@ -68,9 +92,9 @@
       <el-skeleton v-if="uploads.historyLoading && !uploads.records.length" :rows="5" aria-label="读取上传历史" />
       <p v-else-if="!uploads.records.length" class="history-empty">暂无上传记录</p>
       <div v-else class="history-table-wrap" tabindex="0" role="region" aria-label="上传历史记录"><table class="history-table"><thead><tr><th scope="col">文件</th><th scope="col">学科</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody><tr v-for="record in uploads.records" :key="record.id">
-        <td class="history-file"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><small>{{ record.importType === 'QUESTION_BANK' ? '题库资料' : '学习资源' }}<template v-if="record.sizeBytes"> · {{ fileSize(record.sizeBytes) }}</template></small><p v-if="record.errorMessage" class="history-failure">{{ record.failureStage ? `${failureStage(record.failureStage)}：` : '' }}{{ record.errorMessage }}</p></td>
-        <td>{{ record.subjectName }}</td><td><span :class="{ 'is-failed': record.status === 'FAILED' }">{{ statusText(record.status) }}</span><progress v-if="record.status === 'UPLOADING' && uploads.progress[record.id] !== undefined" :value="uploads.progress[record.id]" max="100" :aria-label="`${record.fileName} 上传进度`" /><small v-if="record.phase === 'LEGACY'">历史任务</small></td>
-        <td class="history-actions"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">查看预览</RouterLink><button v-if="record.status === 'FAILED'" type="button" :disabled="busy" @click="uploads.prepareRetry(record)">重新上传</button></td>
+        <td class="history-file"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><small>{{ record.importType === 'QUESTION_BANK' ? '题库资料' : '学习资源' }}<template v-if="record.sizeBytes"> · {{ fileSize(record.sizeBytes) }}</template></small><p v-if="record.errorMessage" class="history-failure">{{ record.failureStage ? `${failureStage(record.failureStage)}：` : '' }}{{ record.errorMessage }}</p><p v-else-if="record.status === 'REJECTED' && record.reviewReason" class="history-failure">驳回原因：{{ record.reviewReason }}</p></td>
+        <td><span>{{ record.subjectName }}</span><span v-if="record.subjectReviewStatus === 'PENDING'" class="subject-pending-badge">待审学科</span><small v-if="record.requestedCategoryName">新分类：{{ record.requestedCategoryName }}</small></td><td><span :class="{ 'is-failed': record.status === 'FAILED' || record.status === 'REJECTED', 'is-active-status': isActiveStatus(record.status) }">{{ statusText(record.status) }}<template v-if="record.status === 'UPLOADING' && uploads.progress[record.id] !== undefined"> {{ uploads.progress[record.id] }}%</template></span><progress v-if="record.status === 'UPLOADING' && uploads.progress[record.id] !== undefined" :value="uploads.progress[record.id]" max="100" :aria-label="`${record.fileName} 上传进度`" /><progress v-else-if="isServerProcessing(record.status)" class="is-indeterminate" :aria-label="`${record.fileName} 处理进度`" /><small v-if="record.phase === 'LEGACY'">历史任务</small></td>
+        <td class="history-actions"><div class="history-action-group"><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.status === 'REJECTED' ? '查看并重提' : '查看预览' }}</RouterLink><button v-if="record.status === 'FAILED'" type="button" :disabled="uploads.isRowBusy(record.id)" @click="handleRetryRow(record)">{{ uploads.isRowBusy(record.id) ? '重试中…' : '重新上传' }}</button><button type="button" class="history-delete-btn" :disabled="isDeleteDisabled(record)" @click="handleDeleteRow(record)">删除</button></div></td>
       </tr></tbody></table></div>
       <LearningPagination :page="uploads.params.page" :total="uploads.total" :size="uploads.params.size" @update:page="changePage" />
     </section>
@@ -78,30 +102,243 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRoute } from 'vue-router'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { RouterLink, useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { ArrowRight, BookOpen, CloudUpload, FileText, RotateCcw, ShieldCheck, X } from 'lucide-vue-next'
 import { getSubjects } from '@/api/subject'
 import { getCategories } from '@/api/question'
 import type { SubjectVO } from '@/api/subject'
 import type { CategoryVO } from '@/types/api'
 import { useImportUploadsStore } from '@/stores/importUploads'
+import { useUserStore } from '@/stores/user'
 import AppButton from '@/components/AppButton.vue'
+import EditableCombobox, { type ComboboxOption } from '@/components/EditableCombobox.vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import LearningPagination from '@/components/LearningPagination.vue'
 
-const route = useRoute(), uploads = useImportUploadsStore()
+const route = useRoute(), uploads = useImportUploadsStore(), userStore = useUserStore()
 const { selectedFile } = storeToRefs(uploads)
-const form = uploads.draft, formRef = ref<FormInstance>(), fileInput = ref<HTMLInputElement>()
+const form = uploads.draft, formRef = ref<FormInstance>(), fileInput = ref<HTMLInputElement>(), retryFileInput = ref<HTMLInputElement>(), pendingRetryRecord = ref<import('@/api/importUploads').ImportUploadRecord | null>(null)
 const subjects = ref<SubjectVO[]>([]), categories = ref<CategoryVO[]>([]), dragging = ref(false)
+const categoriesLoading = ref(false)
+let categoryLoadSeq = 0
+
 const busy = computed(() => uploads.starting)
-const flatCategories = computed(() => categories.value.flatMap(top => [{ id: top.id, label: top.name }, ...(top.children ?? []).map(child => ({ id: child.id, label: `${top.name} / ${child.name}` }))]))
+const enabledSubjects = computed(() => subjects.value.filter(subject => subject.status === 1))
+const newSubjectLabel = computed(() => (typeof form.subjectId === 'string' ? form.subjectId.trim() : ''))
+const isNewSubject = computed(() => Boolean(newSubjectLabel.value))
+const targetHint = computed(() => {
+  if (isNewSubject.value) {
+    return userStore.isAdmin
+      ? `将自动创建新学科「${newSubjectLabel.value}」，新分类将在发布时创建。`
+      : `将提交新学科「${newSubjectLabel.value}」申请，管理员审核通过后公开。`
+  }
+  return '可选择已有学科，或直接输入新学科与新分类名称。'
+})
+const subjectText = ref('')
+const categoryText = ref('')
+const subjectOptions = computed<ComboboxOption[]>(() =>
+  enabledSubjects.value.map(subject => ({ id: subject.id, label: subject.name, fillValue: subject.name })),
+)
+const flatCategories = computed(() =>
+  categories.value.flatMap(top => [
+    { id: top.id, name: top.name, label: top.name, isChild: false },
+    ...(top.children ?? []).map(child => ({
+      id: child.id,
+      name: child.name,
+      label: `${top.name} / ${child.name}`,
+      isChild: true,
+    })),
+  ]),
+)
+const categoryOptions = computed<ComboboxOption[]>(() =>
+  flatCategories.value.map(c => ({ id: c.id, label: c.label, fillValue: c.name })),
+)
 const selectedSize = computed(() => selectedFile.value ? fileSize(selectedFile.value.size) : '')
-const rules: FormRules = { subjectId: [{ required: true, message: '请选择学科', trigger: 'change' }], fileName: [{ required: true, message: '请选择资料文件', trigger: 'change' }] }
+
+const rules: FormRules = {
+  subjectId: [{
+    required: true,
+    trigger: 'change',
+    validator: (_rule, value, callback) => {
+      if (typeof value === 'number' && Number.isInteger(value) && value > 0) return callback()
+      if (typeof value === 'string') {
+        const trimmed = value.trim()
+        if (!trimmed) return callback(new Error('请选择已有学科或输入新学科名称'))
+        if (trimmed.length > 50) return callback(new Error('学科名称不能超过 50 个字符'))
+        return callback()
+      }
+      callback(new Error('请选择已有学科或输入新学科名称'))
+    },
+  }],
+  categoryId: [{
+    trigger: 'change',
+    validator: (_rule, value, callback) => {
+      if (typeof value === 'string' && value.trim().length > 50) {
+        return callback(new Error('资料分类名称不能超过 50 个字符'))
+      }
+      callback()
+    },
+  }],
+  fileName: [{ required: true, message: '请选择资料文件', trigger: 'change' }],
+}
+
+function matchCategoryByText(raw: string) {
+  const trimmed = raw.trim().toLocaleLowerCase()
+  if (!trimmed) return undefined
+  return (
+    flatCategories.value.find(c => c.label.trim().toLocaleLowerCase() === trimmed) ??
+    flatCategories.value.find(c => c.isChild && c.name.trim().toLocaleLowerCase() === trimmed) ??
+    flatCategories.value.find(c => c.name.trim().toLocaleLowerCase() === trimmed)
+  )
+}
+
+function normalizeSubjectInput(value: number | string | undefined) {
+  if (typeof value !== 'string') return
+  const trimmed = value.trim()
+  if (!trimmed) { form.subjectId = undefined; return }
+  const matched = enabledSubjects.value.find(subject => subject.name.trim().toLowerCase() === trimmed.toLowerCase())
+  if (matched) form.subjectId = matched.id
+  else if (value !== trimmed) form.subjectId = trimmed
+}
+
+function onSubjectInput(value: string) {
+  subjectText.value = value
+  const trimmed = value.trim()
+  if (!trimmed) {
+    form.subjectId = undefined
+  } else {
+    const matched = enabledSubjects.value.find(subject => subject.name.trim().toLowerCase() === trimmed.toLowerCase())
+    form.subjectId = matched ? matched.id : trimmed
+  }
+  formRef.value?.clearValidate('subjectId')
+}
+
+function onSubjectSelect(option: ComboboxOption) {
+  subjectText.value = option.fillValue ?? option.label
+  form.subjectId = option.id
+  formRef.value?.clearValidate('subjectId')
+}
+
+function onSubjectClear() {
+  subjectText.value = ''
+  form.subjectId = undefined
+}
+
+function onCategoryInput(value: string) {
+  categoryText.value = value
+  const trimmed = value.trim()
+  if (!trimmed) {
+    form.categoryId = undefined
+  } else {
+    const matched = matchCategoryByText(trimmed)
+    form.categoryId = matched ? matched.id : trimmed
+  }
+  formRef.value?.clearValidate('categoryId')
+}
+
+function onCategorySelect(option: ComboboxOption) {
+  categoryText.value = option.fillValue ?? option.label
+  form.categoryId = option.id
+  formRef.value?.clearValidate('categoryId')
+}
+
+function onCategoryClear() {
+  categoryText.value = ''
+  form.categoryId = undefined
+}
+
+function syncTextFromDraft() {
+  if (typeof form.subjectId === 'number') {
+    const matched = enabledSubjects.value.find(s => s.id === form.subjectId)
+    if (matched && subjectText.value.trim().toLowerCase() !== matched.name.trim().toLowerCase()) {
+      subjectText.value = matched.name
+    }
+  } else if (typeof form.subjectId === 'string') {
+    if (subjectText.value.trim() !== form.subjectId.trim()) {
+      subjectText.value = form.subjectId
+    }
+  } else if (!form.subjectId && subjectText.value) {
+    subjectText.value = ''
+  }
+
+  if (typeof form.categoryId === 'number') {
+    const matched = flatCategories.value.find(c => c.id === form.categoryId)
+    if (matched) categoryText.value = matched.name
+  } else if (typeof form.categoryId === 'string') {
+    if (categoryText.value.trim() !== form.categoryId.trim()) {
+      categoryText.value = form.categoryId
+    }
+  } else if (!form.categoryId && categoryText.value) {
+    categoryText.value = ''
+  }
+}
+
+async function loadCategoriesForSubject(subjectId: number) {
+  const seq = ++categoryLoadSeq
+  categoriesLoading.value = true
+  try {
+    const tree = await getCategories(subjectId)
+    if (seq !== categoryLoadSeq) return
+    categories.value = tree
+    if (typeof form.categoryId === 'number') {
+      const matched = flatCategories.value.find(c => c.id === form.categoryId)
+      if (!matched) {
+        form.categoryId = undefined
+        categoryText.value = ''
+      } else {
+        categoryText.value = matched.name
+      }
+    } else if (typeof form.categoryId === 'string' && form.categoryId.trim()) {
+      const matched = matchCategoryByText(form.categoryId)
+      if (matched) form.categoryId = matched.id
+    }
+  } catch {
+    if (seq !== categoryLoadSeq) return
+    categories.value = []
+    ElMessage.error('加载该学科分类失败，请重新选择或直接输入新分类')
+  } finally {
+    if (seq === categoryLoadSeq) categoriesLoading.value = false
+  }
+}
+
+watch([enabledSubjects, () => form.subjectId], ([, value]) => {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    const matched = enabledSubjects.value.find(s => s.id === value)
+    if (matched && subjectText.value.trim().toLowerCase() !== matched.name.trim().toLowerCase()) {
+      subjectText.value = matched.name
+    }
+  } else if (typeof value === 'string' && subjectText.value.trim() !== value.trim()) {
+    subjectText.value = value
+  } else if (value === undefined && subjectText.value !== '') {
+    subjectText.value = ''
+  }
+}, { immediate: true })
+
+watch(() => form.subjectId, (value) => {
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    void loadCategoriesForSubject(value)
+  } else {
+    categoryLoadSeq++
+    categories.value = []
+    categoriesLoading.value = false
+    if (typeof form.categoryId === 'number') {
+      form.categoryId = undefined
+      categoryText.value = ''
+    }
+  }
+}, { immediate: true })
+
+watch(() => form.categoryId, (value) => {
+  if (value === undefined && categoryText.value !== '') {
+    categoryText.value = ''
+  }
+})
+
 function fileSize(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB` }
-function statusText(value: string) { return ({ UPLOADING: '上传中', VERIFYING: '安全检查中', QUEUED: '等待处理', RUNNING: '处理中', UPLOADED: '已上传', PARSING: '文档解析中', AI_EXTRACTING: 'AI 整理中', REVIEWING: '待核对', PUBLISHED: '已发布', ARCHIVED: '已归档', DONE: '已完成', FAILED: '失败' } as Record<string, string>)[value] ?? value }
+function statusText(value: string) { return ({ UPLOADING: '上传中', VERIFYING: '安全检查中', QUEUED: '等待处理', RUNNING: '处理中', UPLOADED: '已上传', PARSING: '文档解析中', AI_EXTRACTING: 'AI 整理中', REVIEWING: '待核对', REJECTED: '已驳回', PUBLISHED: '已发布', ARCHIVED: '已归档', DONE: '已完成', FAILED: '失败' } as Record<string, string>)[value] ?? value }
 function failureStage(value: string) { return ({ UPLOAD: '文件上传', PARSE: '文档解析', AI_EXTRACT: 'AI 整理', PROCESS: '后台处理' } as Record<string, string>)[value] ?? '处理' }
 function selectFile(file?: File) {
   if (!file || busy.value) return
@@ -114,12 +351,19 @@ function onDrop(event: DragEvent) { dragging.value = false; selectFile(event.dat
 function removeFile() { uploads.selectFile(null) }
 async function handleSubmit() {
   if (busy.value || !formRef.value) return
+  normalizeSubjectInput(form.subjectId)
   try { await formRef.value.validate() } catch { return }
   if (typeof form.categoryId === 'string') {
-    const found = flatCategories.value.find(category => category.label === form.categoryId?.toString().trim())
+    const trimmed = form.categoryId.trim()
+    const found = matchCategoryByText(trimmed)
     if (found) form.categoryId = found.id
+    else form.categoryId = trimmed || undefined
   }
-  await uploads.start()
+  const submittedNewSubject = typeof form.subjectId === 'string'
+  const ok = await uploads.start()
+  if (ok && submittedNewSubject && userStore.isAdmin) {
+    try { subjects.value = await getSubjects() } catch { /* 列表刷新失败不阻断已发起的上传 */ }
+  }
 }
 function handleReset() { uploads.reset(); applyQueryPrefill(); formRef.value?.clearValidate() }
 function applyQueryPrefill() {
@@ -128,12 +372,59 @@ function applyQueryPrefill() {
   if (Number.isInteger(id) && id > 0) form.subjectId = id
   if (route.query.importType === 'QUESTION_BANK' || route.query.importType === 'LEARNING_RESOURCE') form.importType = route.query.importType
 }
+function isActiveStatus(status: string) {
+  return ['UPLOADING', 'VERIFYING', 'QUEUED', 'RUNNING', 'UPLOADED', 'PARSING', 'AI_EXTRACTING'].includes(status)
+}
+function isServerProcessing(status: string) {
+  return ['VERIFYING', 'QUEUED', 'RUNNING', 'UPLOADED', 'PARSING', 'AI_EXTRACTING'].includes(status)
+}
+function isDeleteDisabled(record: import('@/api/importUploads').ImportUploadRecord) {
+  return uploads.isRowBusy(record.id) || ['VERIFYING', 'RUNNING'].includes(record.phase)
+}
+async function handleRetryRow(record: import('@/api/importUploads').ImportUploadRecord) {
+  if (uploads.isRowBusy(record.id)) return
+  if (uploads.canRetryWithoutFile(record)) {
+    await uploads.retryInPlace(record)
+    return
+  }
+  pendingRetryRecord.value = record
+  retryFileInput.value?.click()
+}
+async function onRetryFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  const target = pendingRetryRecord.value
+  pendingRetryRecord.value = null
+  if (!file || !target) return
+  if (!/\.(pdf|docx?|pptx?)$/i.test(file.name)) return void ElMessage.error('请选择 PDF、Word 或 PPT 格式的文件')
+  if (!file.size || file.size > 20 * 1024 * 1024) return void ElMessage.error('请选择非空且不超过 20 MB 的文件，超大资料请按章节拆分')
+  await uploads.retryInPlace(target, file)
+}
+async function handleDeleteRow(record: import('@/api/importUploads').ImportUploadRecord) {
+  if (isDeleteDisabled(record)) return
+  const keepsPublished = ['PUBLISHED', 'ARCHIVED', 'REVIEWING', 'REJECTED'].includes(record.status) || record.phase === 'LEGACY'
+  const content = keepsPublished
+    ? `确定删除「${record.fileName}」的上传记录吗？仅从上传历史移除，不会删除已发布的题库或学习资源。`
+    : `确定删除「${record.fileName}」的上传记录吗？删除后无法恢复。`
+  try {
+    await ElMessageBox.confirm(content, '删除上传记录', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  const ok = await uploads.removeRecord(record)
+  if (ok) ElMessage.success('上传记录已删除')
+}
 function openHistory() { uploads.tab = 'history'; void uploads.refreshHistory() }
 function searchHistory() { uploads.params.page = 1; void uploads.refreshHistory() }
 function changePage(page: number) { uploads.params.page = page; void uploads.refreshHistory() }
 onMounted(async () => {
+  syncTextFromDraft()
   try { subjects.value = await getSubjects() } catch { ElMessage.error('加载学科列表失败') }
-  try { categories.value = await getCategories() } catch { ElMessage.error('加载分类列表失败') }
   applyQueryPrefill()
   if (uploads.tab === 'history') void uploads.refreshHistory()
 })
@@ -162,8 +453,8 @@ onMounted(async () => {
 .field-pair :deep(.el-form-item) { margin-bottom: 0; }
 .upload-form :deep(.el-form-item__label) { color: var(--text-700); font-size: 12px; margin-bottom: 8px; }
 .upload-form :deep(.el-select) { width: 100%; }
-.upload-form :deep(.el-select__wrapper) { min-height: 44px; border-radius: 7px; background: var(--bg-page); border: 1px solid var(--border-200); box-shadow: none; }
-.upload-form :deep(.el-select__wrapper.is-focused) { border-color: var(--primary-600); box-shadow: none; }
+.upload-form :deep(.el-select__wrapper), .upload-form :deep(.el-input__wrapper) { min-height: 44px; border-radius: 7px; background: var(--bg-page); border: 1px solid var(--border-200); box-shadow: none; }
+.upload-form :deep(.el-select__wrapper.is-focused), .upload-form :deep(.el-input__wrapper.is-focus) { border-color: var(--primary-600); box-shadow: none; }
 .file-zone { display: flex; width: 100%; min-height: 155px; padding: 27px; border: 1px dashed var(--border-200); border-radius: 9px; background: var(--bg-page); align-items: center; flex-direction: column; justify-content: center; text-align: center; }
 .file-zone.is-dragging { border-color: var(--primary-600); background: var(--primary-50); }
 .file-zone.has-file { flex-direction: row; text-align: left; gap: 17px; min-height: 125px; }
@@ -293,4 +584,10 @@ button:disabled { cursor: default; opacity: .5; }
 .upload-page { padding: 24px clamp(24px,2.7vw,48px) 40px; }
 .upload-grid { gap: 20px; padding-top: 0; margin-top: 20px; }
 @media (max-width: 1180px) { .upload-grid { grid-template-columns: minmax(0,1fr); } }
+.subject-pending-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--warning-600); background: color-mix(in srgb, var(--warning-600) 12%, transparent); vertical-align: middle; }
+.history-action-group { display: inline-flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+.history-actions .history-delete-btn { color: var(--danger-600); }
+.history-actions .history-delete-btn:disabled { color: var(--text-500); opacity: .5; text-decoration: none; }
+.is-active-status { color: var(--primary-700); font-weight: 500; }
+.history-table progress.is-indeterminate { opacity: .85; }
 </style>

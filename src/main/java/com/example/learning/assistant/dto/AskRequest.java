@@ -7,8 +7,8 @@ import java.util.List;
 
 /**
  * AI 助教提问请求：question 必填，sessionId 为空表示开启新会话（后端自动创建并以 SSE session 事件回传），
- * history 为最近几轮问答（前端最多传 3 轮），
- * attachments 为随问题上传的附件（先经 /api/assistant/attachments 上传取得 url）。
+ * history 字段仅为旧客户端请求体兼容保留，服务端已统一从当前用户+学科的持久化会话日志读取最近 3 轮对话，不再信任前端透传，
+ * attachments 为随问题上传的附件（先经 /api/assistant/attachments 上传取得 id/url）。
  */
 public record AskRequest(
         @NotBlank(message = "问题不能为空")

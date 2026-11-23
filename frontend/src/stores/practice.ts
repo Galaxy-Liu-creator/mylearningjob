@@ -330,18 +330,26 @@ export const usePracticeStore = defineStore('practice', {
     },
 
     updateDraft(value: string) {
+      this.updateDraftAt(this.session?.currentIndex ?? -1, value)
+    },
+
+    updateDraftAt(index: number, value: string) {
       const session = this.session
       if (!session || session.mode === 'ANSWER_REVIEW') return
-      const answer = session.answers[session.currentIndex]
+      const answer = session.answers[index]
       if (!answer || answer.submitted) return
       answer.userAnswer = value
       this.persist()
     },
 
     toggleMark() {
+      this.toggleMarkAt(this.session?.currentIndex ?? -1)
+    },
+
+    toggleMarkAt(index: number) {
       const session = this.session
       if (!session || session.mode === 'ANSWER_REVIEW') return
-      const answer = session.answers[session.currentIndex]
+      const answer = session.answers[index]
       if (!answer) return
       answer.marked = !answer.marked
       this.persist()
@@ -395,9 +403,13 @@ export const usePracticeStore = defineStore('practice', {
 
     /** 大题自评（3.5） */
     async gradeCurrent(correct: boolean) {
+      return this.gradeAt(this.session?.currentIndex ?? -1, correct)
+    },
+
+    async gradeAt(index: number, correct: boolean) {
       const session = this.session
       if (!session || session.mode === 'ANSWER_REVIEW') return
-      const answer = session.answers[session.currentIndex]
+      const answer = session.answers[index]
       if (!answer || !answer.recordId || answer.selfGraded) return
       await questionApi.selfGrade(answer.recordId, correct)
       answer.correct = correct

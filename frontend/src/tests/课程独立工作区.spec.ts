@@ -155,10 +155,17 @@ describe('课程独立工作区与合并改造', () => {
     expect(ws.attributes('data-sidebar-state')).toBe('rail')
     expect(ws.classes()).toContain('is-rail')
 
+    await router.push('/subjects/1/resources/10')
+    await flushPromises()
+    expect(ws.attributes('data-sidebar-state')).toBe('expanded')
+    expect(ws.classes()).not.toContain('is-rail')
+    expect(wrapper!.find('.course-main-flush').exists()).toBe(true)
+
     await router.push('/subjects/1/questions')
     await flushPromises()
     expect(ws.attributes('data-sidebar-state')).toBe('expanded')
     expect(ws.classes()).not.toContain('is-rail')
+    expect(wrapper!.find('.course-main-flush').exists()).toBe(false)
   })
 
   it('学习资源采用版式 C 独立书签卡片（无右侧概览卡），展示真实知识板块预览并支持按板块检索', async () => {

@@ -7,10 +7,12 @@ import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.config.AsyncConfig;
 import com.example.learning.document.entity.DocumentChunk;
+import com.example.learning.document.entity.DocumentImportAsset;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
 import com.example.learning.document.repository.DocumentChunkRepository;
+import com.example.learning.document.repository.DocumentImportAssetRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.file.entity.StoredFile;
 import com.example.learning.file.service.FileStorage;
@@ -56,6 +58,7 @@ public class DocumentImportService {
     private final StoredFileService storedFileService;
     private final FileStorage fileStorage;
     private final ImportTaskAuditService auditService;
+    private final DocumentImportAssetRepository assetRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     public DocumentImportService(DocumentImportTaskRepository taskRepository,
@@ -66,7 +69,8 @@ public class DocumentImportService {
                                  @Qualifier(AsyncConfig.AI_CHUNK_EXECUTOR) Executor aiChunkExecutor,
                                  StoredFileService storedFileService,
                                  FileStorage fileStorage,
-                                 ImportTaskAuditService auditService) {
+                                 ImportTaskAuditService auditService,
+                                 DocumentImportAssetRepository assetRepository) {
         this.taskRepository = taskRepository;
         this.chunkRepository = chunkRepository;
         this.parserService = parserService;
@@ -76,6 +80,21 @@ public class DocumentImportService {
         this.storedFileService = storedFileService;
         this.fileStorage = fileStorage;
         this.auditService = auditService;
+        this.assetRepository = assetRepository;
+    }
+
+    /** 兼容历史单元测试 9 参构造。 */
+    public DocumentImportService(DocumentImportTaskRepository taskRepository,
+                                 DocumentChunkRepository chunkRepository,
+                                 DocumentParserService parserService,
+                                 AiExtractionService aiExtractionService,
+                                 ObjectMapper objectMapper,
+                                 Executor aiChunkExecutor,
+                                 StoredFileService storedFileService,
+                                 FileStorage fileStorage,
+                                 ImportTaskAuditService auditService) {
+        this(taskRepository, chunkRepository, parserService, aiExtractionService, objectMapper,
+                aiChunkExecutor, storedFileService, fileStorage, auditService, null);
     }
 
     /** 正在后台抽取的任务，防重复触发 */
@@ -103,6 +122,9 @@ public class DocumentImportService {
         try {
             saved = taskRepository.saveAndFlush(task);
         } catch (DataIntegrityViolationException ex) {
+            if (isDataTruncation(ex)) {
+                throw ex;
+            }
             throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
         }
         audit(saved.getId(), ownerUserId, "CREATE", null, saved.getStatus().name());
@@ -132,8 +154,30 @@ public class DocumentImportService {
             current.setStatus(TaskStatus.PARSING);
             current = taskRepository.save(current);
 
-            // 使用Tika解析文档
-            String extractedText = parserService.parseDocument(filePath.toString());
+            String extractedText;
+            int extractedImages = 0;
+            if (current.getImportType() == ImportType.LEARNING_RESOURCE) {
+                ParsedDocument parsed = parserService.parseRichDocument(filePath.toString(), current.getFileType());
+                extractedText = parsed.structuredText();
+                if (assetRepository != null) {
+                    assetRepository.deleteByTaskId(taskId);
+                    Long assetOwner = current.getOwnerUserId() != null ? current.getOwnerUserId() : actorId;
+                    for (ParsedDocument.ExtractedImage img : parsed.images()) {
+                        StoredFile derived = storedFileService.storeDerivedImage(assetOwner, img.bytes(), img.fileName());
+                        DocumentImportAsset asset = new DocumentImportAsset();
+                        asset.setTaskId(taskId);
+                        asset.setAssetKey(img.assetKey());
+                        asset.setStoredFileId(derived.getId());
+                        asset.setPageNo(img.pageNo());
+                        asset.setWidth(img.width());
+                        asset.setHeight(img.height());
+                        assetRepository.save(asset);
+                        extractedImages++;
+                    }
+                }
+            } else {
+                extractedText = parserService.parseDocument(filePath.toString());
+            }
 
             // 保存提取的文本
             current.setExtractedText(extractedText);
@@ -143,7 +187,7 @@ public class DocumentImportService {
                 audit(taskId, actorId, "PARSE", "UPLOADED", "AI_EXTRACTING");
             }
 
-            log.info("文档解析完成, taskId={}, 文本长度={}", taskId, extractedText.length());
+            log.info("文档解析完成, taskId={}, 文本长度={}, 提取图片数={}", taskId, extractedText.length(), extractedImages);
         } catch (Exception e) {
             log.error("文档解析失败, taskId={}", taskId, e);
             // 重新读取而不是复用 current：异常可能就发生在 save 之后，此时 current 已过期，
@@ -215,7 +259,9 @@ public class DocumentImportService {
     }
 
     /**
-     * AI抽取（同步核心逻辑）。超长文本自动分块（落 document_chunk 表）并行抽取后合并。
+     * AI抽取（同步核心逻辑）。
+     * 无论文档长短均切块落 {@code document_chunk} 表（供已发布后的 RAG 全文检索，消除短文档原文检索盲区）；
+     * 短文本（≤ {@link #SINGLE_SHOT_LIMIT}）仍保持单次 AI 抽取，超长文本按块并行抽取后合并。
      * 注意：不加 @Transactional，原因同 parseDocument —— 保证失败状态能落库。
      */
     void aiExtract(Long taskId, String subjectName) {
@@ -229,17 +275,20 @@ public class DocumentImportService {
 
         try {
             String text = task.getExtractedText();
+            // 统一落库切片（先清旧切片保证重试幂等）；未发布前 FulltextRetriever 会按 PUBLISHED 过滤，不会提前暴露
+            List<String> chunks = persistChunks(task.getId(), text);
             String aiResultJson;
 
             if (task.getImportType() == ImportType.QUESTION_BANK) {
                 QuestionBankExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
                         ? aiExtractionService.extractQuestions(text, subjectName)
-                        : extractQuestionsChunked(task, subjectName);
+                        : extractQuestionsChunked(task, chunks, subjectName);
                 aiResultJson = objectMapper.writeValueAsString(result);
             } else {
                 LearningResourceExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
                         ? aiExtractionService.extractLearningResource(text, subjectName)
-                        : extractResourceChunked(task, subjectName);
+                        : extractResourceChunked(task, chunks, subjectName);
+                resolveResourceAssets(taskId, result);
                 aiResultJson = objectMapper.writeValueAsString(result);
             }
 
@@ -265,16 +314,16 @@ public class DocumentImportService {
     }
 
     /** 分块抽取题库：各块并行调 AI，按章节名合并；允许个别块失败，但要求至少一块成功 */
-    private QuestionBankExtractionResult extractQuestionsChunked(DocumentImportTask task, String subjectName) {
-        List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
+    private QuestionBankExtractionResult extractQuestionsChunked(DocumentImportTask task, List<String> chunks,
+                                                                 String subjectName) {
         List<QuestionBankExtractionResult> parts = extractChunksParallel(chunks, task.getId(), "题目抽取",
                 chunk -> aiExtractionService.extractQuestions(chunk, subjectName));
         return mergeQuestionResults(parts, subjectName);
     }
 
     /** 分块提炼学习资源：各块并行调 AI，板块按块顺序拼接 */
-    private LearningResourceExtractionResult extractResourceChunked(DocumentImportTask task, String subjectName) {
-        List<String> chunks = persistChunks(task.getId(), task.getExtractedText());
+    private LearningResourceExtractionResult extractResourceChunked(DocumentImportTask task, List<String> chunks,
+                                                                    String subjectName) {
         List<LearningResourceExtractionResult> parts = extractChunksParallel(chunks, task.getId(), "资源提炼",
                 chunk -> aiExtractionService.extractLearningResource(chunk, subjectName));
         return mergeResourceResults(parts, subjectName, task.getFileName());
@@ -382,6 +431,86 @@ public class DocumentImportService {
     }
 
     /**
+     * 将 AI 输出的配图占位符（如 IMG_1）映射为当前导入任务真实落盘的受控 stored_file_id，
+     * 过滤掉 AI 编造的未知占位符或重复引用，防止跨任务/非法文件引用。
+     */
+    private void resolveResourceAssets(Long taskId, LearningResourceExtractionResult result) {
+        if (result == null || result.getBlocks() == null) {
+            return;
+        }
+        Map<String, DocumentImportAsset> byKey = new LinkedHashMap<>();
+        if (assetRepository != null) {
+            for (DocumentImportAsset asset : assetRepository.findByTaskIdOrderByIdAsc(taskId)) {
+                if (asset.getAssetKey() != null) {
+                    byKey.put(asset.getAssetKey().trim().toUpperCase(), asset);
+                }
+            }
+        }
+        for (LearningResourceExtractionResult.Block block : result.getBlocks()) {
+            if (block == null) {
+                continue;
+            }
+            if (block.getImages() == null || block.getImages().isEmpty()) {
+                block.setImages(List.of());
+                continue;
+            }
+            List<LearningResourceExtractionResult.BlockImage> resolved = new ArrayList<>();
+            java.util.Set<Long> seenFileIds = new java.util.HashSet<>();
+            for (LearningResourceExtractionResult.BlockImage raw : block.getImages()) {
+                if (raw == null || raw.getAssetKey() == null || raw.getAssetKey().isBlank()) {
+                    continue;
+                }
+                DocumentImportAsset asset = byKey.get(raw.getAssetKey().trim().toUpperCase());
+                if (asset == null || !seenFileIds.add(asset.getStoredFileId())) {
+                    continue;
+                }
+                String caption = raw.getCaption() != null && !raw.getCaption().isBlank()
+                        ? raw.getCaption().trim()
+                        : (asset.getPageNo() != null ? "第 " + asset.getPageNo() + " 页配图" : "讲义配图");
+                resolved.add(new LearningResourceExtractionResult.BlockImage(
+                        asset.getAssetKey(),
+                        asset.getStoredFileId(),
+                        caption,
+                        asset.getPageNo(),
+                        asset.getWidth(),
+                        asset.getHeight()
+                ));
+            }
+            block.setImages(resolved);
+        }
+    }
+
+    /** 校验学习资源预览中引用的配图均归属当前导入任务，拒绝伪造跨任务 stored_file_id。 */
+    private void validatePreviewResourceAssets(DocumentImportTask task, String aiResult) {
+        if (task.getImportType() != ImportType.LEARNING_RESOURCE || assetRepository == null) {
+            return;
+        }
+        LearningResourceExtractionResult parsed;
+        try {
+            parsed = objectMapper.readValue(aiResult, LearningResourceExtractionResult.class);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "学习资源预览数据结构无效");
+        }
+        if (parsed == null || parsed.getBlocks() == null) {
+            return;
+        }
+        java.util.Set<Long> allowedFileIds = assetRepository.findByTaskIdOrderByIdAsc(task.getId())
+                .stream()
+                .map(DocumentImportAsset::getStoredFileId)
+                .collect(java.util.stream.Collectors.toSet());
+        for (LearningResourceExtractionResult.Block block : parsed.getBlocks()) {
+            if (block == null || block.getImages() == null) {
+                continue;
+            }
+            for (LearningResourceExtractionResult.BlockImage img : block.getImages()) {
+                if (img == null || img.getStoredFileId() == null || !allowedFileIds.contains(img.getStoredFileId())) {
+                    throw new BusinessException(ErrorCode.PARAM_ERROR, "预览引用了不属于当前导入任务的图片");
+                }
+            }
+        }
+    }
+
+    /**
      * 查询任务
      */
     public DocumentImportTask getTask(Long taskId) {
@@ -419,8 +548,8 @@ public class DocumentImportService {
         if (task.getStoredFileId() == null) {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "历史导入任务已冻结，不能修改预览");
         }
-        if (task.getStatus() != TaskStatus.REVIEWING) {
-            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核任务可以修改预览");
+        if (task.getStatus() != TaskStatus.REVIEWING && task.getStatus() != TaskStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "仅待审核或已驳回任务可以修改预览");
         }
         if (!task.getVersion().equals(expectedVersion)) {
             throw new BusinessException(ErrorCode.CONFLICT, "任务已被其他操作更新，请刷新后重试");
@@ -430,6 +559,7 @@ public class DocumentImportService {
         } catch (JsonProcessingException e) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "预览数据不是有效 JSON");
         }
+        validatePreviewResourceAssets(task, aiResult);
         task.setAiResult(aiResult);
         DocumentImportTask saved = taskRepository.saveAndFlush(task);
         audit(taskId, actorUserId, "EDIT_PREVIEW", "version=" + expectedVersion,
@@ -463,6 +593,18 @@ public class DocumentImportService {
         }
     }
 
+    private static boolean isDataTruncation(Throwable ex) {
+        for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
+            if (cur instanceof org.hibernate.exception.DataException || cur instanceof java.sql.DataTruncation) {
+                return true;
+            }
+            if (cur instanceof java.sql.SQLException sql && "22001".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void audit(Long taskId, Long actorId, String action, String before, String after) {
         if (actorId != null) {
             auditService.record(taskId, actorId, action, before, after, null);
@@ -475,8 +617,9 @@ public class DocumentImportService {
         boolean owner = task.getOwnerUserId() != null && task.getOwnerUserId().equals(actor.id());
         boolean legacyFrozen = task.getStoredFileId() == null || task.getStatus() == TaskStatus.ARCHIVED;
         boolean reviewing = task.getStatus() == TaskStatus.REVIEWING;
-        return new TaskCapabilities(!legacyFrozen && reviewing && (owner || reviewerOrAdmin),
-                !legacyFrozen && reviewing && reviewerOrAdmin, legacyFrozen);
+        boolean editable = reviewing || task.getStatus() == TaskStatus.REJECTED;
+        return new TaskCapabilities(!legacyFrozen && editable && (owner || reviewerOrAdmin),
+                !legacyFrozen && reviewing && reviewerOrAdmin && task.getSubjectId() != null, legacyFrozen);
     }
 
     public record TaskCapabilities(boolean canEdit, boolean canPublish, boolean legacyFrozen) {

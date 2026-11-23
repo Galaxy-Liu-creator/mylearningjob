@@ -1,9 +1,11 @@
 package com.example.learning.resource.controller;
 
 import com.example.learning.common.result.Result;
+import com.example.learning.resource.dto.RecordResourceReadRequest;
 import com.example.learning.resource.dto.ResourceVO;
 import com.example.learning.resource.dto.UpdateResourceRequest;
 import com.example.learning.resource.service.LearningResourceService;
+import com.example.learning.resource.service.ResourceReadingService;
 import com.example.learning.security.AuthUser;
 import com.example.learning.security.SecurityUtils;
 import jakarta.validation.Valid;
@@ -22,6 +24,7 @@ import java.util.List;
 public class LearningResourceController {
 
     private final LearningResourceService resourceService;
+    private final ResourceReadingService resourceReadingService;
 
     /**
      * 查询资源详情
@@ -49,6 +52,16 @@ public class LearningResourceController {
             throw new IllegalArgumentException("必须提供subjectId或categoryId");
         }
         return Result.ok(resources);
+    }
+
+    /**
+     * 上报讲义阅读进度与有效时长（纳入学习总览、学习日历与连续学习统计）
+     */
+    @PostMapping("/{id}/read-progress")
+    public Result<Void> recordReadProgress(@PathVariable Long id,
+                                           @Valid @RequestBody(required = false) RecordResourceReadRequest request) {
+        resourceReadingService.recordReading(id, request, SecurityUtils.currentUser());
+        return Result.ok(null);
     }
 
     /**

@@ -1,28 +1,64 @@
 /* =========================================================
-   Element Plus 品牌对齐：主色对齐品牌青（日/夜两套），
-   暗色下再校准背景/描边到品牌 token（html.dark 由偏好 store 控制）
+   Element Plus 方案 C 精雕对齐：纯中性黑白基调 + 暗色对比校准
    ========================================================= */
 :root {
   --el-color-primary: var(--primary-600);
   --el-color-primary-light-3: var(--primary-500);
-  --el-color-primary-light-5: #7fb5ad;
+  --el-color-primary-light-5: #71717A;
   --el-color-primary-light-7: var(--primary-100);
   --el-color-primary-light-8: var(--primary-100);
   --el-color-primary-light-9: var(--primary-50);
   --el-color-primary-dark-2: var(--primary-700);
+  --el-color-success: var(--success-600);
+  --el-color-danger: var(--danger-600);
+  --el-color-error: var(--danger-600);
+  --el-color-warning: var(--warning-600);
+  --el-border-radius-base: var(--radius-sm);
+  --el-font-family: var(--font-body);
 }
 
 html.dark {
-  --el-color-primary-light-5: #2a6e63;
+  --el-color-primary-light-5: #52525B;
   --el-bg-color: var(--bg-surface);
   --el-bg-color-page: var(--bg-page);
-  --el-bg-color-overlay: #16302b;
+  --el-bg-color-overlay: #1A1A20;
   --el-border-color: var(--border-200);
   --el-border-color-light: var(--border-200);
-  --el-border-color-lighter: #1e3833;
+  --el-border-color-lighter: var(--border-100);
   --el-text-color-primary: var(--text-900);
   --el-text-color-regular: var(--text-700);
   --el-text-color-secondary: var(--text-500);
   --el-fill-color-blank: var(--bg-surface);
   --el-fill-color-light: var(--primary-50);
+}
+
+/* 主按钮在日/夜双色下均保持高对比实体键帽质感 */
+.el-button--primary {
+  --el-button-text-color: var(--btn-primary-fg);
+  --el-button-hover-text-color: var(--btn-primary-fg);
+  --el-button-active-text-color: var(--btn-primary-fg);
+  --el-button-bg-color: var(--primary-600);
+  --el-button-border-color: var(--primary-600);
+  --el-button-hover-bg-color: var(--primary-700);
+  --el-button-hover-border-color: var(--primary-700);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
+}
+
+.el-button--primary.is-plain,
+.el-button--primary.is-link,
+.el-button--primary.is-text {
+  background: transparent;
+  box-shadow: none;
+  color: var(--primary-600);
+}
+
+.el-button--primary.is-plain {
+  background: var(--primary-50);
+  border-color: var(--border-200);
+}
+
+html.dark .el-pagination.is-background .el-pager li.is-active {
+  color: var(--ink-900);
 }

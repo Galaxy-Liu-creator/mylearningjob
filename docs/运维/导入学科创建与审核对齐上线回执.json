@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-22",
+  "purpose": "资料入库新学科/新分类全栈接口对齐、导入预览审核/驳回重提、管理端「导入审核」页面及 V14_13（原工作区 V14_11 重编号）前后端联合上线",
+  "releaseTag": "importalign20261122be9ab3f29f68",
+  "backendBuildTag": "importalign202611221a2c7a55f60d",
+  "sourceArchiveSha256": "be9ab3f29f68180e80376b1cd9a61b7b69a2b1a1a27fc3ca5909821622ca257d",
+  "url": "https://150.158.179.219",
+  "previousRelease": {
+    "frontendReleaseTag": "homeunified20261122f260b0aeb674",
+    "backendReleaseTag": "byokairedesign202611212ab8567c4bc8",
+    "backupPath": "/home/ubuntu/learning-deploy/backups/importalign202611221a2c7a55f60d/before-v14-13-importalign202611221a2c7a55f60d.sql.gz",
+    "rollbackNote": "前端可单独回滚；后端包含 V14.13 扩展表与列（subject_name_claim、subject_application、subject_catalog_audit、category.subject_id、import_upload/document_import_task 扩展列与 REJECTED 枚举），回退旧后端前须先完成处于 REJECTED/待审状态的任务处置。"
+  },
+  "databaseMigration": {
+    "previousVersion": "14.12",
+    "appliedVersion": "14.13",
+    "script": "V14_13__subject_applications_and_import_review.sql",
+    "renumberNote": "原 2026-11-21 工作区未提交的 V14_11 因线上已先行升级至 V14_12，顺延重编号为 V14_13，避免 Flyway out-of-order。",
+    "executionSeconds": 4.538,
+    "claimedExistingSubjects": 4
+  },
+  "envPermissions": "600",
+  "certificateTimer": "active",
+  "containersAfter": {
+    "frontend": {
+      "id": "f4e7943d8abab9edc8efc47775dde743359304b520584b7e993d21dce2c264b2",
+      "image": "sha256:3cc1920907b384682695c54a00ad7ee68d88b2371d95d6260add18810755e1fa",
+      "health": "healthy"
+    },
+    "backend": {
+      "id": "7313de7288b61c20562e7dfb1bb7374d0423755d75ed03d395720af5f27fc1f2",
+      "image": "sha256:210930c55452e05c1bc3935a4a66ccf2fde70a3b2a505bc9f0fead04035a44fc",
+      "health": "healthy"
+    },
+    "mysql": {
+      "id": "ffa6e6cc799a5cf5124cfebe7729793fec18e3464587a9dea9dc740823bff71e",
+      "health": "healthy"
+    },
+    "redis": {
+      "id": "56f2773403ff730b881bd63f98324ae7f442a8993dc003bd8dedefd241db2806",
+      "health": "healthy"
+    },
+    "clamav": {
+      "id": "5b6dbf582911b9d19e3d37571e71159cae57d80ca20a7f6b117db40aefe050e7",
+      "health": "healthy"
+    }
+  },
+  "verification": {
+    "frontendUnitTests": "24 files / 162 tests passed (vitest run)",
+    "frontendBuild": "vue-tsc --noEmit && vite build passed",
+    "backendOfflineUnitTestsAndJar": "12 test suites + bootJar passed",
+    "publicHttpsSmoke": {
+      "httpToHttpsRedirect": 308,
+      "healthz": 200,
+      "home": 200,
+      "login": 200,
+      "subjectsApi": 200,
+      "categoriesAll": 200,
+      "categoriesBySubject1": 200,
+      "anonymousAdminImportReviews": 401,
+      "anonymousImportUploadsPost": 401,
+      "anonymousCreateCategoryPost": 401
+    },
+    "chromeProductionBundleCheck": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "uploadNewSubjectAndCategory": {
+        "newSubjectName": "操作系统",
+        "newCategoryName": "进程调度",
+        "legacyCreateCategoryCalled": false,
+        "selectHeightPx": 44,
+        "inputHeightPx": 44
+      },
+      "viewportsChecked": [
+        "1024x768",
+        "1280x680",
+        "1440x900",
+        "1440x900-dark",
+        "1920x1080"
+      ],
+      "routesChecked": [
+        "/import/upload",
+        "/import/77/preview",
+        "/admin/import-reviews"
+      ],
+      "maxHorizontalOverflowPx": 0
+    }
+  }
+}

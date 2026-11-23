@@ -1,0 +1,58 @@
+{
+  "release_tag": "authfont20261122e2d6a83824da",
+  "previous_release_tag": "authalign20261122888ea20bf5eb",
+  "rollback_tag": "authalign20261122888ea20bf5eb",
+  "deployed_at": "2026-11-22T19:23:13+08:00",
+  "public_url": "https://150.158.179.219/",
+  "deploy_mode": "frontend-only (--no-deps frontend)",
+  "archive_sha256": "e2d6a83824da657c6ae715e4c15b803a1ffb6cd39ba3f653649756116a3642e4",
+  "remote_release_dir": "/home/ubuntu/learning-deploy/releases/authfont20261122e2d6a83824da",
+  "changed_files": [
+    "frontend/src/components/AuthAside.vue",
+    "frontend/src/components/AuthShell.vue",
+    "frontend/src/styles/auth-surface.css",
+    "frontend/src/views/auth/LoginView.vue",
+    "frontend/src/views/auth/RegisterView.vue"
+  ],
+  "untouched_boundary_files": [
+    "frontend/src/views/LandingView.vue",
+    "frontend/src/views/import/ImportUploadView.vue"
+  ],
+  "containers": {
+    "frontend": { "id": "63d9cf5bdb98", "status": "healthy", "recreated": true },
+    "backend": { "id": "64f42df86d8e", "status": "healthy", "recreated": false },
+    "mysql": { "id": "ffa6e6cc799a", "status": "healthy", "recreated": false },
+    "redis": { "id": "56f2773403ff", "status": "healthy", "recreated": false },
+    "clamav": { "id": "5b6dbf582911", "status": "healthy", "recreated": false }
+  },
+  "ops_checks": {
+    "env_file_mode": "600",
+    "certificate_timer": "active",
+    "dist_file_count": 156,
+    "http_to_https": 308,
+    "healthz": 200,
+    "root_page": 200,
+    "login_page": 200,
+    "register_page": 200,
+    "api_subjects": 200,
+    "api_study_stats_anon": 401
+  },
+  "verified_assets_sha256": {
+    "index.html": "dfaaa1d24cd52d74b5eec644ccefba70d924fcd8dc6b41e1590b619725c0eacb",
+    "assets/AuthShell-BpadWa8I.js": "582b50594385efbd759d7840c208aa45623830865510dc0cc78cc87216698d35",
+    "assets/AuthShell-Bvtcu6x-.css": "b521dd6aeb9e95313154371392eac4ca59971e394defbe24c8602e395529b0e2",
+    "assets/LoginView-CsjQhS78.css": "d5102dfee86b6c2aa3ccace86daedca92547a0766fa738661c2bbdd7ec32db3f",
+    "assets/LoginView-RI7YKgfe.js": "57b37342c1e692cd3fd0b8fba3236b3a4bbdc8518ffdc798866cac7e4a55adfc",
+    "assets/RegisterView-DoX-ROhd.js": "6f56af0ad773cf875ba51ee7183121b874f026ef6229760ff5d2cd7e09db3120",
+    "assets/RegisterView-SPlKI5r2.css": "cf4f3ad81b7f9007edfaf022d439bffbe00c775fe69d6a71ffbc4529df44f2f3",
+    "assets/auth-aside-dark-CJ_jWGm-.jpg": "02cc3f2a92b1a6a1a441f8bf70dded2f98a877a6ef4348343b18845b44d39aac",
+    "assets/auth-aside-light-DXT6YTeG.jpg": "d662ca27c86bde3e10664ecebda15b02ce41f6080db0db31c9f49d00856787ce",
+    "assets/index-BMcrPJWi.css": "2ef82a84504db19970677475356e5fbfb94a9e4a51e5199f6836463e1bbb924a"
+  },
+  "verification": {
+    "unit_tests": "23 passed (155 tests)",
+    "build": "vue-tsc --noEmit && vite build passed",
+    "local_playwright_matrix": "16/16 passed (1024x768, 1280x680, 1440x900, 1920x1080 x light/dark x /login,/register)",
+    "public_chrome_checks": "4/4 passed (/login & /register x light/dark, 0 console/page/request errors, 0 horizontal overflow, 50/50 splitDiff=0, wrapW=400, pillH=36, footH=20, inputH=42, submitH=40, bg 896x1200)"
+  }
+}

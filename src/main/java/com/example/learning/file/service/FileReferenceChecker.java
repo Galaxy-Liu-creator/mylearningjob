@@ -1,7 +1,9 @@
 package com.example.learning.file.service;
 
+import com.example.learning.document.repository.DocumentImportAssetRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.repository.QuestionRepository;
+import com.example.learning.resource.repository.LearningResourceAssetRepository;
 import com.example.learning.resource.repository.LearningResourceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -12,14 +14,18 @@ import org.springframework.stereotype.Component;
 public class FileReferenceChecker {
 
     private final DocumentImportTaskRepository documentImportTaskRepository;
+    private final DocumentImportAssetRepository documentImportAssetRepository;
     private final LearningResourceRepository learningResourceRepository;
+    private final LearningResourceAssetRepository learningResourceAssetRepository;
     private final QuestionRepository questionRepository;
 
     public ReferenceState referenceState(Long storedFileId) {
-        if (documentImportTaskRepository.existsByStoredFileId(storedFileId)) {
+        if (documentImportTaskRepository.existsByStoredFileId(storedFileId)
+                || documentImportAssetRepository.existsByStoredFileId(storedFileId)) {
             return ReferenceState.DOCUMENT_IMPORT_TASK;
         }
-        if (learningResourceRepository.existsByStoredFileId(storedFileId)) {
+        if (learningResourceRepository.existsByStoredFileId(storedFileId)
+                || learningResourceAssetRepository.existsByStoredFileId(storedFileId)) {
             return ReferenceState.LEARNING_RESOURCE;
         }
         if (questionRepository.existsBySourceStoredFileId(storedFileId)) {

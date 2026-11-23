@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="抽象语言学习与书页图形">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#173044"/><stop offset="1" stop-color="#091c2a"/></linearGradient>
-    <radialGradient id="glow" cx="80%" cy="22%" r="70%"><stop stop-color="#4f83ad" stop-opacity=".72"/><stop offset="1" stop-color="#4f83ad" stop-opacity="0"/></radialGradient>
-    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eef7f5" stop-opacity=".92"/><stop offset="1" stop-color="#a8d0cc" stop-opacity=".62"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18181D"/><stop offset="1" stop-color="#09090B"/></linearGradient>
+    <radialGradient id="glow" cx="80%" cy="22%" r="66%"><stop stop-color="#2DD4BF" stop-opacity=".18"/><stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/></radialGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F4F4F5" stop-opacity=".22"/><stop offset="1" stop-color="#A1A1AA" stop-opacity=".08"/></linearGradient>
   </defs>
   <rect width="1200" height="360" fill="url(#bg)"/><rect width="1200" height="360" fill="url(#glow)"/>
-  <g fill="none" stroke="#dcecf7" stroke-opacity=".12"><path d="M690 50c110-54 258-28 347 69s93 198 34 264"/><path d="M738 77c79-28 180-6 244 58s75 138 44 201"/></g>
-  <path d="M715 103c80-33 150-23 211 28v167c-62-47-132-59-211-25Z" fill="url(#page)"/>
-  <path d="M926 131c61-51 131-61 211-28v170c-79-34-149-22-211 25Z" fill="#d7e9ef" fill-opacity=".78"/>
-  <path d="M926 131v167" stroke="#d6ad63" stroke-width="4"/>
-  <g fill="none" stroke="#254e68" stroke-width="4" stroke-linecap="round" opacity=".5"><path d="M755 151h119M755 180h137M755 209h104"/><path d="M976 151h112M960 180h133M976 209h93"/></g>
-  <g fill="none" stroke="#8fd3ca" stroke-width="3" stroke-linecap="round"><path d="M665 135c-25 17-38 38-38 63s13 46 38 63"/><path d="M632 113c-42 27-63 55-63 85s21 58 63 85"/></g>
+  <g fill="none" stroke="#FAFAFA" stroke-opacity=".09"><path d="M690 50c110-54 258-28 347 69s93 198 34 264"/><path d="M738 77c79-28 180-6 244 58s75 138 44 201"/></g>
+  <path d="M715 103c80-33 150-23 211 28v167c-62-47-132-59-211-25Z" fill="url(#page)" stroke="#D4D4D8" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M926 131c61-51 131-61 211-28v170c-79-34-149-22-211 25Z" fill="#27272A" fill-opacity=".45" stroke="#A1A1AA" stroke-opacity=".4" stroke-width="2"/>
+  <path d="M926 131v167" stroke="#2DD4BF" stroke-width="3.5"/>
+  <g fill="none" stroke="#D4D4D8" stroke-width="3.5" stroke-linecap="round" opacity=".45"><path d="M755 151h119M755 180h137M755 209h104"/><path d="M976 151h112M960 180h133M976 209h93"/></g>
+  <g fill="none" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round" opacity=".75"><path d="M665 135c-25 17-38 38-38 63s13 46 38 63"/><path d="M632 113c-42 27-63 55-63 85s21 58 63 85"/></g>
 </svg>

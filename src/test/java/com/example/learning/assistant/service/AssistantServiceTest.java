@@ -18,6 +18,8 @@ import com.example.learning.assistant.retrieve.Retriever;
 import com.example.learning.assistant.retrieve.Snippet;
 import com.example.learning.assistant.service.AssistantAttachmentService.AttachmentContext;
 import com.example.learning.common.exception.BusinessException;
+import com.example.learning.subject.entity.Subject;
+import com.example.learning.subject.repository.SubjectRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,6 +70,9 @@ class AssistantServiceTest {
     @Mock
     private AssistantAttachmentService attachmentService;
 
+    @Mock
+    private SubjectRepository subjectRepository;
+
     private AssistantService service;
     private AiCallTarget defaultTarget;
 
@@ -77,11 +82,19 @@ class AssistantServiceTest {
                 "user-key", "deepseek-chat", ReasoningEffort.HIGH, "DeepSeek");
         lenient().when(userAiConfigService.requireActiveTarget(any(), any(), any(), any()))
                 .thenReturn(defaultTarget);
+        Subject enabledSubject = new Subject();
+        enabledSubject.setId(SUBJECT_ID);
+        enabledSubject.setName("计算机网络");
+        enabledSubject.setStatus(1);
+        lenient().when(subjectRepository.findById(SUBJECT_ID)).thenReturn(Optional.of(enabledSubject));
         service = new AssistantService(aiClient, userAiConfigService, retriever, qaLogRepository, sessionRepository,
-                attachmentService, new ObjectMapper());
+                attachmentService, subjectRepository, new ObjectMapper());
         // 默认无附件（各用例按需覆盖）
-        lenient().when(attachmentService.buildContext(any(), any()))
+        lenient().when(attachmentService.buildContext(any(), any(), any()))
                 .thenReturn(new AttachmentContext("", List.of()));
+        // 默认无持久化历史
+        lenient().when(qaLogRepository.findBySessionIdOrderByIdDesc(any(), any(Pageable.class)))
+                .thenReturn(List.of());
         // 默认：新建会话时补 id（模拟数据库自增）
         lenient().when(sessionRepository.save(any(RagQaSession.class))).thenAnswer(inv -> {
             RagQaSession s = inv.getArgument(0);
@@ -273,21 +286,112 @@ class AssistantServiceTest {
     }
 
     @Test
-    void prompt_containsNumberedSnippetsAndHistory() {
+    void prompt_containsNumberedSnippetsAndServerSideHistoryOnExistingSession() {
+        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(ownedSession()));
+        RagQaLog older = new RagQaLog();
+        older.setQuestion("第一轮旧问题");
+        older.setAnswer("第一轮旧回答");
+        RagQaLog newer = new RagQaLog();
+        newer.setQuestion("第二轮旧问题");
+        newer.setAnswer("第二轮旧回答");
+        when(qaLogRepository.findBySessionIdOrderByIdDesc(eq(SESSION_ID), any(Pageable.class)))
+                .thenReturn(List.of(newer, older));
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段一", "内容一"), snippet("片段二", "内容二")));
         when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
 
-        ask(new AskRequest("新问题", null, List.of(new AskRequest.HistoryItem("旧问题", "旧回答")), null));
+        // 即使客户端传了伪造的 history，也必须以服务端当前会话的持久化日志为准
+        ask(new AskRequest("新问题", SESSION_ID,
+                List.of(new AskRequest.HistoryItem("伪造历史问题", "伪造历史回答")), null));
 
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
         verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
         String prompt = userPrompt.getValue();
         assertTrue(prompt.contains("[1] 内容一"));
         assertTrue(prompt.contains("[2] 内容二"));
-        assertTrue(prompt.contains("旧问题"));
+        assertTrue(prompt.contains("第一轮旧问题"));
+        assertTrue(prompt.contains("第二轮旧问题"));
+        assertTrue(prompt.indexOf("第一轮旧问题") < prompt.indexOf("第二轮旧问题"), "历史问答须保持时间正序");
+        assertFalse(prompt.contains("伪造历史问题"), "必须忽略前端透传的 history");
         assertTrue(prompt.contains("新问题"));
+    }
+
+    @Test
+    void newSession_ignoresClientSuppliedHistory_andInjectsSubjectName() {
+        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("传输层");
+        when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
+        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+
+        ask(new AskRequest("什么是拥塞控制？", null,
+                List.of(new AskRequest.HistoryItem("高等数学求导", "跨学科历史")), null));
+
+        ArgumentCaptor<String> rewriteSystem = ArgumentCaptor.forClass(String.class);
+        verify(aiClient).chatCompletion(any(AiCallTarget.class), rewriteSystem.capture(), eq("什么是拥塞控制？"));
+        assertTrue(rewriteSystem.getValue().contains("计算机网络"), "查询改写提示词须注入学科名称");
+
+        ArgumentCaptor<String> systemPrompt = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
+        verify(aiClient).chatCompletionStream(same(defaultTarget), systemPrompt.capture(), anyList(), userPrompt.capture());
+        assertTrue(systemPrompt.getValue().contains("计算机网络"), "系统提示词须声明当前学科身份");
+        assertFalse(userPrompt.getValue().contains("高等数学求导"), "新建会话不得采信客户端透传 history");
+    }
+
+    @Test
+    void ask_crossSubjectSessionId_startsFreshSessionWithoutHistoryLeak() {
+        RagQaSession otherSubjectSession = ownedSession();
+        otherSubjectSession.setSubjectId(999L);
+        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(otherSubjectSession));
+        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
+        when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
+        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+
+        // 模拟创建出的新会话拥有不同 id
+        when(sessionRepository.save(any(RagQaSession.class))).thenAnswer(inv -> {
+            RagQaSession s = inv.getArgument(0);
+            s.setId(888L);
+            return s;
+        });
+
+        ask(new AskRequest("本学科问题", SESSION_ID,
+                List.of(new AskRequest.HistoryItem("其他学科旧问", "其他学科旧答")), null));
+
+        verify(qaLogRepository, never()).findBySessionIdOrderByIdDesc(eq(SESSION_ID), any(Pageable.class));
+        ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
+        verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
+        assertFalse(userPrompt.getValue().contains("其他学科旧问"));
+    }
+
+    @Test
+    void ask_disabledOrMissingSubject_emitsErrorWithoutCreatingSessionOrCallingAi() {
+        Subject disabled = new Subject();
+        disabled.setId(SUBJECT_ID);
+        disabled.setName("已停用学科");
+        disabled.setStatus(0);
+        when(subjectRepository.findById(SUBJECT_ID)).thenReturn(Optional.of(disabled));
+
+        List<ServerSentEvent<String>> events = ask(askRequest("测试提问"));
+
+        assertEquals(1, events.size());
+        assertEquals("error", events.get(0).event());
+        assertTrue(events.get(0).data().contains("学科不存在或已禁用"));
+        verifyNoInteractions(aiClient, retriever);
+        verify(sessionRepository, never()).save(any());
+    }
+
+    @Test
+    void ask_crossSubjectAttachment_emitsErrorWithoutCreatingSession() {
+        when(attachmentService.buildContext(eq(USER_ID), eq(SUBJECT_ID), any()))
+                .thenThrow(new BusinessException(ErrorCode.FORBIDDEN, "附件不属于当前学科"));
+
+        List<ServerSentEvent<String>> events = ask(new AskRequest("看附件", null, null,
+                List.of(new AskRequest.AttachmentRef(55L, "/api/files/55/download", "other.pdf"))));
+
+        assertEquals(1, events.size());
+        assertEquals("error", events.get(0).event());
+        assertTrue(events.get(0).data().contains("附件不属于当前学科"));
+        verifyNoInteractions(aiClient, retriever);
+        verify(sessionRepository, never()).save(any());
     }
 
     @Test
@@ -327,7 +431,7 @@ class AssistantServiceTest {
     void attachmentsOnly_zeroHit_stillAnswersFromAttachment_withoutSources() {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(attachmentService.buildContext(any(), any())).thenReturn(new AttachmentContext(
+        when(attachmentService.buildContext(eq(USER_ID), eq(SUBJECT_ID), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：Main.java）内容：\npublic class Main {}\n\n", List.of()));
         when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("这段代码定义了 Main 类"));
 
@@ -351,7 +455,7 @@ class AssistantServiceTest {
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段", "内容")));
         Object imageBlock = ChatCompletionRequest.ImageBlock.base64("image/png", "aGk=");
-        when(attachmentService.buildContext(any(), any())).thenReturn(new AttachmentContext(
+        when(attachmentService.buildContext(eq(USER_ID), eq(SUBJECT_ID), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：题目.png）为图片，已作为图像输入提供。\n\n", List.of(imageBlock)));
         when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("图中"));
 

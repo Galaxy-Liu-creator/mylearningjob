@@ -43,19 +43,14 @@ public class SubjectService {
     private final QuestionService questionService;
     private final LearningResourceRepository resourceRepository;
     private final StoredFileService storedFileService;
+    private final SubjectCatalogService catalog;
 
     /**
      * 创建学科
      */
     @Transactional
     public SubjectVO createSubject(CreateSubjectRequest request) {
-        Subject subject = new Subject();
-        subject.setName(request.name());
-        subject.setDescription(request.description());
-        subject.setSort(request.sort() != null ? request.sort() : 0);
-        subject.setStatus(1);
-
-        return toVO(subjectRepository.save(subject));
+        return toVO(catalog.create(request, com.example.learning.security.SecurityUtils.currentUser()));
     }
 
     /**
@@ -66,7 +61,8 @@ public class SubjectService {
         Subject subject = subjectRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
 
-        subject.setName(request.name());
+        SubjectCatalogService.requireAdmin(com.example.learning.security.SecurityUtils.currentUser());
+        catalog.rename(subject, request.name(), com.example.learning.security.SecurityUtils.currentUser());
         subject.setDescription(request.description());
         if (request.sort() != null) {
             subject.setSort(request.sort());
@@ -153,6 +149,7 @@ public class SubjectService {
             throw new BusinessException(ErrorCode.INVALID_OPERATION, "请先撤销学科封面后再删除学科");
         }
 
+        catalog.removeEmptyStructure(id);
         subjectRepository.deleteById(id);
     }
 
@@ -217,12 +214,31 @@ public class SubjectService {
         return resolveSubjectCategoryIds(subject);
     }
 
+    /** Upload choices may also include categories proven by stable published-task ownership. */
+    public Set<Long> uploadCategoryIds(Long subjectId) {
+        Set<Long> ids = subjectCategoryIds(subjectId);
+        ids.addAll(questionRepository.findPublishedCategoryIdsBySubjectId(subjectId));
+        return ids;
+    }
+
     /**
-     * 解析学科归属的分类集合：按学科名匹配顶级分类，返回该顶级分类自身 + 其全部子分类 id。
-     * 学科名无对应顶级分类时返回空集合（该学科尚无题库）。
+     * 新学科分类按 ID 归属；历史根分类继续使用兼容读取，保留原有章节。
      */
     public Set<Long> resolveSubjectCategoryIds(Subject subject) {
         Set<Long> ids = new LinkedHashSet<>();
+        var linked = categoryRepository.findBySubjectId(subject.getId());
+        linked.forEach(category -> ids.add(category.getId()));
+        var boundRoots = linked.stream().filter(category -> category.getParentId() == null).toList();
+        if (!boundRoots.isEmpty()) {
+            for (Category root : boundRoots) {
+                for (Category child : categoryRepository.findByParentId(root.getId())) {
+                    if (child.getSubjectId() == null || subject.getId().equals(child.getSubjectId())) {
+                        ids.add(child.getId());
+                    }
+                }
+            }
+            return ids;
+        }
         if (subject.getName() == null || subject.getName().isBlank()) {
             return ids;
         }

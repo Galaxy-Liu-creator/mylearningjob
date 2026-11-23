@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.learning.study.mapper.ResourceReadingMapper">
+
+    <resultMap id="resourceTotalsMap" type="com.example.learning.study.dto.ResourceReadTotalsDTO">
+        <constructor>
+            <arg column="total_resources_read" javaType="_long"/>
+            <arg column="today_resources_read" javaType="_long"/>
+            <arg column="total_read_seconds" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="dailyResourceCountMap" type="com.example.learning.study.dto.DailyResourceCountDTO">
+        <constructor>
+            <arg column="study_date" javaType="java.time.LocalDate"/>
+            <arg column="resource_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="readSummaryMap" type="com.example.learning.study.dto.ResourceReadSummaryVO">
+        <constructor>
+            <arg column="resource_id" javaType="java.lang.Long"/>
+            <arg column="subject_id" javaType="java.lang.Long"/>
+            <arg column="subject_name" javaType="java.lang.String"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="total_read_seconds" javaType="_long"/>
+            <arg column="read_days" javaType="_long"/>
+            <arg column="max_block_sort" javaType="_int"/>
+            <arg column="total_blocks" javaType="_int"/>
+            <arg column="last_read_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="readingBookmarkMap" type="com.example.learning.resource.dto.ResourceVO$ReadingBookmarkVO">
+        <constructor>
+            <arg column="block_sort" javaType="_int"/>
+            <arg column="total_blocks" javaType="_int"/>
+            <arg column="scroll_ratio" javaType="_double"/>
+            <arg column="completed" javaType="_boolean"/>
+            <arg column="last_read_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="upsertDailyRead">
+        insert into resource_reading_record (
+            user_id, resource_id, subject_id, study_date,
+            read_seconds, last_block_sort, current_block_sort, scroll_ratio, completed,
+            total_blocks, view_count, first_read_at, last_read_at
+        ) values (
+            #{userId}, #{resourceId}, #{subjectId}, #{studyDate},
+            #{deltaSeconds}, #{lastBlockSort}, #{currentBlockSort}, #{scrollRatio}, #{completed},
+            #{totalBlocks},
+            case when #{viewIncrement} > 0 then #{viewIncrement} else 1 end,
+            now(), now()
+        )
+        on duplicate key update
+            subject_id = values(subject_id),
+            read_seconds = least(86400, read_seconds + values(read_seconds)),
+            last_block_sort = greatest(last_block_sort, values(last_block_sort)),
+            current_block_sort = case when #{preserveBookmark} then current_block_sort else values(current_block_sort) end,
+            scroll_ratio = case when #{preserveBookmark} then scroll_ratio else values(scroll_ratio) end,
+            completed = case when #{preserveBookmark} then completed else values(completed) end,
+            total_blocks = values(total_blocks),
+            view_count = view_count + #{viewIncrement},
+            last_read_at = now()
+    </insert>
+
+    <select id="selectLatestBookmark" resultMap="readingBookmarkMap">
+        select case when current_block_sort > 0 then current_block_sort else last_block_sort end as block_sort,
+               total_blocks,
+               scroll_ratio,
+               completed,
+               last_read_at
+        from resource_reading_record
+        where user_id = #{userId}
+          and resource_id = #{resourceId}
+        order by last_read_at desc, id desc
+        limit 1
+    </select>
+
+    <select id="selectTotals" resultMap="resourceTotalsMap">
+        select count(distinct resource_id)                                              as total_resources_read,
+               coalesce(sum(case when study_date = #{today} then 1 else 0 end), 0)      as today_resources_read,
+               coalesce(sum(read_seconds), 0)                                           as total_read_seconds
+        from resource_reading_record
+        where user_id = #{userId}
+    </select>
+
+    <select id="selectReadDates" resultType="java.time.LocalDate">
+        select distinct study_date
+        from resource_reading_record
+        where user_id = #{userId}
+          and study_date >= #{fromDate}
+    </select>
+
+    <select id="selectDailyCounts" resultMap="dailyResourceCountMap">
+        select study_date,
+               count(*) as resource_count
+        from resource_reading_record
+        where user_id = #{userId}
+          and study_date >= #{fromDate}
+        group by study_date
+    </select>
+
+    <select id="selectReadSummaries" resultMap="readSummaryMap">
+        select rrr.resource_id,
+               lr.subject_id,
+               coalesce(s.name, '')                           as subject_name,
+               lr.title,
+               coalesce(sum(rrr.read_seconds), 0)             as total_read_seconds,
+               count(*)                                       as read_days,
+               coalesce(max(rrr.last_block_sort), 0)          as max_block_sort,
+               coalesce(max(rrr.total_blocks), 0)             as total_blocks,
+               max(rrr.last_read_at)                          as last_read_at
+        from resource_reading_record rrr
+        inner join learning_resource lr on lr.id = rrr.resource_id
+        left join subject s on s.id = lr.subject_id
+        where rrr.user_id = #{userId}
+          and lr.status = 'PUBLISHED'
+        <if test="subjectId != null">
+          and lr.subject_id = #{subjectId}
+        </if>
+        group by rrr.resource_id, lr.subject_id, s.name, lr.title
+        order by last_read_at desc, rrr.resource_id desc
+        limit #{limit} offset #{offset}
+    </select>
+
+    <select id="countDistinctResources" resultType="long">
+        select count(distinct rrr.resource_id)
+        from resource_reading_record rrr
+        inner join learning_resource lr on lr.id = rrr.resource_id
+        where rrr.user_id = #{userId}
+          and lr.status = 'PUBLISHED'
+        <if test="subjectId != null">
+          and lr.subject_id = #{subjectId}
+        </if>
+    </select>
+</mapper>

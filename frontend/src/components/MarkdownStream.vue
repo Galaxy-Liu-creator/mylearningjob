@@ -22,18 +22,18 @@ const html = computed(() =>
 <style scoped>
 .md-stream {
   font-size: 14px;
-  line-height: 1.75;
-  color: var(--text-900, #15211f);
+  line-height: 1.78;
+  color: var(--text-700);
   word-break: break-word;
 }
 
 .md-body :deep(h2) {
-  margin: 18px 0 8px;
+  margin: 16px 0 8px;
   font-size: 15px;
   font-weight: 700;
-  color: var(--primary-700, #1f6f63);
+  color: var(--text-900);
   padding-left: 10px;
-  border-left: 3px solid var(--primary-500, #2a8074);
+  border-left: 2px solid var(--jade-600);
 }
 
 .md-body :deep(h2:first-child) {
@@ -55,13 +55,15 @@ const html = computed(() =>
 }
 
 .md-body :deep(strong) {
-  color: var(--primary-700, #1f6f63);
+  color: var(--text-900);
 }
 
 .md-body :deep(code) {
   padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--primary-50, #eef6f4);
-  font-size: 13px;
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--text-900);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }
 </style>

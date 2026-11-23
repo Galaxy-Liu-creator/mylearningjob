@@ -52,8 +52,7 @@ const showFooter = computed(() => route.meta.showSiteFooter === true)
 </template>
 
 <style scoped>
-.public-layout { --text-500: #58716b; }
-html.dark .public-layout { --text-500: #89a19b; }
+/* 首页与站内页脚统一方案 C 精雕色系 */
 .public-layout {
   min-height: 100vh;
   display: flex;
@@ -114,7 +113,7 @@ html.dark .public-layout { --text-500: #89a19b; }
   transition: color var(--dur-fast) var(--ease-out);
 }
 
-.footer-col a:hover { color: var(--accent-500); }
+.footer-col a:hover { color: var(--jade-600); }
 
 .footer-bottom {
   border-top: 1px solid var(--border-200);

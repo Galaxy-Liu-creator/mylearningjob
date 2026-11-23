@@ -78,5 +78,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
             """, nativeQuery = true)
     long countPublishedSetsBySubjectId(@Param("subjectId") Long subjectId);
 
+    @Query(value = """
+            select distinct q.category_id from question q
+            join document_import_task t on t.stored_file_id = q.source_stored_file_id
+            where t.subject_id = :subjectId and t.import_type = 'QUESTION_BANK'
+              and t.status = 'PUBLISHED' and q.status = 1
+            """, nativeQuery = true)
+    List<Long> findPublishedCategoryIdsBySubjectId(@Param("subjectId") Long subjectId);
+
     boolean existsBySourceStoredFileId(Long storedFileId);
 }

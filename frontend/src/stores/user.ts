@@ -10,6 +10,7 @@ import {
   setStoredUser,
   setTokens,
 } from '@/utils/auth'
+import { clearAuthenticatedImageCache } from '@/utils/authenticatedImageCache'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -26,6 +27,9 @@ export const useUserStore = defineStore('user', {
 
   actions: {
     setAuth(payload: LoginResultVO, remember = false) {
+      if (this.userInfo?.id && this.userInfo.id !== payload.user.id) {
+        clearAuthenticatedImageCache()
+      }
       this.accessToken = payload.accessToken
       this.refreshToken = payload.refreshToken
       this.userInfo = payload.user
@@ -54,6 +58,7 @@ export const useUserStore = defineStore('user', {
     },
 
     clear() {
+      clearAuthenticatedImageCache()
       this.accessToken = ''
       this.refreshToken = ''
       this.userInfo = null

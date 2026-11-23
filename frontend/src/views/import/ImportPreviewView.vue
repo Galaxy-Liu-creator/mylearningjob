@@ -10,8 +10,18 @@
     <div v-else-if="error" class="learning-error" role="alert">{{ error }}<el-button @click="loadTaskPreview">重新加载</el-button></div>
     <div v-else-if="task" class="preview-content">
       <div class="preview-file">
-        <p>{{ task.fileName }}</p><span>{{ previewSubject }}</span><span>{{ contentCount }}</span>
-        <span v-if="task.status !== 'REVIEWING'" role="status">{{ getStatusText(task.status) }}</span>
+        <p>{{ task.fileName }}</p>
+        <span>{{ previewSubject }}</span>
+        <span v-if="task.subjectReviewStatus === 'PENDING'" class="preview-badge is-pending">待审学科</span>
+        <span v-if="task.requestedCategoryName" class="preview-badge">新分类：{{ task.requestedCategoryName }}</span>
+        <span>{{ contentCount }}</span>
+        <span v-if="task.status !== 'REVIEWING'" role="status" :class="{ 'is-rejected': task.status === 'REJECTED' }">{{ getStatusText(task.status) }}</span>
+      </div>
+      <div v-if="task.status === 'REJECTED' && task.reviewReason" class="review-banner is-rejected" role="alert">
+        <strong>审核已驳回：</strong><span>{{ task.reviewReason }}</span>
+      </div>
+      <div v-else-if="task.status === 'REVIEWING' && task.subjectReviewStatus === 'PENDING' && !isAdmin" class="review-banner is-pending" role="status">
+        新学科「{{ task.subjectName }}」待管理员审核，通过后将同步创建学科并发布内容。
       </div>
       <div v-if="questionBankData" class="question-bank-section">
         <nav class="chapter-nav" aria-label="核对章节">
@@ -38,17 +48,49 @@
         <article v-for="(block, index) in learningResourceData.blocks" :key="index" class="preview-block">
           <div class="block-title-row"><h3>{{ block.title }}</h3><el-button v-if="canEdit" link type="primary" :disabled="publishing || savingPreview" :aria-label="`编辑 ${block.title}`" @click="editBlock(block)">编辑</el-button></div>
           <p v-if="block.summary" class="block-summary">{{ block.summary }}</p>
+          <div v-if="block.content_markdown" class="block-markdown">
+            <h4>详细讲解</h4>
+            <MarkdownStream :text="block.content_markdown" />
+          </div>
           <div class="block-details">
             <section v-if="block.key_points?.length"><h4>关键点</h4><ul><li v-for="(point, idx) in block.key_points" :key="idx">{{ point }}</li></ul></section>
             <section v-if="block.examples?.length"><h4>示例</h4><ul><li v-for="(example, idx) in block.examples" :key="idx">{{ example }}</li></ul></section>
           </div>
+          <section v-if="block.worked_examples?.length" class="block-worked">
+            <h4>典型例题</h4>
+            <div v-for="(item, wIdx) in block.worked_examples" :key="wIdx" class="block-worked-card">
+              <p class="block-worked-title"><strong>例题 {{ wIdx + 1 }}<template v-if="item.title"> · {{ item.title }}</template></strong></p>
+              <p class="block-worked-text">{{ item.prompt }}</p>
+              <p v-if="item.solution" class="block-worked-meta"><strong>解析：</strong>{{ item.solution }}</p>
+              <p v-if="item.answer" class="block-worked-meta"><strong>答案：</strong>{{ item.answer }}</p>
+            </div>
+          </section>
+          <section v-if="block.images?.length" class="block-images">
+            <h4>关联配图（{{ block.images.length }}）</h4>
+            <div class="block-image-grid">
+              <figure v-for="img in block.images" :key="img.stored_file_id" class="block-figure">
+                <AuthenticatedImage
+                  v-if="img.stored_file_id"
+                  :src="`/api/files/${img.stored_file_id}/download?inline=true`"
+                  :alt="img.caption || '讲义配图'"
+                  class="block-figure-img"
+                />
+                <figcaption class="block-figure-cap">
+                  {{ img.caption || '讲义配图' }}<template v-if="img.page_no"> · P.{{ img.page_no }}</template>
+                </figcaption>
+              </figure>
+            </div>
+          </section>
           <p v-if="block.page_range" class="block-page-range">第 {{ block.page_range }} 页</p>
         </article>
       </section>
       <p v-else class="no-data-state" role="status">暂无预览内容</p>
       <div class="action-bar">
-        <el-button size="large" :disabled="publishing || savingPreview" @click="goBack">返回上传</el-button>
-        <el-button v-if="canPublish" type="primary" size="large" :loading="publishing" :disabled="savingPreview || (!questionBankData && !learningResourceData)" @click="handlePublish">发布到系统</el-button>
+        <el-button size="large" :disabled="publishing || savingPreview || reviewing" @click="goBack">返回上传</el-button>
+        <el-button v-if="canResubmit" type="primary" size="large" :loading="reviewing" :disabled="savingPreview" @click="openResubmitDialog">调整归属并重新提交</el-button>
+        <el-button v-if="canAdminReview" type="danger" plain size="large" :disabled="publishing || savingPreview || reviewing" @click="openRejectDialog">驳回</el-button>
+        <el-button v-if="canAdminApprovePending" type="primary" size="large" :loading="reviewing" :disabled="savingPreview || (!questionBankData && !learningResourceData)" @click="openApproveDialog">通过并发布</el-button>
+        <el-button v-if="canPublish" type="primary" size="large" :loading="publishing" :disabled="savingPreview || reviewing || (!questionBankData && !learningResourceData)" @click="handlePublish">发布到系统</el-button>
       </div>
     </div>
     <!-- 编辑题目对话框 -->
@@ -204,10 +246,19 @@
           <el-input
             v-model="editingBlock.summary"
             type="textarea"
-            :rows="4"
-            placeholder="请输入板块摘要"
+            :rows="3"
+            placeholder="请输入板块导读摘要"
             maxlength="500"
             show-word-limit
+          />
+        </el-form-item>
+
+        <el-form-item label="详细讲解">
+          <el-input
+            v-model="editingBlock.content_markdown"
+            type="textarea"
+            :rows="6"
+            placeholder="支持 Markdown 分段、表格与代码块"
           />
         </el-form-item>
 
@@ -275,6 +326,66 @@
           </div>
         </el-form-item>
 
+        <el-form-item label="典型例题">
+          <div class="list-editor">
+            <div
+              v-for="(item, wIdx) in editingBlock.worked_examples"
+              :key="wIdx"
+              class="worked-edit-item"
+            >
+              <div class="list-item">
+                <el-input v-model="item.title" placeholder="例题标题（可选，如 例 1.1）" class="list-item-input" />
+                <el-button
+                  type="danger"
+                  size="small"
+                  circle
+                  :icon="Close"
+                  :aria-label="`删除例题 ${wIdx + 1}`"
+                  @click="editingBlock.worked_examples?.splice(wIdx, 1)"
+                />
+              </div>
+              <el-input v-model="item.prompt" type="textarea" :rows="2" placeholder="例题题干" />
+              <el-input v-model="item.solution" type="textarea" :rows="2" placeholder="解题分析与步骤" />
+              <el-input v-model="item.answer" placeholder="最终答案或结论（可选）" />
+            </div>
+            <el-button
+              type="primary"
+              plain
+              size="small"
+              class="add-list-item-btn"
+              @click="editingBlock.worked_examples?.push({ title: '', prompt: '', solution: '', answer: '' })"
+            >
+              + 添加例题
+            </el-button>
+          </div>
+        </el-form-item>
+
+        <el-form-item v-if="editingBlock.images?.length" label="关联配图">
+          <div class="list-editor">
+            <div
+              v-for="(img, imgIdx) in editingBlock.images"
+              :key="img.stored_file_id"
+              class="image-edit-item"
+            >
+              <AuthenticatedImage
+                v-if="img.stored_file_id"
+                :src="`/api/files/${img.stored_file_id}/download?inline=true`"
+                :alt="img.caption || '讲义配图'"
+                class="image-edit-thumb"
+              />
+              <el-input v-model="img.caption" placeholder="输入配图图注" class="list-item-input" />
+              <el-button
+                type="danger"
+                size="small"
+                circle
+                :icon="Close"
+                :aria-label="`移除配图 ${imgIdx + 1}`"
+                @click="editingBlock.images?.splice(imgIdx, 1)"
+              />
+            </div>
+          </div>
+        </el-form-item>
+
         <el-form-item label="页码范围">
           <el-input
             v-model="editingBlock.page_range"
@@ -290,16 +401,155 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 管理员审核通过对话框 -->
+    <el-dialog
+      v-model="approveDialogVisible"
+      title="通过审核并发布"
+      width="min(520px, calc(100vw - 48px))"
+      class="import-edit-dialog"
+      append-to-body
+      :close-on-click-modal="false"
+      :close-on-press-escape="!reviewing"
+      :show-close="!reviewing"
+    >
+      <el-form label-position="top" :disabled="reviewing">
+        <el-form-item label="学科归属方式">
+          <el-radio-group v-model="approveMode">
+            <el-radio value="create">创建或复用申请学科「{{ task?.subjectName }}」</el-radio>
+            <el-radio value="existing">归入已有启用学科</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="approveMode === 'existing'" label="目标学科">
+          <el-select v-model="approveSubjectId" filterable placeholder="选择已有学科" style="width: 100%">
+            <el-option v-for="subject in enabledSubjects" :key="subject.id" :label="subject.name" :value="subject.id" />
+          </el-select>
+        </el-form-item>
+        <p v-if="task?.requestedCategoryName" class="review-dialog-note">
+          发布时将在目标学科下自动创建分类「{{ task.requestedCategoryName }}」。
+        </p>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :disabled="reviewing" @click="approveDialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="reviewing" @click="submitApprove">确认通过并发布</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 管理员驳回对话框 -->
+    <el-dialog
+      v-model="rejectDialogVisible"
+      title="驳回导入任务"
+      width="min(520px, calc(100vw - 48px))"
+      class="import-edit-dialog"
+      append-to-body
+      :close-on-click-modal="false"
+      :close-on-press-escape="!reviewing"
+      :show-close="!reviewing"
+    >
+      <el-form label-position="top" :disabled="reviewing">
+        <el-form-item label="驳回原因（1–500 字符）" required>
+          <el-input
+            v-model="rejectReason"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            placeholder="请说明驳回原因，原上传者修改后可重新提交"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :disabled="reviewing" @click="rejectDialogVisible = false">取消</el-button>
+          <el-button type="danger" :loading="reviewing" @click="submitReject">确认驳回</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 原上传者调整归属并重提对话框 -->
+    <el-dialog
+      v-model="resubmitDialogVisible"
+      title="调整归属并重新提交"
+      width="min(520px, calc(100vw - 48px))"
+      class="import-edit-dialog"
+      append-to-body
+      :close-on-click-modal="false"
+      :close-on-press-escape="!reviewing"
+      :show-close="!reviewing"
+    >
+      <el-form label-position="top" :disabled="reviewing">
+        <el-form-item label="所属学科" required>
+          <el-select
+            v-model="resubmitForm.subjectId"
+            filterable
+            allow-create
+            clearable
+            default-first-option
+            placeholder="选择或输入新学科"
+            style="width: 100%"
+            @change="onResubmitSubjectChange"
+          >
+            <el-option v-for="subject in enabledSubjects" :key="subject.id" :label="subject.name" :value="subject.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="资料分类（选填）">
+          <el-input
+            v-if="useResubmitCategoryTextInput"
+            v-model="resubmitCategoryText"
+            clearable
+            maxlength="50"
+            :placeholder="isResubmitNewSubject ? '输入新分类名称（留空按章节分类）' : '输入新分类名称（选填）'"
+          />
+          <el-select
+            v-else
+            v-model="resubmitForm.categoryId"
+            filterable
+            allow-create
+            clearable
+            default-first-option
+            :loading="resubmitCategoriesLoading"
+            placeholder="选择或输入新分类"
+            style="width: 100%"
+          >
+            <el-option v-for="c in resubmitFlatCategories" :key="c.id" :label="c.label" :value="c.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :disabled="reviewing" @click="resubmitDialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="reviewing" @click="submitResubmit">提交审核</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { getActivePinia } from 'pinia'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
-import { getTaskPreview, publishTask, updateTaskPreview, type ImportTaskVO } from '@/api/import'
+import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
+import MarkdownStream from '@/components/MarkdownStream.vue'
+import {
+  approveImportReview,
+  getTaskPreview,
+  publishTask,
+  rejectImportReview,
+  resubmitImportTask,
+  updateTaskPreview,
+  type ImportTaskVO,
+} from '@/api/import'
+import { resolveImportTarget } from '@/api/importUploads'
+import { getSubjects, type SubjectVO } from '@/api/subject'
+import { getCategories } from '@/api/question'
+import type { CategoryVO } from '@/types/api'
+import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/utils/request'
 
 // 路由
@@ -334,11 +584,30 @@ interface QuestionBankExtractionResult {
   chapters: Chapter[]
 }
 
+interface BlockWorkedExample {
+  title?: string
+  prompt: string
+  solution?: string
+  answer?: string
+}
+
+interface BlockImage {
+  asset_key?: string
+  stored_file_id?: number
+  caption?: string
+  page_no?: number
+  width?: number
+  height?: number
+}
+
 interface Block {
   title: string
   summary: string
+  content_markdown?: string
   key_points: string[]
   examples: string[]
+  worked_examples?: BlockWorkedExample[]
+  images?: BlockImage[]
   page_range: string
 }
 
@@ -349,10 +618,40 @@ interface LearningResourceExtractionResult {
 }
 
 // 状态管理
+const activePinia = getActivePinia()
+const userStore = activePinia ? useUserStore(activePinia) : null
 const loading = ref(false)
 const publishing = ref(false)
 const savingPreview = ref(false)
+const reviewing = ref(false)
 const error = ref('')
+const subjects = ref<SubjectVO[]>([])
+const enabledSubjects = computed(() => subjects.value.filter(subject => subject.status === 1))
+const approveDialogVisible = ref(false)
+const approveMode = ref<'create' | 'existing'>('create')
+const approveSubjectId = ref<number | undefined>(undefined)
+const rejectDialogVisible = ref(false)
+const rejectReason = ref('')
+const resubmitDialogVisible = ref(false)
+const resubmitForm = reactive({
+  subjectId: undefined as number | string | undefined,
+  categoryId: undefined as number | string | undefined,
+})
+const resubmitCategories = ref<CategoryVO[]>([])
+const resubmitCategoriesLoading = ref(false)
+let resubmitCatSeq = 0
+const resubmitFlatCategories = computed(() =>
+  resubmitCategories.value.flatMap(top => [
+    { id: top.id, label: top.name },
+    ...(top.children ?? []).map(child => ({ id: child.id, label: `${top.name} / ${child.name}` })),
+  ]),
+)
+const isResubmitNewSubject = computed(() => typeof resubmitForm.subjectId === 'string' && resubmitForm.subjectId.trim().length > 0)
+const useResubmitCategoryTextInput = computed(() => isResubmitNewSubject.value || (!resubmitCategoriesLoading.value && resubmitFlatCategories.value.length === 0))
+const resubmitCategoryText = computed({
+  get: () => (typeof resubmitForm.categoryId === 'string' ? resubmitForm.categoryId : ''),
+  set: (value: string) => { resubmitForm.categoryId = value || undefined },
+})
 const task = ref<ImportTaskVO | null>(null)
 const questionBankData = ref<QuestionBankExtractionResult | null>(null)
 const learningResourceData = ref<LearningResourceExtractionResult | null>(null)
@@ -374,11 +673,19 @@ const editingBlockTarget = ref<Block | null>(null)
 const editingBlockIndex = ref<number | null>(null)
 
 // 计算属性
+const isAdmin = computed(() => userStore?.isAdmin === true)
 const canEdit = computed(() => task.value?.canEdit === true)
 const canPublish = computed(() => task.value?.canPublish === true)
+const canResubmit = computed(() => task.value?.canResubmit === true)
+const canAdminReview = computed(() =>
+  isAdmin.value && task.value?.status === 'REVIEWING' && task.value.legacyFrozen === false,
+)
+const canAdminApprovePending = computed(() =>
+  canAdminReview.value && task.value?.subjectId === null,
+)
 const activeChapterData = computed(() => questionBankData.value?.chapters[Number(activeChapter.value)])
 const contentCount = computed(() => questionBankData.value ? `${questionBankData.value.chapters.reduce((total, chapter) => total + chapter.questions.length, 0)} 题` : `${learningResourceData.value?.blocks.length ?? 0} 个知识板块`)
-const previewSubject = computed(() => questionBankData.value?.subject || learningResourceData.value?.subject)
+const previewSubject = computed(() => task.value?.subjectName || questionBankData.value?.subject || learningResourceData.value?.subject)
 function beforeCloseEditor(done: () => void) { if (!savingPreview.value) done() }
 
 // 生命周期
@@ -445,7 +752,9 @@ const getStatusText = (status: string) => {
     PARSING: '解析中',
     AI_EXTRACTING: 'AI抽取中',
     REVIEWING: '待审核',
+    REJECTED: '已驳回',
     PUBLISHED: '已发布',
+    ARCHIVED: '已归档',
     FAILED: '失败',
   }
   return statusMap[status] || status
@@ -555,9 +864,12 @@ const editBlock = (block: Block) => {
   editingBlockIndex.value = index >= 0 ? index : null
   const draft: Block = JSON.parse(JSON.stringify(block))
 
-  // 确保数组字段存在
+  // 确保富内容字段存在
+  if (draft.content_markdown == null) draft.content_markdown = ''
   if (!draft.key_points) draft.key_points = []
   if (!draft.examples) draft.examples = []
+  if (!draft.worked_examples) draft.worked_examples = []
+  if (!draft.images) draft.images = []
 
   editingBlock.value = draft
   editBlockDialogVisible.value = true
@@ -664,9 +976,185 @@ const handlePublish = async () => {
   }
 }
 
+async function ensureSubjectsLoaded() {
+  if (subjects.value.length) return
+  try {
+    subjects.value = await getSubjects()
+  } catch {
+    ElMessage.error('加载学科列表失败')
+  }
+}
+
+async function openApproveDialog() {
+  if (!task.value) return
+  approveMode.value = 'create'
+  approveSubjectId.value = undefined
+  approveDialogVisible.value = true
+  await ensureSubjectsLoaded()
+}
+
+async function submitApprove() {
+  if (!task.value || reviewing.value) return
+  if (approveMode.value === 'existing' && !approveSubjectId.value) {
+    ElMessage.warning('请选择要归入的目标学科')
+    return
+  }
+  reviewing.value = true
+  try {
+    await approveImportReview(task.value.id, {
+      version: task.value.version,
+      ...(approveMode.value === 'existing' && approveSubjectId.value ? { subjectId: approveSubjectId.value } : {}),
+    })
+    approveDialogVisible.value = false
+    ElMessage.success('审核通过并已发布到系统')
+    await loadTaskPreview()
+  } catch (err: any) {
+    if (err instanceof ApiError && err.code === 40900) {
+      ElMessage.warning(err.message || '任务状态已变化，已重新加载最新状态')
+      approveDialogVisible.value = false
+      await loadTaskPreview()
+    } else {
+      ElMessage.error(err?.message || '审核通过失败')
+    }
+  } finally {
+    reviewing.value = false
+  }
+}
+
+function openRejectDialog() {
+  rejectReason.value = ''
+  rejectDialogVisible.value = true
+}
+
+async function submitReject() {
+  if (!task.value || reviewing.value) return
+  const reason = rejectReason.value.trim()
+  if (!reason || reason.length > 500) {
+    ElMessage.warning('请填写 1–500 个字符的驳回原因')
+    return
+  }
+  reviewing.value = true
+  try {
+    await rejectImportReview(task.value.id, { version: task.value.version, reason })
+    rejectDialogVisible.value = false
+    ElMessage.success('已驳回该导入任务')
+    await loadTaskPreview()
+  } catch (err: any) {
+    if (err instanceof ApiError && err.code === 40900) {
+      ElMessage.warning(err.message || '任务状态已变化，已重新加载最新状态')
+      rejectDialogVisible.value = false
+      await loadTaskPreview()
+    } else {
+      ElMessage.error(err?.message || '驳回失败')
+    }
+  } finally {
+    reviewing.value = false
+  }
+}
+
+function normalizeResubmitSubject(value: number | string | undefined) {
+  if (typeof value !== 'string') return
+  const trimmed = value.trim()
+  if (!trimmed) { resubmitForm.subjectId = undefined; return }
+  const matched = enabledSubjects.value.find(subject => subject.name.trim().toLowerCase() === trimmed.toLowerCase())
+  if (matched) resubmitForm.subjectId = matched.id
+  else if (value !== trimmed) resubmitForm.subjectId = trimmed
+}
+
+function onResubmitSubjectChange(value: number | string | undefined) {
+  normalizeResubmitSubject(value)
+}
+
+watch(() => resubmitForm.subjectId, async (value) => {
+  if (!resubmitDialogVisible.value) return
+  if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+    const seq = ++resubmitCatSeq
+    resubmitCategoriesLoading.value = true
+    try {
+      const tree = await getCategories(value)
+      if (seq !== resubmitCatSeq) return
+      resubmitCategories.value = tree
+      if (typeof resubmitForm.categoryId === 'number') {
+        const ids = new Set(tree.flatMap(top => [top.id, ...(top.children ?? []).map(child => child.id)]))
+        if (!ids.has(resubmitForm.categoryId)) resubmitForm.categoryId = undefined
+      }
+    } catch {
+      if (seq !== resubmitCatSeq) return
+      resubmitCategories.value = []
+      ElMessage.error('加载该学科分类失败')
+    } finally {
+      if (seq === resubmitCatSeq) resubmitCategoriesLoading.value = false
+    }
+  } else {
+    resubmitCatSeq++
+    resubmitCategories.value = []
+    resubmitCategoriesLoading.value = false
+    if (typeof resubmitForm.categoryId === 'number') resubmitForm.categoryId = undefined
+  }
+})
+
+async function openResubmitDialog() {
+  if (!task.value) return
+  await ensureSubjectsLoaded()
+  resubmitForm.subjectId = task.value.subjectId ?? (task.value.subjectName || undefined)
+  resubmitForm.categoryId = task.value.categoryId ?? (task.value.requestedCategoryName || undefined)
+  resubmitDialogVisible.value = true
+  if (typeof resubmitForm.subjectId === 'number' && resubmitForm.subjectId > 0) {
+    const seq = ++resubmitCatSeq
+    resubmitCategoriesLoading.value = true
+    try {
+      const tree = await getCategories(resubmitForm.subjectId)
+      if (seq === resubmitCatSeq) resubmitCategories.value = tree
+    } catch {
+      if (seq === resubmitCatSeq) {
+        resubmitCategories.value = []
+        ElMessage.error('加载该学科分类失败')
+      }
+    } finally {
+      if (seq === resubmitCatSeq) resubmitCategoriesLoading.value = false
+    }
+  } else {
+    resubmitCategories.value = []
+  }
+}
+
+async function submitResubmit() {
+  if (!task.value || reviewing.value) return
+  normalizeResubmitSubject(resubmitForm.subjectId)
+  if (typeof resubmitForm.categoryId === 'string') {
+    const trimmed = resubmitForm.categoryId.trim()
+    const matched = resubmitFlatCategories.value.find(c => c.label === trimmed)
+    resubmitForm.categoryId = matched ? matched.id : (trimmed || undefined)
+  }
+  let target
+  try {
+    target = resolveImportTarget(resubmitForm.subjectId, resubmitForm.categoryId)
+  } catch (cause) {
+    ElMessage.warning(cause instanceof Error ? cause.message : '请核对学科与分类信息')
+    return
+  }
+  reviewing.value = true
+  try {
+    await resubmitImportTask(task.value.id, { version: task.value.version, ...target })
+    resubmitDialogVisible.value = false
+    ElMessage.success('已重新提交审核')
+    await loadTaskPreview()
+  } catch (err: any) {
+    if (err instanceof ApiError && err.code === 40900) {
+      ElMessage.warning(err.message || '任务状态已变化，已重新加载最新状态')
+      resubmitDialogVisible.value = false
+      await loadTaskPreview()
+    } else {
+      ElMessage.error(err?.message || '重新提交失败')
+    }
+  } finally {
+    reviewing.value = false
+  }
+}
+
 // 返回
 const goBack = () => {
-  if (!publishing.value && !savingPreview.value) router.push('/import')
+  if (!publishing.value && !savingPreview.value && !reviewing.value) router.push('/import')
 }
 </script>
 
@@ -734,4 +1222,26 @@ const goBack = () => {
 .dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
 @media (max-width: 880px) { .block-details { grid-template-columns: 1fr; gap: 16px; } .questions-table th, .questions-table td { padding-inline: 10px; } }
 @media (prefers-reduced-motion: reduce) { .import-preview-container :deep(*) { animation: none !important; transition: none !important; } }
+.preview-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: var(--bg-page); color: var(--text-700); border: 1px solid var(--border-200); }
+.preview-badge.is-pending { color: var(--warning-600); border-color: color-mix(in srgb, var(--warning-600) 30%, transparent); background: color-mix(in srgb, var(--warning-600) 10%, transparent); }
+.preview-file .is-rejected { color: var(--danger-600); font-weight: 600; }
+.review-banner { margin: 14px 0 20px; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.7; }
+.review-banner.is-rejected { background: color-mix(in srgb, var(--danger-600) 8%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--danger-600) 28%, transparent); color: var(--danger-600); }
+.review-banner.is-pending { background: color-mix(in srgb, var(--warning-600) 10%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--warning-600) 28%, transparent); color: var(--text-700); }
+.review-dialog-note { margin: 0; font-size: 13px; color: var(--text-500); line-height: 1.6; }
+.block-markdown { margin-top: 16px; }
+.block-markdown h4, .block-worked h4, .block-images h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-500); }
+.block-worked { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+.block-worked-card { padding: 12px 14px; border-radius: 8px; background: var(--bg-page); }
+.block-worked-title { margin: 0 0 6px; font-size: 13.5px; color: var(--text-900); }
+.block-worked-text { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--text-700); white-space: pre-wrap; }
+.block-worked-meta { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-500); white-space: pre-wrap; }
+.block-images { margin-top: 18px; }
+.block-image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.block-figure { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; background: var(--bg-page); }
+.block-figure-img { display: block; width: 100%; max-height: 180px; object-fit: contain; border-radius: 6px; }
+.block-figure-cap { font-size: 12.5px; line-height: 1.5; color: var(--text-500); }
+.worked-edit-item { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-200); background: var(--bg-page); }
+.image-edit-item { display: flex; align-items: center; gap: 10px; }
+.image-edit-thumb { width: 72px; height: 48px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border-200); background: var(--bg-page); flex-shrink: 0; }
 </style>

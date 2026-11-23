@@ -6,6 +6,7 @@ import com.example.learning.config.CacheConfig;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.dto.QuestionDetailVO;
 import com.example.learning.question.entity.QuestionType;
@@ -16,7 +17,7 @@ import com.example.learning.questionset.dto.QuestionSetVO;
 import com.example.learning.questionset.dto.QuestionTypeCountVO;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,13 +31,34 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class QuestionSetService {
 
     private final DocumentImportTaskRepository taskRepository;
     private final QuestionRepository questionRepository;
     private final QuestionService questionService;
     private final SubjectRepository subjectRepository;
+    private final DocumentChunkRepository chunkRepository;
+
+    /** 兼容历史 4 参构造（既有单元测试）。 */
+    public QuestionSetService(DocumentImportTaskRepository taskRepository,
+                              QuestionRepository questionRepository,
+                              QuestionService questionService,
+                              SubjectRepository subjectRepository) {
+        this(taskRepository, questionRepository, questionService, subjectRepository, null);
+    }
+
+    @Autowired
+    public QuestionSetService(DocumentImportTaskRepository taskRepository,
+                              QuestionRepository questionRepository,
+                              QuestionService questionService,
+                              SubjectRepository subjectRepository,
+                              DocumentChunkRepository chunkRepository) {
+        this.taskRepository = taskRepository;
+        this.questionRepository = questionRepository;
+        this.questionService = questionService;
+        this.subjectRepository = subjectRepository;
+        this.chunkRepository = chunkRepository;
+    }
 
     /** 学科下的套题列表（过滤 0 题套题，供学习者展示） */
     public List<QuestionSetVO> listBySubject(Long subjectId) {
@@ -117,6 +139,9 @@ public class QuestionSetService {
             questionRepository.softDeleteBySourceStoredFileId(task.getStoredFileId());
         } else {
             questionRepository.clearSourceStoredFile(task.getStoredFileId());
+        }
+        if (chunkRepository != null) {
+            chunkRepository.deleteByTaskId(taskId);
         }
         taskRepository.delete(task);
     }

@@ -42,6 +42,10 @@ public class StoredFile {
     @Column(name = "owner_user_id", nullable = false)
     private Long ownerUserId;
 
+    /** 助教临时附件归属学科 ID（历史记录或非学科类文件可为空）。 */
+    @Column(name = "subject_id")
+    private Long subjectId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     private Purpose purpose;

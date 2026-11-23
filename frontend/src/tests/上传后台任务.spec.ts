@@ -8,8 +8,18 @@ import type { ImportUploadRecord } from '@/api/importUploads'
 
 const actor = vi.hoisted(() => ({ value: null as unknown as { userInfo: { id: number } | null } }))
 vi.mock('@/stores/user', () => ({ useUserStore: () => actor.value }))
-vi.mock('@/api/importUploads', () => ({ startImportUpload: vi.fn(), sendImportUpload: vi.fn(), reportInterruptedUpload: vi.fn(), getUploadHistory: vi.fn() }))
-vi.mock('@/api/question', () => ({ createCategory: vi.fn() }))
+vi.mock('@/api/importUploads', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/importUploads')>()
+  return {
+    ...actual,
+    startImportUpload: vi.fn(),
+    sendImportUpload: vi.fn(),
+    reportInterruptedUpload: vi.fn(),
+    retryImportUpload: vi.fn(),
+    deleteImportUpload: vi.fn(),
+    getUploadHistory: vi.fn(),
+  }
+})
 let pinia: ReturnType<typeof createPinia>
 const record = (overrides = {}): ImportUploadRecord => ({ id: 1, requestId: 'sample', fileName: '资料.pdf', sizeBytes: 4, importType: 'QUESTION_BANK', subjectId: 3, subjectName: '计算机网络', categoryId: null, status: 'UPLOADING', phase: 'UPLOADING', taskId: null, canPreview: false, errorMessage: null, failureStage: null, createdAt: '2026-10-29T09:00:00', updatedAt: '2026-10-29T09:00:00', ...overrides })
 const page = (records: ImportUploadRecord[] = []) => ({ records, total: records.length, page: 1, size: 10 })
@@ -93,5 +103,82 @@ describe('上传跨页面与历史恢复', () => {
     const signal = vi.mocked(api.sendImportUpload).mock.calls[0][2]?.signal
     actor.value.userInfo = null; await flushPromises()
     expect(signal?.aborted).toBe(true); expect(store.records).toEqual([]); expect(store.selectedFile).toBeNull()
+  })
+  it('输入新学科和新分类时直接通过 newSubjectName/newCategoryName 提交，不再预调分类创建接口', async () => {
+    const store = useImportUploadsStore(); await flushPromises()
+    store.draft.subjectId = '  操作系统  '
+    store.draft.categoryId = ' 进程调度 '
+    store.selectFile(new File(['data'], 'os.pdf', { type: 'application/pdf' }))
+    vi.mocked(api.startImportUpload).mockResolvedValueOnce(record({ subjectId: null, subjectName: '操作系统', requestedCategoryName: '进程调度', subjectReviewStatus: 'PENDING' }))
+    const ok = await store.start(); await flushPromises()
+    expect(ok).toBe(true)
+    expect(api.startImportUpload).toHaveBeenCalledWith(expect.objectContaining({
+      fileName: 'os.pdf',
+      newSubjectName: '操作系统',
+      newCategoryName: '进程调度',
+    }))
+    const payload = vi.mocked(api.startImportUpload).mock.calls[0][0]
+    expect(payload.subjectId).toBeUndefined()
+    expect(payload.categoryId).toBeUndefined()
+  })
+  it('新学科搭配已有分类 ID 时显式报错，不静默丢弃', async () => {
+    const store = useImportUploadsStore(); await flushPromises()
+    store.draft.subjectId = '操作系统'
+    store.draft.categoryId = 99
+    store.selectFile(new File(['data'], 'os.pdf', { type: 'application/pdf' }))
+    const ok = await store.start()
+    expect(ok).toBe(false)
+    expect(store.error).toContain('新学科不能关联已有分类')
+    expect(api.startImportUpload).not.toHaveBeenCalled()
+  })
+  it('失败记录重试时恢复新学科名称与新分类名称', async () => {
+    const store = useImportUploadsStore(); await flushPromises()
+    store.prepareRetry(record({
+      status: 'FAILED',
+      phase: 'FAILED',
+      subjectId: null,
+      subjectName: '操作系统',
+      categoryId: null,
+      requestedCategoryName: '内存管理',
+    }))
+    expect(store.draft.subjectId).toBe('操作系统')
+    expect(store.draft.categoryId).toBe('内存管理')
+  })
+  it('失败记录原地重试直接停留在上传历史并显示进度，不跳回上传资料页', async () => {
+    const store = useImportUploadsStore(); await flushPromises(); file(store)
+    const failed = record({ id: 1, status: 'FAILED', phase: 'FAILED', failureStage: 'UPLOAD', errorMessage: '网络超时' })
+    vi.mocked(api.sendImportUpload).mockRejectedValueOnce(new Error('网络超时'))
+    vi.mocked(api.reportInterruptedUpload).mockResolvedValueOnce(failed)
+    vi.mocked(api.getUploadHistory).mockResolvedValue(page([failed]))
+    await store.start(); await flushPromises()
+    expect(store.tab).toBe('history')
+    expect(store.canRetryWithoutFile(failed)).toBe(true)
+
+    let finishRetry!: (value: ImportUploadRecord) => void
+    vi.mocked(api.retryImportUpload).mockResolvedValueOnce(record({ id: 1, status: 'UPLOADING', phase: 'UPLOADING', errorMessage: null, failureStage: null }))
+    vi.mocked(api.sendImportUpload).mockReturnValueOnce(new Promise(resolve => { finishRetry = resolve }))
+
+    const ok = await store.retryInPlace(failed)
+    expect(ok).toBe(true)
+    expect(store.tab).toBe('history')
+    expect(store.records[0].status).toBe('UPLOADING')
+    expect(store.progress[1]).toBe(0)
+
+    vi.mocked(api.getUploadHistory).mockResolvedValue(page([record({ id: 1, status: 'QUEUED', phase: 'QUEUED', taskId: 33 })]))
+    finishRetry(record({ id: 1, status: 'QUEUED', phase: 'QUEUED', taskId: 33 }))
+    await flushPromises()
+    expect(store.records[0].status).toBe('QUEUED')
+  })
+  it('删除上传记录会立即从历史移除并更新总数', async () => {
+    const item = record({ id: 8, status: 'PUBLISHED', phase: 'DONE', taskId: 21, canPreview: true })
+    vi.mocked(api.getUploadHistory).mockResolvedValueOnce(page([item]))
+    vi.mocked(api.deleteImportUpload).mockResolvedValueOnce(null)
+    const store = useImportUploadsStore(); await flushPromises()
+    expect(store.records).toHaveLength(1)
+    const ok = await store.removeRecord(item)
+    expect(ok).toBe(true)
+    expect(api.deleteImportUpload).toHaveBeenCalledWith(8)
+    expect(store.records).toEqual([])
+    expect(store.total).toBe(0)
   })
 })

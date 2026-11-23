@@ -10,6 +10,7 @@ import com.example.learning.document.service.DocumentParserService;
 import com.example.learning.file.entity.StoredFile;
 import com.example.learning.file.service.FileStorage;
 import com.example.learning.file.service.StoredFileService;
+import com.example.learning.subject.repository.SubjectRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
@@ -49,13 +50,27 @@ public class AssistantAttachmentService {
     private final FileStorage fileStorage;
     private final StoredFileService storedFileService;
     private final DocumentParserService documentParserService;
+    private final SubjectRepository subjectRepository;
 
-    /** 上传附件：按扩展名区分图片/文档并校验大小，按用户分目录存储后返回 /upload/... 地址 */
+    /** 兼容旧调用：不绑定学科上传附件。 */
     public AttachmentUploadVO upload(Long userId, MultipartFile file) {
+        return upload(userId, null, file);
+    }
+
+    /** 上传附件：校验文件并按需绑定启用中的学科，防止跨学科复用临时附件。 */
+    public AttachmentUploadVO upload(Long userId, Long subjectId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择上传文件");
         }
-        StoredFile stored = storedFileService.uploadAssistantAttachment(userId, file);
+        if (subjectId != null) {
+            boolean enabled = subjectRepository.findById(subjectId)
+                    .filter(s -> Integer.valueOf(1).equals(s.getStatus()))
+                    .isPresent();
+            if (!enabled) {
+                throw new BusinessException(ErrorCode.SUBJECT_NOT_FOUND, "学科不存在或已禁用");
+            }
+        }
+        StoredFile stored = storedFileService.uploadAssistantAttachment(userId, subjectId, file);
         boolean isImage = stored.getDetectedMediaType().startsWith("image/");
         String url = "/api/files/" + stored.getId() + "/download";
         return new AttachmentUploadVO(stored.getId(), url, stored.getOriginalName(),
@@ -73,11 +88,16 @@ public class AssistantAttachmentService {
         }
     }
 
+    /** 兼容旧调用：无学科上下文构建附件内容。 */
+    public AttachmentContext buildContext(Long userId, List<AskRequest.AttachmentRef> attachments) {
+        return buildContext(userId, null, attachments);
+    }
+
     /**
      * 把提问携带的附件解析为 AI 上下文。
-     * 单个附件解析失败不阻断提问，以占位说明降级。
+     * 权限、学科归属、非法引用与超限错误显式失败；仅文件解析/IO 故障在上下文中告知模型无法读取。
      */
-    public AttachmentContext buildContext(Long userId, List<AskRequest.AttachmentRef> attachments) {
+    public AttachmentContext buildContext(Long userId, Long subjectId, List<AskRequest.AttachmentRef> attachments) {
         if (attachments == null || attachments.isEmpty()) {
             return new AttachmentContext("", List.of(), List.of());
         }
@@ -87,9 +107,12 @@ public class AssistantAttachmentService {
         for (int i = 0; i < attachments.size(); i++) {
             AskRequest.AttachmentRef ref = attachments.get(i);
             String name = ref.name() == null ? "未命名" : ref.name();
+            StoredFile stored = storedFileService.requireSafe(resolveId(ref), userId,
+                    StoredFile.Purpose.ASSISTANT_ATTACHMENT, false);
+            if (stored.getSubjectId() != null && subjectId != null && !stored.getSubjectId().equals(subjectId)) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "附件不属于当前学科");
+            }
             try {
-                StoredFile stored = storedFileService.requireSafe(resolveId(ref), userId,
-                        StoredFile.Purpose.ASSISTANT_ATTACHMENT, false);
                 Resource resource = fileStorage.load(stored.getStorageKey());
                 String mediaType = stored.getDetectedMediaType().startsWith("image/")
                         ? stored.getDetectedMediaType() : null;
@@ -103,8 +126,10 @@ public class AssistantAttachmentService {
                     text.append("附件[").append(i + 1).append("]（文件名：").append(name).append("）内容：\n")
                             .append(extractText(resource)).append("\n\n");
                 }
+            } catch (BusinessException e) {
+                throw e;
             } catch (Exception e) {
-                log.warn("附件解析失败, url={}, name={}: {}", ref.url(), name, e.getMessage());
+                log.warn("附件解析失败, fileId={}, name={}: {}", stored.getId(), name, e.getMessage());
                 text.append("附件[").append(i + 1).append("]（文件名：").append(name)
                         .append("）读取失败，无法提供内容。\n\n");
             }

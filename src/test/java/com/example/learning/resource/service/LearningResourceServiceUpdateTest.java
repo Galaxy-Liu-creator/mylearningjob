@@ -3,6 +3,7 @@ package com.example.learning.resource.service;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
+import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.file.service.StoredFileService;
 import com.example.learning.resource.dto.ResourceVO;
@@ -197,5 +198,41 @@ class LearningResourceServiceUpdateTest {
 
         verify(blockRepository).deleteByResourceId(RESOURCE_ID);
         verify(resourceRepository).deleteById(RESOURCE_ID);
+    }
+
+    @Test
+    void delete_adminCleansUpOrphanChunksWhenLastResourceOfTaskIsDeleted() {
+        DocumentChunkRepository chunkRepository = mock(DocumentChunkRepository.class);
+        LearningResourceService fullService = new LearningResourceService(
+                resourceRepository, blockRepository, taskRepository, new ObjectMapper(),
+                storedFileService, null, null, null, chunkRepository);
+        LearningResource resource = new LearningResource();
+        resource.setId(RESOURCE_ID);
+        resource.setTaskId(TASK_ID);
+        when(resourceRepository.findById(RESOURCE_ID)).thenReturn(Optional.of(resource));
+        when(resourceRepository.existsByTaskId(TASK_ID)).thenReturn(false);
+
+        fullService.deleteResource(RESOURCE_ID, new AuthUser(1L, "admin", "ROLE_ADMIN", "jti", null));
+
+        verify(blockRepository).deleteByResourceId(RESOURCE_ID);
+        verify(resourceRepository).deleteById(RESOURCE_ID);
+        verify(chunkRepository).deleteByTaskId(TASK_ID);
+    }
+
+    @Test
+    void delete_adminKeepsChunksWhenAnotherResourceStillReferencesTask() {
+        DocumentChunkRepository chunkRepository = mock(DocumentChunkRepository.class);
+        LearningResourceService fullService = new LearningResourceService(
+                resourceRepository, blockRepository, taskRepository, new ObjectMapper(),
+                storedFileService, null, null, null, chunkRepository);
+        LearningResource resource = new LearningResource();
+        resource.setId(RESOURCE_ID);
+        resource.setTaskId(TASK_ID);
+        when(resourceRepository.findById(RESOURCE_ID)).thenReturn(Optional.of(resource));
+        when(resourceRepository.existsByTaskId(TASK_ID)).thenReturn(true);
+
+        fullService.deleteResource(RESOURCE_ID, new AuthUser(1L, "admin", "ROLE_ADMIN", "jti", null));
+
+        verify(chunkRepository, never()).deleteByTaskId(any());
     }
 }

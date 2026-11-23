@@ -11,12 +11,12 @@ import type {
   SubmitResultVO,
 } from '@/types/api'
 
-/** 3.1 分类树（公开） */
-export function getCategories(): Promise<CategoryVO[]> {
-  return get<CategoryVO[]>('/api/categories')
+/** 3.1 分类树（公开；传入 subjectId 时仅返回该学科下可用于导入归档的分类） */
+export function getCategories(subjectId?: number): Promise<CategoryVO[]> {
+  return get<CategoryVO[]>('/api/categories', subjectId ? { subjectId } : undefined)
 }
 
-/** 3.1b 新建分类（登录用户，用于上传资料时自定义分类）；返回新分类 id */
+/** 3.1b 新建分类（仅管理员；上传资料的新分类请走 import-uploads 的 newCategoryName） */
 export function createCategory(name: string, parentId?: number): Promise<{ id: number }> {
   return post<{ id: number }>('/api/categories', { name, parentId })
 }

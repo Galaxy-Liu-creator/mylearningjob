@@ -71,10 +71,10 @@ onMounted(run)
 
 <style scoped>
 .ai-explanation-stream {
-  padding: 16px;
-  border: 1px solid var(--border-200, #e2e9e7);
+  padding: 16px 18px;
+  border: 1px solid var(--border-200);
   border-radius: 10px;
-  background: var(--bg-surface, #fff);
+  background: var(--bg-page);
 }
 
 .ai-pending {
@@ -82,14 +82,15 @@ onMounted(run)
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: var(--text-500, #6b807c);
+  color: var(--text-500);
 }
 
 .ai-pending-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--primary-500, #2a8074);
+  background: var(--jade-600);
+  box-shadow: 0 0 8px var(--jade-glow);
   animation: ai-pending-pulse 1s ease-in-out infinite;
 }
 

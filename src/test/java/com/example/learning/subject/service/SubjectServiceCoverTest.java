@@ -45,7 +45,7 @@ class SubjectServiceCoverTest {
     @BeforeEach
     void setUp() {
         service = new SubjectService(subjectRepository, questionRepository, categoryRepository, questionService,
-                resourceRepository, storedFileService);
+                resourceRepository, storedFileService, org.mockito.Mockito.mock(SubjectCatalogService.class));
     }
 
     @Test

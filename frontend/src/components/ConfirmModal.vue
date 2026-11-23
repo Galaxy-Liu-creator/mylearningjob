@@ -115,7 +115,8 @@ function onKeydown(event: KeyboardEvent) {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(11, 36, 34, 0.5);
+  background: rgba(9, 9, 11, 0.54);
+  backdrop-filter: blur(4px);
 }
 
 .modal-panel {

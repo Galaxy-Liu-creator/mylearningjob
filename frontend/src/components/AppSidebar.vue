@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import {
-  Bookmark, CircleX, Clock3, FolderTree, History, Layers, LayoutDashboard,
+  Bookmark, CircleX, Clock3, FileCheck2, FolderTree, History, Layers, LayoutDashboard,
   LayoutGrid, ListChecks, ShieldCheck, SlidersHorizontal, Upload, UserRound, Users,
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/user'
@@ -47,6 +47,7 @@ const adminLinks = [
   { to: '/admin/questions', label: '题目管理', icon: ListChecks },
   { to: '/admin/categories', label: '分类管理', icon: FolderTree },
   { to: '/admin/question-sets', label: '套题管理', icon: Layers },
+  { to: '/admin/import-reviews', label: '导入审核', icon: FileCheck2 },
   { to: '/admin/users', label: '用户管理', icon: Users },
 ]
 </script>
@@ -80,14 +81,14 @@ const adminLinks = [
 
 <style scoped>
 .app-sidebar {
-  --sidebar-text: #58716b;
-  width: var(--workspace-sidebar-width, 220px);
-  flex: 0 0 var(--workspace-sidebar-width, 220px);
+  --sidebar-text: var(--text-500);
+  width: var(--workspace-sidebar-width, 224px);
+  flex: 0 0 var(--workspace-sidebar-width, 224px);
   padding: 20px 12px;
   border-right: 1px solid var(--border-200);
-  background: color-mix(in srgb, var(--bg-page) 65%, var(--bg-surface));
+  background: var(--bg-tray);
 }
-html.dark .app-sidebar { --sidebar-text: #9ab1aa; }
+html.dark .app-sidebar { --sidebar-text: var(--text-500); }
 .app-sidebar-scroll {
   position: sticky;
   top: 84px;

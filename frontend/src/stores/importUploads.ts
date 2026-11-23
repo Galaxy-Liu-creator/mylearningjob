@@ -1,7 +1,6 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useUserStore } from '@/stores/user'
-import { createCategory } from '@/api/question'
 import * as api from '@/api/importUploads'
 import type { ImportType } from '@/types/api'
 
@@ -11,17 +10,24 @@ const message = (cause: unknown) => cause instanceof Error ? cause.message : '�
 export const useImportUploadsStore = defineStore('importUploads', () => {
   const user = useUserStore()
   const tab = ref<'upload' | 'history'>('upload')
-  const draft = reactive({ subjectId: undefined as number | undefined, categoryId: undefined as number | string | undefined, importType: 'QUESTION_BANK' as ImportType, fileName: '' })
+  const draft = reactive({
+    subjectId: undefined as number | string | undefined,
+    categoryId: undefined as number | string | undefined,
+    importType: 'QUESTION_BANK' as ImportType,
+    fileName: '',
+  })
   const selectedFile = shallowRef<File | null>(null)
   const starting = ref(false), error = ref(''), historyError = ref(''), historyLoading = ref(false)
   const records = ref<api.ImportUploadRecord[]>([]), total = ref(0)
   const params = reactive<api.UploadHistoryQuery>({ page: 1, size: 10, keyword: '', group: 'ALL', subjectId: undefined })
   const progress = reactive<Record<number, number>>({})
+  const rowBusy = reactive<Record<number, boolean>>({})
   const transferring = computed(() => Object.keys(progress).length)
   let actor = 0, generation = 0, timer: ReturnType<typeof setTimeout> | undefined
   let historyPromise: Promise<void> | null = null, historyQueued = false
   let requestId = '', fingerprint = ''
   const controllers = new Map<number, AbortController>()
+  const cachedFiles = new Map<number, File>()
 
   function schedule() {
     clearTimeout(timer)
@@ -57,7 +63,14 @@ export const useImportUploadsStore = defineStore('importUploads', () => {
     if (starting.value) return
     selectedFile.value = file; draft.fileName = file?.name ?? ''; requestId = ''; fingerprint = ''; error.value = ''
   }
+  function canRetryWithoutFile(record: api.ImportUploadRecord) {
+    return Boolean(record.taskId || cachedFiles.has(record.id))
+  }
+  function isRowBusy(id: number) {
+    return Boolean(rowBusy[id])
+  }
   async function transfer(record: api.ImportUploadRecord, file: File, epoch: number) {
+    cachedFiles.set(record.id, file)
     const controller = new AbortController(); controllers.set(record.id, controller); progress[record.id] = 0
     schedule()
     try {
@@ -65,9 +78,12 @@ export const useImportUploadsStore = defineStore('importUploads', () => {
         signal: controller.signal,
         onUploadProgress(event) { if (epoch === generation && event.total) progress[record.id] = Math.min(100, Math.round(event.loaded / event.total * 100)) },
       })
-      if (epoch === generation) applyRecord(updated)
+      if (epoch === generation) {
+        if (updated.taskId) cachedFiles.delete(record.id)
+        applyRecord(updated)
+      }
     } catch (cause) {
-      if (epoch !== generation) return
+      if (epoch !== generation || controller.signal.aborted) return
       try { applyRecord(await api.reportInterruptedUpload(record.id)) }
       catch { historyError.value = `上传连接异常，正在核对服务端状态：${message(cause)}` }
     } finally {
@@ -75,20 +91,33 @@ export const useImportUploadsStore = defineStore('importUploads', () => {
     }
   }
   async function start() {
-    if (starting.value || !actor || !selectedFile.value || !draft.subjectId) return false
+    const hasSubject = typeof draft.subjectId === 'number'
+      ? Number.isInteger(draft.subjectId) && draft.subjectId > 0
+      : typeof draft.subjectId === 'string' && draft.subjectId.trim().length > 0
+    if (starting.value || !actor || !selectedFile.value || !hasSubject) return false
     const epoch = generation, file = selectedFile.value, data = { ...draft }
     starting.value = true; error.value = ''
     try {
-      let categoryId = typeof data.categoryId === 'number' ? data.categoryId : undefined
-      if (typeof data.categoryId === 'string' && data.categoryId.trim()) {
-        categoryId = (await createCategory(data.categoryId.trim())).id
-        if (epoch !== generation) return false
-        draft.categoryId = categoryId
-      }
-      const nextFingerprint = JSON.stringify([file.name, file.size, data.importType, data.subjectId, categoryId])
+      const target = api.resolveImportTarget(data.subjectId, data.categoryId)
+      const nextFingerprint = JSON.stringify([
+        file.name,
+        file.size,
+        data.importType,
+        target.subjectId ?? null,
+        target.newSubjectName ?? null,
+        target.categoryId ?? null,
+        target.newCategoryName ?? null,
+      ])
       if (fingerprint !== nextFingerprint) { fingerprint = nextFingerprint; requestId = crypto.randomUUID() }
-      const record = await api.startImportUpload({ requestId, fileName: file.name, sizeBytes: file.size, importType: data.importType, subjectId: data.subjectId!, categoryId })
+      const record = await api.startImportUpload({
+        requestId,
+        fileName: file.name,
+        sizeBytes: file.size,
+        importType: data.importType,
+        ...target,
+      })
       if (epoch !== generation) return false
+      cachedFiles.set(record.id, file)
       Object.assign(params, { page: 1, keyword: '', subjectId: undefined, group: 'ALL' })
       tab.value = 'history'; applyRecord(record)
       if (selectedFile.value === file) { selectedFile.value = null; draft.fileName = '' }
@@ -100,17 +129,88 @@ export const useImportUploadsStore = defineStore('importUploads', () => {
       return false
     } finally { if (epoch === generation) starting.value = false }
   }
+  async function retryInPlace(record: api.ImportUploadRecord, pickedFile?: File): Promise<boolean> {
+    if (!actor || rowBusy[record.id] || controllers.has(record.id)) return false
+    const epoch = generation
+    const file = pickedFile ?? cachedFiles.get(record.id)
+    if (!pickedFile && !record.taskId && !file) return false
+    rowBusy[record.id] = true
+    historyError.value = ''
+    try {
+      if (!pickedFile && record.taskId) {
+        const updated = await api.retryImportUpload(record.id)
+        if (epoch !== generation) return false
+        applyRecord(updated)
+        schedule()
+        return true
+      }
+      if (!file) return false
+      cachedFiles.set(record.id, file)
+      const updated = await api.retryImportUpload(record.id, { fileName: file.name, sizeBytes: file.size })
+      if (epoch !== generation) return false
+      applyRecord(updated)
+      if (updated.phase === 'UPLOADING') void transfer(updated, file, epoch)
+      else schedule()
+      return true
+    } catch (cause) {
+      if (epoch === generation) historyError.value = `重新上传失败：${message(cause)}`
+      return false
+    } finally {
+      if (epoch === generation) delete rowBusy[record.id]
+    }
+  }
+  async function removeRecord(record: api.ImportUploadRecord): Promise<boolean> {
+    if (!actor || rowBusy[record.id]) return false
+    const epoch = generation
+    rowBusy[record.id] = true
+    historyError.value = ''
+    const controller = controllers.get(record.id)
+    if (controller) {
+      controller.abort()
+      controllers.delete(record.id)
+      delete progress[record.id]
+    }
+    try {
+      await api.deleteImportUpload(record.id)
+      if (epoch !== generation) return false
+      cachedFiles.delete(record.id)
+      const beforeLength = records.value.length
+      records.value = records.value.filter(item => item.id !== record.id)
+      if (records.value.length < beforeLength) {
+        total.value = Math.max(0, total.value - 1)
+      }
+      if (records.value.length === 0 && params.page > 1) {
+        params.page = params.page - 1
+        void refreshHistory(true)
+      } else if (records.value.length < params.size && total.value > records.value.length) {
+        void refreshHistory(true)
+      }
+      return true
+    } catch (cause) {
+      if (epoch === generation) historyError.value = `删除上传记录失败：${message(cause)}`
+      return false
+    } finally {
+      if (epoch === generation) delete rowBusy[record.id]
+    }
+  }
   function reset() {
     if (starting.value) return
     selectFile(null); Object.assign(draft, { subjectId: undefined, categoryId: undefined, importType: 'QUESTION_BANK' })
   }
   function prepareRetry(record: api.ImportUploadRecord) {
     if (starting.value) return
-    selectFile(null); Object.assign(draft, { subjectId: record.subjectId ?? undefined, categoryId: record.categoryId ?? undefined, importType: record.importType }); tab.value = 'upload'
+    selectFile(null)
+    Object.assign(draft, {
+      subjectId: record.subjectId ?? (record.subjectName && record.subjectName !== '未指定学科' ? record.subjectName : undefined),
+      categoryId: record.categoryId ?? (record.requestedCategoryName || undefined),
+      importType: record.importType,
+    })
+    tab.value = 'upload'
   }
   function clearClient() {
-    generation++; clearTimeout(timer); timer = undefined; controllers.forEach(controller => controller.abort()); controllers.clear()
+    generation++; clearTimeout(timer); timer = undefined; controllers.forEach(controller => controller.abort()); controllers.clear(); cachedFiles.clear()
     Object.keys(progress).forEach(id => delete progress[Number(id)])
+    Object.keys(rowBusy).forEach(id => delete rowBusy[Number(id)])
     starting.value = false; error.value = ''; historyError.value = ''; records.value = []; total.value = 0; historyLoading.value = false
     historyPromise = null; historyQueued = false; tab.value = 'upload'
     Object.assign(params, { page: 1, size: 10, keyword: '', group: 'ALL', subjectId: undefined }); reset()
@@ -122,5 +222,5 @@ export const useImportUploadsStore = defineStore('importUploads', () => {
     if (actor) void refreshHistory()
   }, { immediate: true })
   onScopeDispose(clearClient)
-  return { tab, draft, selectedFile, starting, error, historyError, historyLoading, records, total, params, progress, transferring, selectFile, start, reset, prepareRetry, refreshHistory }
+  return { tab, draft, selectedFile, starting, error, historyError, historyLoading, records, total, params, progress, rowBusy, transferring, selectFile, canRetryWithoutFile, isRowBusy, start, retryInPlace, removeRecord, reset, prepareRetry, refreshHistory }
 })

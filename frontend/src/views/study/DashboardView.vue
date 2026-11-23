@@ -14,13 +14,27 @@ import StudyCalendar from '@/components/StudyCalendar.vue'
 import { usePracticeStore } from '@/stores/practice'
 import { usePreferenceStore } from '@/stores/preference'
 import { cssVar } from '@/utils/theme'
-import type { CategoryVO, StudyRecordVO, StudyStatsVO } from '@/types/api'
+import type { CategoryVO, ResourceReadSummaryVO, StudyRecordVO, StudyStatsVO } from '@/types/api'
 
 const router = useRouter()
 const practiceStore = usePracticeStore()
 const preferences = usePreferenceStore()
+interface RecentActivityItem {
+  key: string
+  kind: 'question' | 'resource'
+  title: string
+  to: string
+  timestamp: string
+  statusText: string
+  statusTone: 'correct' | 'wrong' | 'pending' | 'reading'
+  metaText: string
+  questionId?: number
+  resourceId?: number
+}
+
 const stats = ref<StudyStatsVO | null>(null)
 const recentRecords = ref<StudyRecordVO[]>([])
+const recentResourceReads = ref<ResourceReadSummaryVO[]>([])
 const recommendations = ref<CategoryVO[]>([])
 const todayReviewCount = ref<number | null>(null)
 const upcomingDue = ref<reviewApi.DueCountVO[]>([])
@@ -35,13 +49,67 @@ const now = ref(new Date())
 let dateTimer: ReturnType<typeof setInterval> | undefined
 const goalPercent = computed(() => stats.value ? Math.min(100, Math.round(stats.value.todayAnswered / preferences.dailyGoal * 100)) : 0)
 const remaining = computed(() => Math.max(0, preferences.dailyGoal - (stats.value?.todayAnswered ?? 0)))
+function formatDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return '已阅读'
+  if (seconds < 60) return `${seconds} 秒`
+  const mins = Math.round(seconds / 60)
+  if (mins < 60) return `${mins} 分钟`
+  const hours = Math.floor(mins / 60)
+  const rest = mins % 60
+  return rest ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`
+}
+
+const resourceReadNote = computed(() => {
+  if (!stats.value) return ''
+  const todayRead = stats.value.todayResourcesRead ?? 0
+  const totalSec = stats.value.totalReadSeconds ?? 0
+  if (totalSec >= 60) {
+    return `今日 ${todayRead} 份 · 累计 ${formatDuration(totalSec)}`
+  }
+  return `今日 ${todayRead} 份`
+})
+
+const recentActivities = computed<RecentActivityItem[]>(() => {
+  const questionItems: RecentActivityItem[] = recentRecords.value.map((record) => ({
+    key: `q-${record.id}`,
+    kind: 'question',
+    title: record.content,
+    to: '/study/records',
+    timestamp: record.createdAt ?? '',
+    statusText: recordState(record),
+    statusTone: record.correct === null ? 'pending' : record.correct ? 'correct' : 'wrong',
+    metaText: `${record.timeSpent} 秒`,
+    questionId: record.questionId,
+  }))
+  const resourceItems: RecentActivityItem[] = recentResourceReads.value.map((item) => {
+    const progress = item.totalBlocks > 0 && item.maxBlockSort > 0
+      ? `已读 ${item.maxBlockSort}/${item.totalBlocks} 板块`
+      : formatDuration(item.totalReadSeconds)
+    const meta = [item.subjectName, progress].filter(Boolean).join(' · ')
+    return {
+      key: `r-${item.resourceId}`,
+      kind: 'resource',
+      title: item.title,
+      to: `/subjects/${item.subjectId}/resources/${item.resourceId}`,
+      timestamp: item.lastReadAt ?? '',
+      statusText: '讲义阅读',
+      statusTone: 'reading',
+      metaText: meta,
+      resourceId: item.resourceId,
+    }
+  })
+  return [...questionItems, ...resourceItems]
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 4)
+})
+
 const daily = computed(() => {
   const byDate = new Map((stats.value?.daily ?? []).map(day => [day.date, day]))
   return Array.from({ length: period.value }, (_, index) => {
     const day = new Date(now.value)
     day.setDate(day.getDate() - (period.value - index - 1))
     const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-    return byDate.get(key) ?? { date: key, count: 0, correct: 0 }
+    return byDate.get(key) ?? { date: key, count: 0, correct: 0, resourceCount: 0 }
   })
 })
 const dailyOption = computed<EChartsCoreOption>(() => {
@@ -49,17 +117,18 @@ const dailyOption = computed<EChartsCoreOption>(() => {
   return {
     animation: !reducedMotion.value,
     animationDuration: 350,
-    color: [cssVar('--primary-600'), cssVar('--text-500')],
+    color: [cssVar('--primary-600'), cssVar('--jade-600'), cssVar('--workspace-gold')],
     grid: { left: 38, right: 36, top: 42, bottom: 30 },
     tooltip: { trigger: 'axis', confine: true },
     legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: cssVar('--text-500'), fontSize: 11 } },
     xAxis: { type: 'category', data: daily.value.map((_, index) => String(index + 1)), axisTick: { show: false }, axisLine: { lineStyle: { color: cssVar('--border-200') } }, axisLabel: { color: cssVar('--text-500'), fontSize: 11, interval: period.value === 7 ? 0 : 5 } },
     yAxis: [
-      { type: 'value', name: '答题量（题）', minInterval: 1, nameTextStyle: { color: cssVar('--text-500'), fontSize: 10 }, axisLabel: { color: cssVar('--text-500'), fontSize: 10 }, splitLine: { lineStyle: { color: cssVar('--border-200'), type: 'dashed' } } },
+      { type: 'value', name: '题 / 讲义', minInterval: 1, nameTextStyle: { color: cssVar('--text-500'), fontSize: 10 }, axisLabel: { color: cssVar('--text-500'), fontSize: 10 }, splitLine: { lineStyle: { color: cssVar('--border-200'), type: 'dashed' } } },
       { type: 'value', min: 0, max: 100, interval: 50, axisLabel: { color: cssVar('--text-500'), fontSize: 10, formatter: '{value}%' }, splitLine: { show: false } },
     ],
     series: [
-      { name: '答题量', type: 'bar', barMaxWidth: 34, data: daily.value.map(d => d.count), itemStyle: { borderRadius: [3, 3, 0, 0] }, label: { show: period.value === 7, position: 'top', color: cssVar('--primary-700'), fontSize: 11 } },
+      { name: '答题量', type: 'bar', barMaxWidth: 26, data: daily.value.map(d => d.count), itemStyle: { borderRadius: [3, 3, 0, 0] }, label: { show: period.value === 7, position: 'top', color: cssVar('--primary-700'), fontSize: 11, formatter: (p: { value?: unknown }) => Number(p.value) > 0 ? String(p.value) : '' } },
+      { name: '阅读讲义', type: 'bar', barMaxWidth: 26, data: daily.value.map(d => d.resourceCount ?? 0), itemStyle: { borderRadius: [3, 3, 0, 0] }, label: { show: period.value === 7, position: 'top', color: cssVar('--jade-600'), fontSize: 11, formatter: (p: { value?: unknown }) => Number(p.value) > 0 ? `${p.value}讲` : '' } },
       { name: '正确率', type: 'line', yAxisIndex: 1, connectNulls: false, data: daily.value.map(d => d.count ? Number((d.correct / d.count * 100).toFixed(1)) : null), symbolSize: 5, lineStyle: { width: 1.5, type: 'dashed' } },
     ],
   }
@@ -69,15 +138,21 @@ async function load() {
   loading.value = true
   errors.value = []
   const results = await Promise.allSettled([
-    studyApi.getStudyStats(366), studyApi.getRecords(1, 3), questionApi.getCategories(), reviewApi.getTodayReview(), reviewApi.getUpcomingReview(7),
+    studyApi.getStudyStats(366),
+    studyApi.getRecords(1, 4),
+    studyApi.getResourceReads(1, 4),
+    questionApi.getCategories(),
+    reviewApi.getTodayReview(),
+    reviewApi.getUpcomingReview(7),
   ])
-  const [s, records, categories, review, upcoming] = results
+  const [s, records, resourceReads, categories, review, upcoming] = results
   stats.value = s.status === 'fulfilled' ? s.value : null
   recentRecords.value = records.status === 'fulfilled' ? records.value.records : []
+  recentResourceReads.value = resourceReads.status === 'fulfilled' ? resourceReads.value.records : []
   recommendations.value = categories.status === 'fulfilled' ? categories.value.filter(c => c.questionCount > 0).slice(0, 2) : []
   todayReviewCount.value = review.status === 'fulfilled' ? review.value.length : null
   upcomingDue.value = upcoming.status === 'fulfilled' ? upcoming.value : []
-  const labels = ['学习统计', '最近学习', '推荐章节', '今日复习', '复习安排']
+  const labels = ['学习统计', '答题记录', '讲义记录', '推荐章节', '今日复习', '复习安排']
   results.forEach((result, index) => { if (result.status === 'rejected') errors.value.push(labels[index]) })
   loading.value = false
 }
@@ -104,7 +179,7 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 </script>
 
 <template>
-  <div class="learning-page dashboard-page" data-testid="dashboard-page" :data-state="loading ? 'loading' : errors.length === 5 ? 'error' : errors.length ? 'partial' : 'ready'">
+  <div class="learning-page dashboard-page" data-testid="dashboard-page" :data-state="loading ? 'loading' : errors.length === 6 ? 'error' : errors.length ? 'partial' : 'ready'">
     <LearningPageHeader title="学习总览" />
     <SkeletonList v-if="loading" role="status" variant="row" :rows="4" />
     <template v-else>
@@ -113,24 +188,25 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
         <button type="button" class="learning-button is-outline" data-testid="dashboard-retry" @click="load">重新加载</button>
       </div>
       <section class="dashboard-stats" aria-label="学习统计">
-        <article class="learning-panel stat-card glass-surface">
+        <article class="learning-panel stat-card glass-surface" data-testid="stat-answered">
           <p class="stat-label"><FileText :size="20" aria-hidden="true" />累计答题</p>
           <p class="stat-value">{{ displayCount(stats?.totalAnswered) }} <small>题</small></p>
+          <p class="stat-note">今日 {{ displayCount(stats?.todayAnswered) }} 题</p>
         </article>
-        <article class="learning-panel stat-card glass-surface">
+        <article class="learning-panel stat-card glass-surface" data-testid="stat-resources">
+          <p class="stat-label"><BookOpen :size="20" aria-hidden="true" />已读讲义</p>
+          <p class="stat-value">{{ displayCount(stats?.totalResourcesRead ?? (stats ? 0 : null)) }} <small>份</small></p>
+          <p v-if="resourceReadNote" class="stat-note">{{ resourceReadNote }}</p>
+        </article>
+        <article class="learning-panel stat-card glass-surface" data-testid="stat-accuracy">
           <p class="stat-label"><Target :size="20" aria-hidden="true" />正确率</p>
           <p class="stat-value">{{ displayCount(stats?.accuracy) }} <small>%</small></p>
           <p class="stat-note">答对 {{ displayCount(stats?.totalCorrect) }} 题</p>
         </article>
-        <article class="learning-panel stat-card glass-surface">
+        <article class="learning-panel stat-card glass-surface" data-testid="stat-streak">
           <p class="stat-label"><CalendarDays :size="20" aria-hidden="true" />连续学习</p>
           <p class="stat-value">{{ displayCount(stats?.streakDays) }} <small>天</small></p>
         </article>
-        <article class="learning-panel stat-card glass-surface">
-          <p class="stat-label"><BookOpen :size="20" aria-hidden="true" />今日答题</p>
-          <p class="stat-value">{{ displayCount(stats?.todayAnswered) }} <small>题</small></p>
-        </article>
-
       </section>
 
       <div class="dashboard-grid">
@@ -149,14 +225,14 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
               </div>
             </div>
             <template v-if="stats">
-              <EChart :option="dailyOption" height="220px" aria-label="学习活动：每日答题量与正确率" />
+              <EChart :option="dailyOption" height="220px" aria-label="学习活动：每日答题量、讲义阅读与正确率" />
               <details class="activity-data" data-testid="activity-data">
                 <summary>每日数据</summary>
                 <table>
                   <caption class="sr-only">{{ period }} 天学习数据</caption>
-                  <thead><tr><th scope="col">序号</th><th scope="col">答题量</th><th scope="col">正确率</th></tr></thead>
+                  <thead><tr><th scope="col">序号</th><th scope="col">答题量</th><th scope="col">阅读讲义</th><th scope="col">正确率</th></tr></thead>
                   <tbody>
-                    <tr v-for="(day, index) in daily" :key="day.date"><th scope="row">{{ index + 1 }}</th><td>{{ day.count }} 题</td><td>{{ day.count ? `${Math.round(day.correct / day.count * 100)}%` : '—' }}</td></tr>
+                    <tr v-for="(day, index) in daily" :key="day.date"><th scope="row">{{ index + 1 }}</th><td>{{ day.count }} 题</td><td>{{ day.resourceCount ?? 0 }} 份</td><td>{{ day.count ? `${Math.round(day.correct / day.count * 100)}%` : '—' }}</td></tr>
                   </tbody>
                 </table>
               </details>
@@ -182,15 +258,29 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
               <RouterLink to="/study/records" class="learning-text-link">全部记录<ArrowRight :size="15" aria-hidden="true" /></RouterLink>
             </div>
             <div class="learning-panel recent-list">
-              <RouterLink v-for="record in recentRecords" :key="record.id" to="/study/records" class="recent-row" :aria-label="`查看学习记录：${record.content}`" :data-question-id="record.questionId">
-                <span class="recent-icon"><FileText :size="20" aria-hidden="true" /></span>
+              <RouterLink
+                v-for="item in recentActivities"
+                :key="item.key"
+                :to="item.to"
+                class="recent-row"
+                :aria-label="`查看学习记录：${item.title}`"
+                :data-question-id="item.questionId"
+                :data-resource-id="item.resourceId"
+              >
+                <span class="recent-icon" :class="{ 'is-reading': item.kind === 'resource' }">
+                  <BookOpen v-if="item.kind === 'resource'" :size="19" aria-hidden="true" />
+                  <FileText v-else :size="19" aria-hidden="true" />
+                </span>
                 <div class="recent-copy">
-                  <h3>{{ record.content }}</h3>
-                  <p><span :class="['record-result', record.correct === null ? 'pending' : record.correct ? 'correct' : 'wrong']">{{ recordState(record) }}</span><span>{{ record.timeSpent }} 秒</span></p>
+                  <h3>{{ item.title }}</h3>
+                  <p>
+                    <span :class="['record-result', item.statusTone]">{{ item.statusText }}</span>
+                    <span>{{ item.metaText }}</span>
+                  </p>
                 </div>
                 <ArrowRight :size="15" aria-hidden="true" />
               </RouterLink>
-              <p v-if="!recentRecords.length" class="dashboard-empty">{{ errors.includes('最近学习') ? '最近学习加载失败' : '暂无学习记录' }}</p>
+              <p v-if="!recentActivities.length" class="dashboard-empty">{{ errors.includes('答题记录') && errors.includes('讲义记录') ? '最近学习加载失败' : '暂无学习记录' }}</p>
             </div>
           </section>
         </div>
@@ -248,7 +338,7 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 .activity-data table { width: 100%; margin-top: 10px; border-collapse: collapse; text-align: left; }
 .activity-data :is(td, th) { padding: 6px 10px; border-bottom: 1px solid var(--border-200); font-size: 12px; font-weight: 400; }
 .daily-goal { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; padding: 20px 24px; }
-.goal-ring { flex-shrink: 0; width: 92px; height: 92px; padding: 8px; border-radius: 50%; background: conic-gradient(var(--primary-600) var(--goal-progress), var(--primary-100) 0); }
+.goal-ring { flex-shrink: 0; width: 92px; height: 92px; padding: 8px; border-radius: 50%; background: conic-gradient(var(--jade-600) var(--goal-progress), var(--surface-sunken) 0); }
 .goal-ring > div { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--bg-surface); }
 .goal-ring strong { color: var(--text-900); font: 600 25px var(--font-display); }
 .goal-copy { flex: 1; }
@@ -262,9 +352,11 @@ onUnmounted(() => { motionQuery.removeEventListener('change', updateMotion); cle
 .recent-copy { flex: 1; min-width: 0; }
 .recent-copy h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-900); font-size: 13px; font-weight: 600; }
 .recent-copy p { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 3px; font-size: 11px; }
-.record-result.correct { color: var(--primary-700); }
+.record-result.correct { color: var(--success-600); }
 .record-result.wrong { color: var(--danger-600); }
 .record-result.pending { color: var(--workspace-gold); }
+.record-result.reading { color: var(--jade-600); }
+.recent-icon.is-reading { color: var(--jade-600); background: var(--jade-50, var(--primary-50)); }
 .recent-row time { font-size: 11px; white-space: nowrap; }
 .dashboard-side { padding: 22px 20px; background: var(--bg-page); }
 .recommendation { margin-top: 20px; }

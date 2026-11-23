@@ -41,6 +41,8 @@ public class PublishImportService {
     private final SubjectRepository subjectRepository;
     private final ObjectMapper objectMapper;
     private final StoredFileService storedFileService;
+    private final ImportTargetService targets;
+    private final com.example.learning.document.repository.DocumentImportTaskRepository tasks;
 
     /**
      * 发布导入任务
@@ -52,7 +54,10 @@ public class PublishImportService {
     }
 
     private void publishTaskInternal(Long taskId, Long reviewerId) {
-        DocumentImportTask task = importService.getTask(taskId);
+        DocumentImportTask task = tasks.findByIdForUpdate(taskId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TASK_NOT_FOUND));
+
+        if (task.getStatus() == TaskStatus.PUBLISHED) return;
 
         if (task.getStatus() == TaskStatus.ARCHIVED) {
             throw new BusinessException(ErrorCode.IMPORT_TASK_ARCHIVED);
@@ -68,6 +73,7 @@ public class PublishImportService {
         }
 
         storedFileService.lockForBusinessReference(task.getStoredFileId());
+        targets.preparePublication(task);
 
         try {
             if (task.getImportType() == ImportType.QUESTION_BANK) {
@@ -169,7 +175,10 @@ public class PublishImportService {
             subjectName = "未分类";
         }
 
-        Category parent = findOrCreateCategory(subjectName, null);
+        Category parent = categoryRepository.findRootForUpdate(task.getSubjectId())
+                .orElse(null);
+        if (parent == null) parent = findOrCreateCategory(subjectName, null);
+        categoryRepository.findByIdForUpdate(parent.getId());
 
         String chapterName = chapter.getName();
         if (chapterName == null || chapterName.isBlank()) {
@@ -185,11 +194,13 @@ public class PublishImportService {
         String finalName = name;
         return (parentId == null
                 ? categoryRepository.findFirstByNameAndParentIdIsNull(finalName)
-                : categoryRepository.findFirstByNameAndParentId(finalName, parentId))
+                : categoryRepository.findChildForUpdate(finalName, parentId))
                 .orElseGet(() -> {
                     Category category = new Category();
                     category.setName(finalName);
                     category.setParentId(parentId);
+                    if (parentId != null) categoryRepository.findById(parentId)
+                            .ifPresent(parent -> category.setSubjectId(parent.getSubjectId()));
                     category.setSort(0);
                     return categoryRepository.save(category);
                 });

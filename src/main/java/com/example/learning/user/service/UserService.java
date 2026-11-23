@@ -121,7 +121,7 @@ public class UserService {
 
     @Transactional
     public AvatarVO uploadAvatar(Long userId, MultipartFile file) {
-        StoredFile stored = storedFileService.uploadImage(userId, file);
+        StoredFile stored = storedFileService.uploadAvatar(userId, file);
         String url = "/api/files/" + stored.getId() + "/download?inline=true";
         User user = getUser(userId);
         user.setAvatar(url);

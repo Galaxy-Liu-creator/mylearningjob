@@ -254,7 +254,7 @@ onUnmounted(() => {
   position: absolute;
   height: auto;
   pointer-events: none;
-  filter: drop-shadow(0 3px 8px rgba(11, 36, 34, 0.34));
+  filter: drop-shadow(0 3px 8px rgba(9, 9, 11, 0.36));
 }
 
 .slider-instructions {
@@ -318,7 +318,7 @@ input[type='range']::-webkit-slider-thumb {
   border: 1px solid var(--border-200);
   border-radius: 8px;
   background: var(--bg-surface);
-  box-shadow: 0 2px 6px rgba(11, 36, 34, 0.14);
+  box-shadow: 0 2px 6px rgba(9, 9, 11, 0.16);
   cursor: grab;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
@@ -333,7 +333,7 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--border-200);
   border-radius: 8px;
   background: var(--bg-surface);
-  box-shadow: 0 2px 6px rgba(11, 36, 34, 0.14);
+  box-shadow: 0 2px 6px rgba(9, 9, 11, 0.16);
   cursor: grab;
 }
 

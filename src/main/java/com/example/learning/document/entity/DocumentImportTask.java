@@ -49,7 +49,7 @@ public class DocumentImportTask {
     @Column(name = "file_name", nullable = false, length = 255)
     private String fileName;
 
-    @Column(name = "file_type", length = 50)
+    @Column(name = "file_type", length = 150)
     private String fileType;
 
     @Enumerated(EnumType.STRING)
@@ -58,6 +58,15 @@ public class DocumentImportTask {
 
     @Column(name = "subject_id")
     private Long subjectId;
+
+    @Column(name = "subject_application_id")
+    private Long subjectApplicationId;
+
+    @Column(name = "requested_category_name", length = 50)
+    private String requestedCategoryName;
+
+    @Column(name = "review_reason", length = 500)
+    private String reviewReason;
 
     @Column(name = "category_id")
     private Long categoryId;

@@ -15,6 +15,9 @@ vi.mock('@/api/import', () => ({
   getTaskPreview: vi.fn(),
   publishTask: vi.fn(),
   updateTaskPreview: vi.fn(),
+  approveImportReview: vi.fn(),
+  rejectImportReview: vi.fn(),
+  resubmitImportTask: vi.fn(),
 }))
 
 vi.mock('element-plus', async (importOriginal) => {

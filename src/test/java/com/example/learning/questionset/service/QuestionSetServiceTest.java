@@ -5,6 +5,7 @@ import com.example.learning.common.result.ErrorCode;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
 import com.example.learning.document.entity.TaskStatus;
+import com.example.learning.document.repository.DocumentChunkRepository;
 import com.example.learning.document.repository.DocumentImportTaskRepository;
 import com.example.learning.question.entity.QuestionType;
 import com.example.learning.question.repository.QuestionRepository;
@@ -144,7 +145,7 @@ class QuestionSetServiceTest {
         assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, rename.getErrorCode());
         assertEquals(ErrorCode.IMPORT_TASK_ARCHIVED, delete.getErrorCode());
         verifyNoInteractions(questionRepository);
-        verify(taskRepository, never()).delete(any());
+        verify(taskRepository, never()).delete(any(com.example.learning.document.entity.DocumentImportTask.class));
     }
 
     @Test
@@ -168,6 +169,20 @@ class QuestionSetServiceTest {
 
         verify(questionRepository).softDeleteBySourceStoredFileId(501L);
         verify(questionRepository, never()).clearSourceStoredFile(anyLong());
+        verify(taskRepository).delete(t);
+    }
+
+    @Test
+    void deleteSet_cleansUpDocumentChunks() {
+        DocumentChunkRepository chunkRepository = mock(DocumentChunkRepository.class);
+        QuestionSetService fullService = new QuestionSetService(
+                taskRepository, questionRepository, questionService, subjectRepository, chunkRepository);
+        DocumentImportTask t = task(1L, 501L);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(t));
+
+        fullService.deleteSet(1L, true);
+
+        verify(chunkRepository).deleteByTaskId(1L);
         verify(taskRepository).delete(t);
     }
 }

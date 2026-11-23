@@ -23,6 +23,12 @@ public class AdminSubjectController {
     private final SubjectService subjectService;
 
     @PreAuthorize("hasRole('ADMIN')")
+    @org.springframework.web.bind.annotation.PostMapping
+    public Result<SubjectVO> create(@Valid @RequestBody com.example.learning.subject.dto.CreateSubjectRequest request) {
+        return Result.ok(subjectService.createSubject(request));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}/cover")
     public Result<SubjectVO> updateCover(@PathVariable Long id,
                                          @Valid @RequestBody SubjectCoverRequest request) {

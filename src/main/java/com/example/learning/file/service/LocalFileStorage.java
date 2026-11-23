@@ -75,6 +75,18 @@ public class LocalFileStorage implements FileStorage {
     }
 
     @Override
+    public void storeBytes(byte[] bytes, String storageKey) {
+        Path target = safeTarget(storageKey, false);
+        try {
+            Files.createDirectories(target.getParent());
+            rejectSymbolicLinks(target);
+            Files.write(target, bytes);
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "文件保存失败");
+        }
+    }
+
+    @Override
     public Resource load(String relativePath) {
         try {
             Path target = path(relativePath);

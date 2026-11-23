@@ -124,7 +124,7 @@ function onClick() {
 .is-selected .option-marker {
   background: var(--primary-600);
   border-color: var(--primary-600);
-  color: #fff;
+  color: var(--btn-primary-fg);
 }
 
 /* 判分：正确 */
@@ -162,18 +162,19 @@ function onClick() {
   color: var(--danger-600);
 }
 
-/* 答案查看是参考信息而非判分结果，改用品牌青来区分。 */
+/* 答案查看参考标识：采用 1% 翡翠信号区分 */
 .is-review-answer {
-  border-left-color: var(--primary-600);
+  border-left-color: var(--jade-600);
 }
 
 .is-review-answer .option-marker {
-  background: var(--primary-600);
-  border-color: var(--primary-600);
+  background: var(--jade-600);
+  border-color: var(--jade-600);
+  color: #fff;
 }
 
 .is-review-answer .option-state-text {
-  color: var(--primary-700);
+  color: var(--jade-700);
 }
 
 .is-disabled {

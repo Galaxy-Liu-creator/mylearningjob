@@ -70,10 +70,11 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .is-lg { height: 50px; padding: 0 30px; font-size: 16px; }
 .is-block { width: 100%; }
 
-/* 主按钮 */
+/* 主按钮：实体键帽质感（Bevel） */
 .is-primary {
-  background: var(--primary-600);
-  color: #fff;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
 }
 .is-primary:hover:not(:disabled) {
   background: var(--primary-700);
@@ -81,48 +82,57 @@ defineEmits<{ click: [event: MouseEvent] }>()
   box-shadow: var(--shadow-lift);
 }
 
-/* 次按钮 */
+/* 次按钮：瓷面微高光边框 */
 .is-secondary {
-  background: var(--bg-surface);
-  color: var(--primary-600);
+  background: var(--btn-outline-bg);
+  color: var(--text-900);
   border: 1px solid var(--border-200);
+  box-shadow: var(--btn-outline-shadow);
 }
 .is-secondary:hover:not(:disabled) {
   background: var(--primary-50);
-  border-color: var(--primary-100);
+  border-color: var(--ring-hover);
 }
 
-/* 幽灵按钮（深底用） */
+/* 幽灵按钮 */
 .is-ghost {
   background: transparent;
-  color: var(--on-dark);
-  border: 1px solid rgba(242, 247, 245, 0.4);
+  color: var(--text-700);
+  border: 1px solid var(--border-200);
 }
 .is-ghost:hover:not(:disabled) {
-  border-color: rgba(242, 247, 245, 0.85);
-  background: rgba(242, 247, 245, 0.08);
+  border-color: var(--ring-hover);
+  color: var(--text-900);
+  background: var(--primary-50);
 }
 
-/* 金铜按钮（交卷 / 深色卡 CTA） */
+/* 强调按钮（交卷 / 核心 CTA） */
 .is-gold {
-  background: var(--accent-500);
-  color: #2A1D05;
-  font-weight: 700;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
+  font-weight: 600;
 }
 .is-gold:hover:not(:disabled) {
-  background: #B9883A;
+  background: var(--primary-700);
   transform: translateY(-1px);
   box-shadow: var(--shadow-lift);
 }
 
-/* 危险（轻量级，确认弹窗中） */
+/* 危险操作按钮 */
 .is-danger {
   background: var(--danger-600);
   color: #fff;
 }
 .is-danger:hover:not(:disabled) {
-  background: #A93B33;
+  background: #991B1B;
   transform: translateY(-1px);
+}
+html.dark .is-danger {
+  color: #09090B;
+}
+html.dark .is-danger:hover:not(:disabled) {
+  background: #FCA5A5;
 }
 
 .btn-spinner {

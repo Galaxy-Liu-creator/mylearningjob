@@ -101,13 +101,14 @@ Token 规格：accessToken 30 分钟、refreshToken 7 天，均为 HS256，claim
 | 2.1 | `GET /api/users/me` | - | `UserVO` |
 | 2.2 | `PUT /api/users/me` | `{ nickname?, email? }` | `UserVO`（更新后） |
 | 2.3 | `PUT /api/users/me/password` | `{ oldPassword, newPassword(12-128) }` | `null`（旧密码错→40000；管理员/审核员走特权密码策略） |
-| 2.4 | `POST /api/users/me/avatar` | multipart `file`（jpg/png/webp/gif ≤5MB） | `{ url }` 并更新为鉴权下载地址 |
+| 2.4 | `POST /api/users/me/avatar` | multipart `file`（jpg/png/webp/gif ≤10MB） | `{ url }` 并更新为鉴权下载地址 |
 
 ## 3. 题库 `/api/categories` `/api/questions` `/api/practice`
 
 | # | 方法&路径 | 请求 | 响应 data |
 |---|----------|------|-----------|
-| 3.1 🔓 | `GET /api/categories` | - | `CategoryVO[]`（两级树，含每类题数） |
+| 3.1 🔓 | `GET /api/categories` | `subjectId?` | `CategoryVO[]`（两级树；指定学科时只返回该学科分类及必要祖先） |
+| 3.1b | `POST /api/categories` | `{ name, parentId?, sort? }`；仅管理员 | `{ id }`；顶级分类同时建立正式学科。普通用户使用第 8 节的待审核名称字段 |
 | 3.2 | `GET /api/questions` | query：`categoryId?`（含其子类）、`type?`、`difficulty?`、`keyword?`、`sort?=latest\|hot`、`page`、`size` | 分页 `QuestionBriefVO` |
 | 3.3 | `GET /api/questions/{id}` | query：`mode=practice\|view`（默认 practice） | `QuestionDetailVO`（view 模式返回答案解析，供收藏/错题回看） |
 | 3.4 | `POST /api/questions/{id}/submit` | `{ userAnswer: string, timeSpent?: number/*秒*/ }` | `SubmitResultVO`（见下） |
@@ -137,13 +138,16 @@ QuestionTypeCountVO = { type: QuestionType, count: number }
 | 4.4 | `GET /api/study/wrong-questions` | `page,size, sort?=recent\|most`、`resolved?=0\|1` | 分页 `{ id, questionId, type, content, categoryName, wrongCount, lastWrongAt, resolved }` |
 | 4.5 | `DELETE /api/study/wrong-questions/{questionId}` | - | `null`（移出错题本） |
 | 4.6 | `GET /api/study/records` | `page,size` | 分页 `{ id, questionId, type, content, correct: boolean\|null, userAnswer, timeSpent, createdAt }` |
-| 4.7 | `GET /api/study/stats` | `days?=30`（整数1–366） | 见下 `StudyStatsVO` |
+| 4.6c | `GET /api/study/resource-reads` | `page,size,subjectId?` | 分页 `{ resourceId, subjectId, subjectName, title, totalReadSeconds, readDays, maxBlockSort, totalBlocks, lastReadAt }` |
+| 4.7 | `GET /api/study/stats` | `days?=30`（整数1–366） | 见下 `StudyStatsVO`（已合并讲义阅读统计与连续学习日期） |
+| 4.8 | `POST /api/resources/{id}/read-progress` | `{ deltaSeconds?(0-300), lastBlockSort?(>=0), opened?, scrollRatio?(0-1), completed?, preserveBookmark? }` | `null`（按用户×讲义×自然日幂等聚合，更新续读书签并立即失效个人统计缓存；`GET /api/resources/{id}` 返回 `readingBookmark`） |
 
 ```ts
 StudyStatsVO = { totalAnswered, totalCorrect, accuracy /*0-100一位小数*/,
-                 todayAnswered, streakDays /*连续打卡天数*/,
+                 todayAnswered, streakDays /*连续学习天数，合并答题与讲义阅读*/,
                  favoriteCount, wrongCount /*未解决错题数*/,
-                 daily: [{ date: "2026-06-11", count, correct }] /*近days天（默认30），按日期升序，缺日补0*/ }
+                 totalResourcesRead, todayResourcesRead, totalReadSeconds,
+                 daily: [{ date: "2026-06-11", count, correct, resourceCount }] /*近days天（默认30），按日期升序，缺日补0*/ }
 ```
 
 学习统计仅返回当前已认证账号的数据。`days` 越界返回400/40000，匿名返回401；默认30天保持原响应及缓存行为。年度视图请求366天的有界每日序列，每日序列实时聚合，沿用原总览缓存与答题失效机制。返回字段、记录查询和写入接口保持兼容。
@@ -207,7 +211,7 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 
 | # | 方法&路径 | 请求 | 响应 data |
 |---|----------|------|-----------|
-| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar\|subject-cover`（图片≤5MB；封面仅管理员） | `{ id, url: "/api/files/{id}/download", filename }` |
+| 6.1 | `POST /api/files/upload` | multipart `file` + `scene=question\|avatar\|subject-cover`（头像≤10MB，其余图片≤5MB；封面仅管理员） | `{ id, url: "/api/files/{id}/download", filename }` |
 | 6.2 | `GET /api/files/{id}/download` | Bearer Token，`inline?` | 私有下载：仅文件 owner、管理员或业务 ACL 明确授权者可读取 |
 | 6.3 🔓 | `GET /api/public/files/{id}` | - | 仅 `SAFE + IMAGE + PUBLISHED_PUBLIC` 图片；其余一律 404，内联且 `no-store` |
 | 6.4 | `PUT /api/admin/stored-files/{id}/publication` | `{ published, referenceType, referenceId, reason }` | 管理员发布/撤销安全图片，写发布审计 |
@@ -226,14 +230,18 @@ Excel 模板列（导入导出一致）：`分类 | 题型(单选/多选/判断/
 
 | 方法 | 路径 | 请求 | 返回 data / 行为 |
 | --- | --- | --- | --- |
-| POST | `/` | `{ requestId, fileName, sizeBytes, importType, subjectId, categoryId? }` | `ImportUploadRecord`；先创建持久化上传记录，再发送文件 |
+| POST | `/` | `{ requestId, fileName, sizeBytes, importType, subjectId?, newSubjectName?, categoryId?, newCategoryName? }` | `ImportUploadRecord`；先创建持久化上传记录，再发送文件 |
 | POST | `/{id}/file` | multipart `file` | `ImportUploadRecord`；安全检查、存储和任务关联成功后进入后台队列 |
 | POST | `/{id}/interrupted` | 无 | `ImportUploadRecord`；只将尚未被服务端接收的 `UPLOADING` 标为失败，已经接收的工作继续 |
+| POST | `/{id}/retry` | `{ fileName?, sizeBytes? }`（可选） | `ImportUploadRecord`；仅 `FAILED`（或旧任务失败的 `LEGACY`）可原地重试：携带新文件信息或无 `taskId` 时重置为 `UPLOADING` 并清空错误，有已入库文件且不传新文件时重置任务为 `UPLOADED` 并重新入队 `QUEUED` |
+| DELETE | `/{id}` | 无 | 仅允许本人删除非后台执行中（非 `VERIFYING/RUNNING`）的上传记录；仅移除 `import_upload` 历史记录，不删除已发布题库、学习资源或审计 |
 | GET | `/{id}` | 无 | `ImportUploadRecord` |
 | GET | `/` | `page=1&size=10&keyword=&subjectId=&group=ALL` | `Page<ImportUploadRecord>`；按创建时间、ID 倒序 |
 
 - `requestId` 为客户端 UUID；同用户、同 UUID、同元数据返回原记录，元数据变化返回 409。数据库唯一约束提供最终保障。文件关联成功后重复提交返回同一任务。
-- `fileName` 1–255 字符；`sizeBytes` 为正数、当前上限 20 MB；允许 PDF/DOC/DOCX/PPT/PPTX。`subjectId` 必须为启用的学科，`categoryId` 若提供必须存在。文件实际类型、扫描与授权沿用安全文件服务。
+- `fileName` 1–255 字符；`sizeBytes` 为正数、当前上限 20 MB；允许 PDF/DOC/DOCX/PPT/PPTX。`subjectId` 与 `newSubjectName` 必须二选一；已有学科须启用。`categoryId` 与 `newCategoryName` 至多提供一项；新学科申请不能引用已有分类 ID。新名称去除首尾空白后须为 1–50 字符。文件实际类型、扫描与授权沿用安全文件服务。
+- 管理员填写 `newSubjectName` 时立即创建或复用启用中的同名正式学科；普通用户先创建自己的 `PENDING` 学科申请，允许继续上传、解析与编辑预览。审核前申请及其新分类不会进入公共学科/分类列表。
+- 新分类名称保存为申请信息，在内容审核发布事务中创建该学科下的子分类。已有分类若带 `subject_id`，服务端强制核对其学科；历史未关联分类暂保留既有兼容行为。
 - `page` 1–1000；`size` 1–50；`keyword` 最长 200 字符，按文件名字面匹配；`group` 为 `ALL` / `ACTIVE` / `DONE` / `FAILED`。非法筛选返回 400。
 
 ```ts
@@ -243,11 +251,14 @@ ImportUploadRecord = {
   subjectId: number | null, subjectName: string, categoryId: number | null,
   status: string, phase: string, taskId: number | null, canPreview: boolean,
   errorMessage: string | null, failureStage: string | null,
-  createdAt: string, updatedAt: string
+  createdAt: string, updatedAt: string,
+  subjectApplicationId: number | null,
+  subjectReviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null,
+  requestedCategoryName: string | null, reviewReason: string | null
 }
 ```
 
-`phase` 为持久化上传阶段：`UPLOADING` → `VERIFYING` → `QUEUED` → `RUNNING` → `DONE`，失败为 `FAILED`；迁移回填的旧记录为 `LEGACY`。`status` 在处理、完成或旧记录中跟随原导入任务，可返回 `UPLOADED/PARSING/AI_EXTRACTING/REVIEWING/PUBLISHED/ARCHIVED/FAILED`。只有 `canPreview=true` 时显示预览入口。`failureStage` 为 `UPLOAD/PARSE/AI_EXTRACT/PROCESS` 或 null，错误原因随历史保留。
+`phase` 为持久化上传阶段：`UPLOADING` → `VERIFYING` → `QUEUED` → `RUNNING` → `DONE`，失败为 `FAILED`；迁移回填的旧记录为 `LEGACY`。`status` 在处理、完成或旧记录中跟随原导入任务，可返回 `UPLOADED/PARSING/AI_EXTRACTING/REVIEWING/REJECTED/PUBLISHED/ARCHIVED/FAILED`。只有 `canPreview=true` 时显示预览入口。`failureStage` 为 `UPLOAD/PARSE/AI_EXTRACT/PROCESS` 或 null，错误原因随历史保留。审核驳回由 `reviewReason` 表示，属于处理完成记录，保留原文件与预览。
 
 服务端每 5 秒从数据库领取新任务并续租；记录和队列跨路由、浏览器刷新持久化。前端传输保存在 Pinia 中，切换站内页面继续，处理中历史每 4 秒原位更新。新文件重传创建新记录，原失败记录保留。文件尚未送达时关闭浏览器会终止当前传输，10 分钟后记为中断；已送达的任务由服务端继续解析和 AI 整理。更多实现、迁移与回滚见 [上传历史方案](design/upload-history.md)。
 
@@ -262,3 +273,59 @@ ImportUploadRecord = {
 ### 9.1 套题数量
 
 `SubjectVO` 新增 `questionSetCount: number`。按当前学科 `PUBLISHED` 的 `QUESTION_BANK` 任务计数，且每套至少含一条 `status=1` 的题目；与学科套题列表过滤规则相同。未发布、归档、已删除及零题套题不计入。`questionCount` 继续返回全部这些套题内的启用题目总量。学科中心显示“1 套 · 共 38 道”，有练习题库的筛选按 `questionSetCount > 0` 判断。新增字段向后兼容，不新增数据库迁移。
+
+### 9.2 学科创建与导入审核（2026-11-21，后端）
+
+| 方法与路径 | 权限与请求 | 返回与行为 |
+| --- | --- | --- |
+| `POST /api/admin/subjects` | ADMIN；`{ name, description?, sort? }` | `SubjectVO`；与原 `POST /api/subjects` 共用创建规则，并创建 ID 关联的顶级分类 |
+| `GET /api/subject-applications/{id}` | 申请人本人或 ADMIN | 学科申请；其他账号返回 404 |
+| `GET /api/admin/import-reviews` | ADMIN；`page=1,size=10,status?,importType?,keyword?` | 分页 `ImportReviewVO`；状态可选 `REVIEWING/REJECTED/PUBLISHED` 等合法任务状态；不传返回全部有受控文件的任务 |
+| `POST /api/admin/import-reviews/{taskId}/approve` | ADMIN；`{ version, subjectId? }` | `ImportReviewVO`；通过学科申请并发布当前内容。提供 `subjectId` 时归入该启用学科，不提供时创建或复用申请名称对应的学科 |
+| `POST /api/admin/import-reviews/{taskId}/reject` | ADMIN；`{ version, reason }` | `ImportReviewVO`；原因 1–500 字符，任务转为 `REJECTED`，待审学科申请一并驳回 |
+| `POST /api/import-tasks/{taskId}/resubmit` | 原上传者；`{ version, subjectId?, newSubjectName?, categoryId?, newCategoryName? }` | `ImportReviewVO`；仅 `REJECTED` 可重提。归属规则同上传接口，保留原文件和预览，恢复 `REVIEWING` |
+
+`version` 必须为非负整数。审核状态不符、版本过期或目标学科已禁用返回 409；名称/归属不合法返回 400；身份无权返回 403。重提他人任务返回 404。相同已发布任务重复批准返回既有结果；重复驳回且原因相同返回当前结果，不重复写审计。重提遇到旧版本返回 409，调用方刷新后决定下一步。
+
+```ts
+ImportReviewVO = {
+  taskId: number, ownerUserId: number, fileName: string,
+  importType: 'QUESTION_BANK' | 'LEARNING_RESOURCE',
+  subjectId: number | null, subjectName: string | null,
+  subjectApplicationId: number | null,
+  subjectReviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null,
+  categoryId: number | null, requestedCategoryName: string | null,
+  status: string, reviewReason: string | null, version: number, createdAt: string
+}
+SubjectApplication = {
+  id: number, ownerUserId: number, name: string,
+  status: 'PENDING' | 'APPROVED' | 'REJECTED', subjectId: number | null,
+  reviewerUserId: number | null, reason: string | null, reviewedAt: string | null,
+  version: number, createdAt: string, updatedAt: string
+}
+```
+
+现有 `GET /api/import-tasks/{id}/preview` 在原字段上增加 `subjectApplicationId/subjectName/subjectReviewStatus/requestedCategoryName/reviewReason/canResubmit`。已驳回任务的 owner/reviewer/admin 可继续保存预览，只有原上传者可重新提交。原发布端点继续允许 REVIEWER/ADMIN 审核正式学科下的内容；待审学科必须先走管理员审核，服务端拒绝绕过。
+
+学科申请批准、正式学科与分类创建、内容发布及成功审计在同一事务提交，任一题目或资源落库失败整体回滚。同名创建使用持久化名称占位行锁；已发布状态与任务行锁保证重复/并发发布只产生一次输出。名称比较按数据库排序规则和规范化名称处理；存在重复历史学科时显式返回 409，由管理员指定正确学科。
+
+迁移脚本已按实际生产序列顺延编号为 `V14.13`（`V14_13__subject_applications_and_import_review.sql`，在 `V14.12` 之后顺序执行），只扩展表与字段，新建数据使用学科 ID；历史分类不自动猜测回填。`V15` 继续保留给既定旧字段清理。升级旧应用前必须确认其识别 `REJECTED`；存在新任务时应保留本版本后端或先完成任务处置。2026-11-22 已完成前端资料入库、预览审核/驳回重提与管理端导入审核页的全量对齐并前后端联合上线。
+
+### 9.3 富内容学习资源与受控文档插图（2026-11-23，`V14.15`）
+
+- **文档富解析与插图抽取**：`LEARNING_RESOURCE` 导入任务在 `PARSE` 阶段按真实页码解析 `.pptx / .ppt / .pdf / .docx`，并自动过滤母版装饰图、`<160×100` 或 `<4KB` 图标、细长分割条与跨页重复水印，单文档最多抽取 40 张重要插图落入 `stored_file`（私有图片，复用魔数校验与 ClamAV 扫描）并建立 `document_import_asset(task_id, asset_key, stored_file_id)` 关联。
+- **扩展结构（向后兼容旧数据）**：`ResourceBlockVO` 与预览 `aiResult.blocks[]` 在保留原有字段基础上新增：
+  - `contentMarkdown` / `content_markdown`：详尽原理解析（Markdown，支持分段、对比表格与代码块）；
+  - `workedExamples` / `worked_examples`：`{ title?, prompt, solution?, answer? }[]`（原文例题与解析，不编造原文不存在的例题）；
+  - `images`：`{ storedFileId, url: "/api/files/{id}/download?inline=true", caption?, pageNo?, width?, height? }[]`。
+- **受控图片鉴权与清理防误删**：
+  - 预览保存与发布时严格校验每个 `stored_file_id` 归属当前 `document_import_asset`，拒绝伪造跨任务文件 ID；
+  - 预览阶段仅任务 owner / `ROLE_REVIEWER` / `ROLE_ADMIN` 可通过 `/api/files/{id}/download?inline=true` 读取派生插图；
+  - 发布后写入 `learning_resource_asset` 并对图片加行锁去过期，已发布资源的关联配图允许任意已登录用户通过受控接口内联渲染（未发布草稿与匿名访问保持拒绝），并纳入 `FileReferenceChecker` 避免被后台清理误删。
+- **迁移版本**：`V14_15__rich_resource_blocks_and_assets.sql`（纯增量加列与新建两张关联表，不改动历史数据）。
+
+### 9.4 分类管理讲义/套题双子分类聚合（2026-11-23）
+
+- `GET /api/admin/workspace` 的 `courses[]` 在保留原有字段基础上新增：`rootCategoryId`、`resourceCount`、`questionSetCount`、`resources[]`（`resourceId, subjectId, categoryId, title, blockCount, createdAt`）与 `questionSets[]`（`taskId, subjectId, categoryId, name, questionCount, createdAt`），仅返回已发布讲义与含有效题目的已发布套题。
+- `DELETE /api/admin/categories/{id}` 新增引用保护：除子分类与题目外，若分类下仍存在学习讲义或已发布套题同样返回 `40900` 并给出明确中文提示。
+- 本次变更无数据库结构迁移（仍为 `V14.15`）。

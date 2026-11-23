@@ -8,6 +8,26 @@
             <arg column="question_count" javaType="_long"/>
         </constructor>
     </resultMap>
+    <resultMap id="courseResource" type="com.example.learning.admin.dto.AdminWorkspaceVO$CourseResource">
+        <constructor>
+            <arg column="resource_id" javaType="_long"/>
+            <arg column="subject_id" javaType="_long"/>
+            <arg column="category_id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="block_count" javaType="_long"/>
+            <arg column="created_at" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="courseQuestionSet" type="com.example.learning.admin.dto.AdminWorkspaceVO$CourseQuestionSet">
+        <constructor>
+            <arg column="task_id" javaType="_long"/>
+            <arg column="subject_id" javaType="_long"/>
+            <arg column="category_id" javaType="java.lang.Long"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="question_count" javaType="_long"/>
+            <arg column="created_at" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
     <resultMap id="recentImport" type="com.example.learning.admin.dto.AdminWorkspaceVO$RecentImport">
         <constructor>
             <arg column="task_id" javaType="_long"/>
@@ -27,6 +47,36 @@
         join subject s on s.id = t.subject_id
         where t.import_type = 'QUESTION_BANK' and t.status = 'PUBLISHED'
         group by t.subject_id, q.category_id
+    </select>
+    <select id="publishedResources" resultMap="courseResource">
+        select r.id as resource_id,
+               r.subject_id,
+               r.category_id,
+               r.title,
+               count(b.id) as block_count,
+               date_format(r.created_at, '%Y-%m-%d %H:%i:%s') as created_at
+        from learning_resource r
+        join subject s on s.id = r.subject_id
+        left join learning_resource_block b on b.resource_id = r.id
+        where r.status = 'PUBLISHED' and r.subject_id is not null
+        group by r.id, r.subject_id, r.category_id, r.title, r.created_at
+        order by r.created_at desc, r.id desc
+    </select>
+    <select id="publishedQuestionSets" resultMap="courseQuestionSet">
+        select t.id as task_id,
+               t.subject_id,
+               coalesce(t.category_id, min(q.category_id)) as category_id,
+               t.file_name as name,
+               count(distinct q.id) as question_count,
+               date_format(coalesce(t.published_at, t.created_at), '%Y-%m-%d %H:%i:%s') as created_at
+        from document_import_task t
+        join subject s on s.id = t.subject_id
+        join question q on q.source_stored_file_id = t.stored_file_id and q.status = 1
+        where t.import_type = 'QUESTION_BANK'
+          and t.status = 'PUBLISHED'
+          and t.subject_id is not null
+        group by t.id, t.subject_id, t.category_id, t.file_name, t.published_at, t.created_at
+        order by coalesce(t.published_at, t.created_at) desc, t.id desc
     </select>
     <select id="pendingImportCount" resultType="_long">
         select

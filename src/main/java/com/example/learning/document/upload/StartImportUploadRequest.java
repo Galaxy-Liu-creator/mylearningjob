@@ -8,6 +8,12 @@ public record StartImportUploadRequest(
     @NotBlank @Size(max=255) String fileName,
     @Positive long sizeBytes,
     @NotNull ImportType importType,
-    @NotNull @Positive Long subjectId,
-    @Positive Long categoryId
-) {}
+    @Positive Long subjectId,
+    @Positive Long categoryId,
+    @Size(max=50) String newSubjectName,
+    @Size(max=50) String newCategoryName
+) {
+    public StartImportUploadRequest(String requestId, String fileName, long sizeBytes, ImportType importType, Long subjectId, Long categoryId) {
+        this(requestId, fileName, sizeBytes, importType, subjectId, categoryId, null, null);
+    }
+}

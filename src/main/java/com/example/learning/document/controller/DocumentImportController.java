@@ -31,6 +31,8 @@ public class DocumentImportController {
     private final DocumentImportService importService;
     private final PublishImportService publishImportService;
     private final SubjectRepository subjectRepository;
+    private final com.example.learning.document.service.ImportTargetService targets;
+    private final com.example.learning.document.upload.ImportUploadService uploads;
 
     /**
      * 创建导入任务
@@ -43,6 +45,7 @@ public class DocumentImportController {
         if (!Integer.valueOf(1).equals(subject.getStatus())) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择启用中的已有学科");
         }
+        uploads.validateCategory(request.subjectId(), request.categoryId());
         DocumentImportTask task = importService.createTask(
                 request.fileName(),
                 request.storedFileId(),
@@ -73,11 +76,8 @@ public class DocumentImportController {
     public Result<ImportTaskVO> aiExtract(@PathVariable Long id) {
         AuthUser actor = SecurityUtils.currentUser();
         DocumentImportTask task = importService.getTaskForActor(id, actor.id(), isReviewerOrAdmin(actor));
-        Subject subject = subjectRepository.findById(task.getSubjectId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.SUBJECT_NOT_FOUND));
-
         importService.prepareAiExtract(id, actor.id(), isReviewerOrAdmin(actor));
-        importService.aiExtractAsync(id, subject.getName(), actor.id());
+        importService.aiExtractAsync(id, targets.subjectName(task), actor.id());
         return Result.ok(toVO(requireTaskAccess(id), actor));
     }
 
@@ -134,7 +134,13 @@ public class DocumentImportController {
                 capabilities.legacyFrozen(),
                 task.getPublishedAt(),
                 task.getCreatedAt(),
-                task.getUpdatedAt()
+                task.getUpdatedAt(),
+                task.getSubjectApplicationId(),
+                task.getSubjectId() == null && task.getSubjectApplicationId() == null ? null : targets.subjectName(task),
+                task.getSubjectApplicationId() == null ? null : targets.application(task).getStatus().name(),
+                task.getRequestedCategoryName(),
+                task.getReviewReason(),
+                task.getStatus() == com.example.learning.document.entity.TaskStatus.REJECTED && actor.id().equals(task.getOwnerUserId())
         );
     }
 

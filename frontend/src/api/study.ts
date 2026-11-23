@@ -3,6 +3,7 @@ import type {
   FavoriteItemVO,
   Page,
   RecordSetGroupVO,
+  ResourceReadSummaryVO,
   StudyRecordVO,
   StudyStatsVO,
   WrongQuestionVO,
@@ -62,6 +63,19 @@ export function getRecords(
 /** 4.6b 答题记录按套题分组汇总 */
 export function getRecordSets(subjectId?: number): Promise<RecordSetGroupVO[]> {
   return get<RecordSetGroupVO[]>('/api/study/records/sets', { subjectId })
+}
+
+/** 4.6c 讲义阅读学习记录（按讲义汇总分页） */
+export function getResourceReads(
+  page: number,
+  size: number,
+  subjectId?: number,
+): Promise<Page<ResourceReadSummaryVO>> {
+  return get<Page<ResourceReadSummaryVO>>('/api/study/resource-reads', {
+    page,
+    size,
+    ...(subjectId ? { subjectId } : {}),
+  })
 }
 
 /** 4.7 学习统计（days可选1–366，默认30天） */

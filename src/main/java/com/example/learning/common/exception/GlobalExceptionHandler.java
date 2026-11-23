@@ -23,6 +23,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class, org.springframework.dao.PessimisticLockingFailureException.class})
+    public ResponseEntity<Result<Void>> handleVersionConflict(org.springframework.dao.ConcurrencyFailureException e) {
+        return ResponseEntity.status(409).body(Result.error(ErrorCode.CONFLICT.getCode(), "数据已变化，请刷新后重试"));
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Result<Void>> handleBusiness(BusinessException e) {
         ErrorCode code = e.getErrorCode();

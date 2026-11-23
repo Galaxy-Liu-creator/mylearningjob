@@ -449,25 +449,16 @@ function upload(): void {
 }
 
 .btn-primary {
-  background: #18181b;
-  border: 1px solid #18181b;
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  border: 1px solid var(--primary-600);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #27272a;
-  border-color: #27272a;
-}
-
-html.dark .btn-primary {
-  background: #f4f4f5;
-  border-color: #f4f4f5;
-  color: #18181b;
-}
-
-html.dark .btn-primary:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: #ffffff;
+  background: var(--primary-700);
+  border-color: var(--primary-700);
+  box-shadow: var(--shadow-lift);
 }
 
 .btn-outline {

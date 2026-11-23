@@ -51,10 +51,13 @@ export function assistantAskUrl(subjectId: number): string {
   return `/api/subjects/${subjectId}/assistant/ask`
 }
 
-/** 上传提问附件（文本/文档抽取文本，图片以视觉输入交给模型） */
-export function uploadAssistantAttachment(file: File): Promise<AssistantAttachment> {
+/** 上传提问附件（文本/文档抽取文本，图片以视觉输入交给模型；传 subjectId 绑定所属学科） */
+export function uploadAssistantAttachment(file: File, subjectId?: number): Promise<AssistantAttachment> {
   const form = new FormData()
   form.append('file', file)
+  if (subjectId != null) {
+    form.append('subjectId', String(subjectId))
+  }
   return upload<AssistantAttachment>('/api/assistant/attachments', form)
 }
 
