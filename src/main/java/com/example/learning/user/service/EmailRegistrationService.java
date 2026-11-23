@@ -63,6 +63,8 @@ public class EmailRegistrationService {
         String encoded = encoder.encode(request.password());
         try {
             transaction.executeWithoutResult(status -> {
+                if (users.existsByUsername(request.username())) throw usernameConflict();
+                if (users.findByEmail(email).isPresent()) throw conflict();
                 if (registrations.existsByVerificationId(verificationId)) {
                     throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
                 }

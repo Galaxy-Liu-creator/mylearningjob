@@ -187,8 +187,8 @@ public final class TestBackend {
 
     private static final class MySqlHolder {
         static final MySQLContainer<?> CONTAINER = new MySQLContainer<>("mysql:8.0")
-                // 仅测试容器启用：允许受限测试账号创建故障注入 trigger，生产配置不受影响。
-                .withCommand("--log-bin-trust-function-creators=1")
+                // 仅测试容器启用：允许受限测试账号创建故障注入 trigger，并放宽连接上限承载多测试上下文，生产配置不受影响。
+                .withCommand("--log-bin-trust-function-creators=1", "--max-connections=500")
                 .withDatabaseName("learning_test")
                 .withUsername("learning")
                 .withPassword("learning");

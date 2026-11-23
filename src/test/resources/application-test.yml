@@ -2,6 +2,12 @@ spring:
   application:
     name: learning-test
 
+  # 多个集成测试类会缓存多个 Spring 上下文；收紧单上下文连接池上限，防止叠加打满 MySQL max_connections
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+
   jpa:
     hibernate:
       ddl-auto: validate

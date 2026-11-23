@@ -13,6 +13,7 @@ jobs:
     # 依赖由 Testcontainers 在 runner 内自行拉起，故意不声明 mysql/redis services。
     # 显式模式避免 runner 或后续环境注入 TEST_DB_HOST 后误连长期数据库。
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       TEST_BACKEND_MODE: testcontainers
     steps:
@@ -56,6 +57,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -68,6 +70,7 @@ jobs:
 
   clamav-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       clamav:
         image: clamav/clamav:stable
@@ -94,6 +97,7 @@ jobs:
 
   dynamic-security:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       mysql:
         image: mysql:8.0
@@ -150,6 +154,7 @@ jobs:
       - name: Install frontend and Chromium
         working-directory: frontend
         run: |
+          printf 'Acquire::ForceIPv4 "true";\nAcquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/99ci-timeout >/dev/null
           npm ci
           npx playwright install --with-deps chromium
       - name: Start frontend
