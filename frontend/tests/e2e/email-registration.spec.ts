@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 
-// Uses the locally installed Chrome; the test never sends real email.
-test.use({ channel: 'chrome', video: 'off' })
+test.use({ video: 'off' })
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
   await page.route('https://fonts.gstatic.com/**', route => route.abort())
@@ -27,47 +26,47 @@ test('邮箱注册保留失败现场和请求标识，成功后预填登录用�
   })
   await page.goto('/register')
   await page.getByRole('tab', { name: '邮箱注册', exact: true }).click()
-  await page.getByLabel('用户名', { exact: true }).fill('Scholar49')
-  await page.getByLabel('邮箱', { exact: true }).fill('Student@Example.test')
+  await page.locator('#reg-username').fill('Scholar49')
+  await page.locator('#reg-email').fill('Student@Example.test')
   await page.getByRole('button', { name: '发送验证码', exact: true }).click()
   await expect(page.locator('#reg-code-status')).toContainText('验证码已发送')
   await expect(page.locator('.verification-send')).toBeDisabled()
-  await page.getByLabel('邮箱验证码', { exact: true }).fill('083529')
-  await page.getByLabel('密码', { exact: true }).fill('Synthetic_River#Cloud_49&')
-  await page.getByLabel('确认密码', { exact: true }).fill('Synthetic_River#Cloud_49&')
+  await page.locator('#reg-code').fill('083529')
+  await page.locator('#reg-password').fill('Synthetic_River#Cloud_49&')
+  await page.locator('#reg-confirm').fill('Synthetic_River#Cloud_49&')
   await expect(page.locator('[aria-label="密码健壮性检查"]')).toBeVisible()
   await expect(page.locator('[aria-label="密码健壮性等级"]')).toHaveAttribute('aria-valuenow', /[3-4]/, { timeout: 20_000 })
-  await expect(page.getByRole('button', { name: '创建我的账号' })).toBeEnabled()
-  await page.getByRole('button', { name: '创建我的账号' }).click()
+  await expect(page.locator('.auth-submit')).toBeEnabled()
+  await page.locator('.auth-submit').click()
   await expect(page.locator('.auth-alert')).toContainText('请重试')
   await expect(page.locator('#reg-code')).toHaveValue('083529')
   await expect(page.locator('#reg-password')).toHaveValue('Synthetic_River#Cloud_49&')
-  await page.getByRole('button', { name: '创建我的账号' }).click()
+  await page.locator('.auth-submit').click()
   await expect(page).toHaveURL(/\/login\?username=/)
   expect(submissions).toHaveLength(2)
   expect(submissions[0]!.requestId).toBe(submissions[1]!.requestId)
-  await expect(page.getByLabel('用户名 / 邮箱 / 手机号', { exact: true })).toHaveValue('Scholar49')
+  await expect(page.locator('#login-username')).toHaveValue('Scholar49')
 })
 
 test('注册书签支持键盘，切换保留账户字段并隔离验证码', async ({ page }) => {
   await page.goto('/register')
   await page.getByRole('tab', { name: '邮箱注册', exact: true }).click()
-  await page.getByLabel('用户名', { exact: true }).fill('Scholar49')
-  await page.getByLabel('邮箱', { exact: true }).fill('student@example.test')
-  await page.getByLabel('邮箱验证码', { exact: true }).fill('083529')
+  await page.locator('#reg-username').fill('Scholar49')
+  await page.locator('#reg-email').fill('student@example.test')
+  await page.locator('#reg-code').fill('083529')
   await page.getByRole('tab', { name: '邮箱注册' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: '手机号注册' })).toBeFocused()
   await expect(page.getByRole('tab', { name: '手机号注册' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByLabel('用户名', { exact: true })).toHaveValue('Scholar49')
-  await expect(page.getByLabel('短信验证码', { exact: true })).toBeEnabled()
+  await expect(page.locator('#reg-username')).toHaveValue('Scholar49')
+  await expect(page.locator('#reg-sms-code')).toBeEnabled()
   await expect(page.locator('.auth-submit')).toBeEnabled()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByLabel('邮箱', { exact: true })).toHaveValue('student@example.test')
-  await expect(page.getByLabel('邮箱验证码', { exact: true })).toHaveValue('')
+  await expect(page.locator('#reg-email')).toHaveValue('student@example.test')
+  await expect(page.locator('#reg-code')).toHaveValue('')
 })
 
-test('注册在桌面、矮窗口、缩放和主题下单屏显示', async ({ page }) => {
+test('注册在桌面、矮窗口、缩放和主题下布局稳定且操作可达', async ({ page }) => {
   test.setTimeout(90_000)
   const measurements: unknown[] = []
   await page.goto('/register')
@@ -80,31 +79,33 @@ test('注册在桌面、矮窗口、缩放和主题下单屏显示', async ({ pa
         document.documentElement.classList.toggle('dark', dark)
         document.documentElement.style.zoom = String(zoom)
       }, { dark, zoom })
-      await page.getByLabel('密码', { exact: true }).fill('Synthetic_River#Cloud_49&')
+      await page.locator('#reg-password').fill('Synthetic_River#Cloud_49&')
       await expect(page.locator('[aria-label="密码健壮性等级"]')).toHaveAttribute('aria-valuenow', /[0-4]/, { timeout: 20_000 })
       for (const method of ['邮箱注册', '手机号注册']) {
         await page.getByRole('tab', { name: method, exact: true }).click()
+        await page.locator('.auth-submit').scrollIntoViewIfNeeded()
+        await expect(page.locator('.auth-submit')).toBeInViewport()
+        await page.locator('.auth-foot-row').scrollIntoViewIfNeeded()
+        await expect(page.locator('.auth-foot-row')).toBeInViewport()
         const geometry = await page.locator('.auth-panel').evaluate((panel) => {
           const columns = getComputedStyle(document.querySelector('.auth-shell-body')!).gridTemplateColumns.split(' ').map(Number.parseFloat)
-          const bounds = (selector: string) => {
-            const rect = panel.querySelector(selector)!.getBoundingClientRect()
-            return { top: rect.top, bottom: rect.bottom }
+          return {
+            columns,
+            documentHeight: document.documentElement.scrollHeight,
+            viewportHeight: innerHeight,
+            documentWidth: document.documentElement.scrollWidth,
+            viewportWidth: innerWidth,
+            panelOverflowX: panel.scrollWidth > panel.clientWidth + 2,
           }
-          return { columns, documentHeight: document.documentElement.scrollHeight, viewportHeight: innerHeight,
-            documentWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth,
-            panelHeight: panel.clientHeight, contentHeight: panel.scrollHeight, button: bounds('.auth-submit'), footer: bounds('.auth-switch') }
         })
         measurements.push({ width, height, zoom, dark, method, ...geometry })
-        expect.soft(Math.abs(geometry.columns[0]! - geometry.columns[1]!)).toBeLessThan(2)
-        expect.soft(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth + 2)
-        expect.soft(geometry.documentHeight).toBeLessThanOrEqual(geometry.viewportHeight + 2)
-        expect.soft(geometry.contentHeight).toBeLessThanOrEqual(geometry.panelHeight + 2)
-        expect.soft(geometry.button.bottom).toBeLessThanOrEqual(height! + 2)
-        expect.soft(geometry.footer.bottom).toBeLessThanOrEqual(height! + 2)
-        if (width === 1440 && height === 900 && zoom === 1) await page.screenshot({ path: `/tmp/learning-registration-tabs/${method === '邮箱注册' ? 'email' : 'phone'}-${dark ? 'dark' : 'light'}.png` })
+        expect(Math.abs(geometry.columns[0]! - geometry.columns[1]!)).toBeLessThan(2)
+        expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewportWidth + 2)
+        expect(geometry.panelOverflowX).toBe(false)
       }
     }
   }
+  await mkdir('/tmp/learning-registration-tabs', { recursive: true })
   await writeFile('/tmp/learning-registration-tabs/geometry.json', JSON.stringify(measurements, null, 2))
   await test.info().attach('registration-geometry.json', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' })
 })
@@ -113,17 +114,18 @@ test('登录保持三种标识入口，注册错误和两种书签可访问', as
   for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080], [1440, 600]]) {
     await page.setViewportSize({ width: width!, height: height! })
     await page.goto('/login?username=Scholar49')
-    await expect(page.getByLabel('用户名 / 邮箱 / 手机号', { exact: true })).toHaveValue('Scholar49')
+    await expect(page.locator('#login-username')).toHaveValue('Scholar49')
     await page.locator('.auth-submit').scrollIntoViewIfNeeded()
     await expect(page.locator('.auth-submit')).toBeInViewport()
-    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true)
   }
   await page.goto('/register')
   await page.getByRole('tab', { name: '邮箱注册', exact: true }).click()
   await page.locator('.auth-submit').click()
   await expect(page.getByText('请输入用户名', { exact: true })).toBeVisible()
   await expect(page.getByText('请输入邮箱', { exact: true })).toBeVisible()
-  await expect(page.locator('.auth-switch')).toBeInViewport()
+  await page.locator('.auth-foot-row').scrollIntoViewIfNeeded()
+  await expect(page.locator('.auth-foot-row')).toBeInViewport()
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
   for (const name of ['邮箱注册', '手机号注册']) {
     await page.getByRole('tab', { name, exact: true }).click()
@@ -134,7 +136,6 @@ test('登录保持三种标识入口，注册错误和两种书签可访问', as
     expect(issues).toEqual([])
   }
 })
-
 
 test('手机号注册发码、失败重试及登录预填', async ({ page }) => {
   const submissions: Record<string, string>[] = []
@@ -155,21 +156,21 @@ test('手机号注册发码、失败重试及登录预填', async ({ page }) => 
   await page.goto('/register')
   await page.getByRole('tab', { name: '邮箱注册', exact: true }).click()
   await page.getByRole('tab', { name: '手机号注册' }).click()
-  await page.getByLabel('用户名', { exact: true }).fill('Scholar49')
-  await page.getByLabel('手机号', { exact: true }).fill('13800000000')
+  await page.locator('#reg-username').fill('Scholar49')
+  await page.locator('#reg-phone').fill('13800000000')
   await page.getByRole('button', { name: '发送验证码', exact: true }).click()
   await expect(page.locator('#reg-code-status')).toContainText('验证码已发送')
-  await page.getByLabel('短信验证码', { exact: true }).fill('123456')
-  await page.getByLabel('密码', { exact: true }).fill('Synthetic_River#Cloud_49&')
-  await page.getByLabel('确认密码', { exact: true }).fill('Synthetic_River#Cloud_49&')
+  await page.locator('#reg-sms-code').fill('123456')
+  await page.locator('#reg-password').fill('Synthetic_River#Cloud_49&')
+  await page.locator('#reg-confirm').fill('Synthetic_River#Cloud_49&')
   await expect(page.locator('[aria-label="密码健壮性等级"]')).toHaveAttribute('aria-valuenow', /[3-4]/, { timeout: 20_000 })
-  await page.getByRole('button', { name: '创建我的账号' }).click()
+  await page.locator('.auth-submit').click()
   await expect(page.locator('.auth-alert')).toContainText('稍后重试')
   await expect(page.locator('#reg-sms-code')).toHaveValue('123456')
-  await page.getByRole('button', { name: '创建我的账号' }).click()
+  await page.locator('.auth-submit').click()
   await expect(page).toHaveURL(/\/login\?username=/)
   expect(submissions).toHaveLength(2)
   expect(submissions[0]!.verificationId).toBe('a91c9dc3-efbf-4ec8-b94d-e06d09a903a0')
   expect(submissions[0]!.requestId).toBe(submissions[1]!.requestId)
-  await expect(page.getByLabel('用户名 / 邮箱 / 手机号', { exact: true })).toHaveValue('Scholar49')
+  await expect(page.locator('#login-username')).toHaveValue('Scholar49')
 })

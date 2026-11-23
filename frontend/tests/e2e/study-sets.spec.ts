@@ -13,7 +13,7 @@ test('两套 keeper 可通过稳定 ID 浏览、查看详情并随机练习', as
   await login(page, 'student', studentPassword)
   await page.goto(`/subjects/${subjectId}/questions`)
 
-  await expect(page.getByRole('heading', { name: '题库' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '学科题库' })).toBeVisible()
   const cards = page.locator('.set-card')
   await expect(cards).toHaveCount(2)
   await expect(cards.filter({ hasText: keeperNameA })).toContainText('2 题')
@@ -41,7 +41,7 @@ test('两套 keeper 可通过稳定 ID 浏览、查看详情并随机练习', as
 
   await cards.filter({ hasText: keeperNameA }).getByRole('button', { name: '查看答案' }).click()
   await expect(page).toHaveURL(/\/practice$/)
-  await expect(page.getByText('答案查看 · 不计入答题记录')).toBeVisible()
+  await expect(page.locator('.topbar-mode-tag')).toHaveText('答案查看')
 })
 
 test('学习记录和错题按 keeper 分组，其他用户数据保持隔离', async ({ browser }) => {
@@ -51,12 +51,12 @@ test('学习记录和错题按 keeper 分组，其他用户数据保持隔离', 
 
   await studentPage.goto('/study/records')
   await expect(studentPage.getByRole('heading', { name: '学习记录' })).toBeVisible()
-  await expect(studentPage.locator('.set-card').filter({ hasText: keeperNameA })).toBeVisible()
-  await expect(studentPage.locator('.set-card').filter({ hasText: keeperNameB })).toHaveCount(0)
+  await expect(studentPage.locator('.history-table tbody tr').filter({ hasText: keeperNameA })).toBeVisible()
+  await expect(studentPage.locator('.history-table tbody tr').filter({ hasText: keeperNameB })).toHaveCount(0)
 
   await studentPage.goto('/study/wrong-book')
   await expect(studentPage.getByRole('heading', { name: '错题本' })).toBeVisible()
-  await expect(studentPage.locator('.set-card').filter({ hasText: keeperNameB })).toBeVisible()
+  await expect(studentPage.locator('.wrong-group-card').filter({ hasText: keeperNameB })).toBeVisible()
   await studentContext.close()
 
   const adminContext = await browser.newContext()
@@ -94,20 +94,20 @@ async function login(page: Page, username: string, password: string) {
   await page.goto('/login')
   await page.locator('#login-username').fill(username)
   await page.locator('#login-password').fill(password)
-  await page.getByRole('button', { name: '立即登录' }).click()
+  await page.locator('.auth-submit').click()
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/)
 }
 
 async function accessToken(page: Page): Promise<string> {
   return page.evaluate(() => {
     const token = localStorage.getItem('ea_access_token') || sessionStorage.getItem('ea_access_token')
-    if (!token) throw new Error('登录成功后未找到 access token')
+    if (!token) throw new Error('Expected authenticated access token in storage')
     return token
   })
 }
 
 function requiredEnv(name: string): string {
   const value = process.env[name]
-  if (!value) throw new Error(`缺少端到端测试环境变量 ${name}`)
+  if (!value) throw new Error(`Missing required Playwright environment variable: ${name}`)
   return value
 }
