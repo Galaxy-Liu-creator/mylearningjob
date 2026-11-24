@@ -434,7 +434,12 @@ public class DocumentImportService {
      * 将 AI 输出的配图占位符（如 IMG_1）映射为当前导入任务真实落盘的受控 stored_file_id，
      * 过滤掉 AI 编造的未知占位符或重复引用，防止跨任务/非法文件引用。
      */
-    private void resolveResourceAssets(Long taskId, LearningResourceExtractionResult result) {
+    private static final java.util.regex.Pattern INLINE_FIGURE_MARKER_PATTERN =
+            java.util.regex.Pattern.compile("\\[\\[(?:图|FIG)\\s*[:：]\\s*(IMG_\\d+)\\s*]]", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern PAGE_RANGE_TOKEN_PATTERN =
+            java.util.regex.Pattern.compile("(\\d+)(?:\\s*[-–—~到至]\\s*(\\d+))?");
+
+    void resolveResourceAssets(Long taskId, LearningResourceExtractionResult result) {
         if (result == null || result.getBlocks() == null) {
             return;
         }
@@ -446,38 +451,118 @@ public class DocumentImportService {
                 }
             }
         }
-        for (LearningResourceExtractionResult.Block block : result.getBlocks()) {
-            if (block == null) {
+
+        // 先确定每张图片的最佳归属板块：优先归属 page_range 实际覆盖该图 pageNo 的板块，避免跨页重复盗图
+        List<LearningResourceExtractionResult.Block> blocks = result.getBlocks();
+        Map<Long, Integer> ownerBlockByFileId = new LinkedHashMap<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            LearningResourceExtractionResult.Block block = blocks.get(i);
+            if (block == null || block.getImages() == null) {
                 continue;
             }
-            if (block.getImages() == null || block.getImages().isEmpty()) {
-                block.setImages(List.of());
-                continue;
-            }
-            List<LearningResourceExtractionResult.BlockImage> resolved = new ArrayList<>();
-            java.util.Set<Long> seenFileIds = new java.util.HashSet<>();
             for (LearningResourceExtractionResult.BlockImage raw : block.getImages()) {
                 if (raw == null || raw.getAssetKey() == null || raw.getAssetKey().isBlank()) {
                     continue;
                 }
                 DocumentImportAsset asset = byKey.get(raw.getAssetKey().trim().toUpperCase());
-                if (asset == null || !seenFileIds.add(asset.getStoredFileId())) {
+                if (asset == null) {
                     continue;
                 }
-                String caption = raw.getCaption() != null && !raw.getCaption().isBlank()
-                        ? raw.getCaption().trim()
-                        : (asset.getPageNo() != null ? "第 " + asset.getPageNo() + " 页配图" : "讲义配图");
-                resolved.add(new LearningResourceExtractionResult.BlockImage(
-                        asset.getAssetKey(),
-                        asset.getStoredFileId(),
-                        caption,
-                        asset.getPageNo(),
-                        asset.getWidth(),
-                        asset.getHeight()
-                ));
+                Long fileId = asset.getStoredFileId();
+                boolean inRange = isPageInRange(asset.getPageNo(), block.getPageRange());
+                Integer existingIdx = ownerBlockByFileId.get(fileId);
+                if (existingIdx == null) {
+                    ownerBlockByFileId.put(fileId, i);
+                } else {
+                    boolean existingInRange = isPageInRange(asset.getPageNo(), blocks.get(existingIdx).getPageRange());
+                    if (inRange && !existingInRange) {
+                        ownerBlockByFileId.put(fileId, i);
+                    }
+                }
+            }
+        }
+
+        for (int i = 0; i < blocks.size(); i++) {
+            LearningResourceExtractionResult.Block block = blocks.get(i);
+            if (block == null) {
+                continue;
+            }
+            List<LearningResourceExtractionResult.BlockImage> resolved = new ArrayList<>();
+            java.util.Set<Long> seenFileIds = new java.util.HashSet<>();
+            java.util.Set<String> validKeys = new java.util.HashSet<>();
+            if (block.getImages() != null) {
+                for (LearningResourceExtractionResult.BlockImage raw : block.getImages()) {
+                    if (raw == null || raw.getAssetKey() == null || raw.getAssetKey().isBlank()) {
+                        continue;
+                    }
+                    DocumentImportAsset asset = byKey.get(raw.getAssetKey().trim().toUpperCase());
+                    if (asset == null || !seenFileIds.add(asset.getStoredFileId())) {
+                        continue;
+                    }
+                    Integer ownerIdx = ownerBlockByFileId.get(asset.getStoredFileId());
+                    if (ownerIdx != null && ownerIdx != i) {
+                        continue;
+                    }
+                    String caption = raw.getCaption() != null && !raw.getCaption().isBlank()
+                            ? raw.getCaption().trim()
+                            : (asset.getPageNo() != null ? "第 " + asset.getPageNo() + " 页配图" : "讲义配图");
+                    resolved.add(new LearningResourceExtractionResult.BlockImage(
+                            asset.getAssetKey(),
+                            asset.getStoredFileId(),
+                            caption,
+                            asset.getPageNo(),
+                            asset.getWidth(),
+                            asset.getHeight()
+                    ));
+                    validKeys.add(asset.getAssetKey().trim().toUpperCase());
+                }
             }
             block.setImages(resolved);
+            if (block.getContentMarkdown() != null && !block.getContentMarkdown().isBlank()) {
+                block.setContentMarkdown(sanitizeInlineFigureMarkers(block.getContentMarkdown(), validKeys));
+            }
         }
+    }
+
+    static boolean isPageInRange(Integer pageNo, String pageRange) {
+        if (pageNo == null || pageRange == null || pageRange.isBlank()) {
+            return false;
+        }
+        java.util.regex.Matcher matcher = PAGE_RANGE_TOKEN_PATTERN.matcher(pageRange);
+        while (matcher.find()) {
+            try {
+                int start = Integer.parseInt(matcher.group(1));
+                int end = matcher.group(2) != null ? Integer.parseInt(matcher.group(2)) : start;
+                int lo = Math.min(start, end);
+                int hi = Math.max(start, end);
+                if (pageNo >= lo && pageNo <= hi) {
+                    return true;
+                }
+            } catch (NumberFormatException ignored) {
+                // ignore malformed segment
+            }
+        }
+        return false;
+    }
+
+    static String sanitizeInlineFigureMarkers(String markdown, java.util.Set<String> validKeys) {
+        java.util.regex.Matcher matcher = INLINE_FIGURE_MARKER_PATTERN.matcher(markdown);
+        StringBuffer sb = new StringBuffer();
+        boolean changed = false;
+        while (matcher.find()) {
+            String key = matcher.group(1).toUpperCase();
+            if (validKeys.contains(key)) {
+                matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement("[[图:" + key + "]]"));
+            } else {
+                matcher.appendReplacement(sb, "");
+                changed = true;
+            }
+        }
+        matcher.appendTail(sb);
+        if (!changed) {
+            return sb.toString();
+        }
+        return sb.toString().replaceAll("\\n{3,}", "\n\n").strip();
     }
 
     /** 校验学习资源预览中引用的配图均归属当前导入任务，拒绝伪造跨任务 stored_file_id。 */

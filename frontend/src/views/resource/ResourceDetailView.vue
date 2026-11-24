@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, Bookmark, ChevronDown, Download, Pencil, Search, X, ZoomIn } from 'lucide-vue-next'
 import { renderReaderMarkdown } from '@/utils/readerMarkdown'
+import { buildBlockContentFlow, type ContentFlowSegment } from '@/utils/readerContentFlow'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import {
@@ -117,6 +118,18 @@ let heartbeatTimer: ReturnType<typeof setInterval> | null = null
 const sortedBlocks = computed<ResourceBlockVO[]>(() =>
   [...(resource.value?.blocks ?? [])].sort((a, b) => a.sort - b.sort),
 )
+
+const blockContentFlows = computed<Map<number, ContentFlowSegment[]>>(() => {
+  const map = new Map<number, ContentFlowSegment[]>()
+  for (const block of sortedBlocks.value) {
+    map.set(block.id, buildBlockContentFlow(block.contentMarkdown, block.images, block.pageRange))
+  }
+  return map
+})
+
+function contentFlowOf(block: ResourceBlockVO): ContentFlowSegment[] {
+  return blockContentFlows.value.get(block.id) ?? []
+}
 
 const indexedBlocks = computed<IndexedBlock[]>(() =>
   sortedBlocks.value.map((block, idx) => ({ block, order: idx + 1 })),
@@ -853,13 +866,54 @@ async function saveEdit(): Promise<void> {
                     </template>
                   </p>
 
-                  <!-- 精讲正文（Markdown：原理解析 / 对比表格 / 代码块） -->
-                  <!-- eslint-disable-next-line vue/no-v-html -- 经 DOMPurify 白名单消毒 -->
-                  <div
-                    v-if="block.contentMarkdown"
-                    class="reader-markdown"
-                    v-html="renderSafeMarkdown(block.contentMarkdown)"
-                  />
+                  <!-- 精讲正文图文混排流（配图按对应段落就地内嵌渲染，Markdown 经 DOMPurify 白名单消毒） -->
+                  <div v-if="contentFlowOf(block).length" class="reader-flow">
+                    <template v-for="(segment, segIdx) in contentFlowOf(block)" :key="`${block.id}-seg-${segIdx}`">
+                      <!-- eslint-disable-next-line vue/no-v-html -- 经 DOMPurify 白名单消毒 -->
+                      <div
+                        v-if="segment.type === 'markdown'"
+                        class="reader-markdown"
+                        v-html="segment.html"
+                      />
+                      <div v-else class="reader-inline-figures">
+                        <div
+                          class="reader-figure-grid"
+                          :class="{ 'is-multi': segment.images.length > 1 }"
+                        >
+                          <figure
+                            v-for="img in segment.images"
+                            :key="img.storedFileId"
+                            class="reader-figure"
+                          >
+                            <button
+                              v-if="!failedImages.has(img.storedFileId)"
+                              type="button"
+                              class="reader-figure-trigger"
+                              :aria-label="`放大查看：${img.caption || '讲义配图'}`"
+                              @click="openLightbox(img)"
+                            >
+                              <AuthenticatedImage
+                                :src="img.url"
+                                :alt="img.caption || '讲义配图'"
+                                class="reader-figure-img"
+                                @error="markImageFailed(img.storedFileId)"
+                              />
+                              <span class="reader-figure-zoom" aria-hidden="true">
+                                <ZoomIn :size="14" :stroke-width="1.8" />
+                              </span>
+                            </button>
+                            <div v-else class="reader-figure-fallback" role="status">
+                              配图加载失败
+                            </div>
+                            <figcaption class="reader-figcaption">
+                              <span>{{ img.caption || '讲义配图' }}</span>
+                              <span v-if="img.pageNo" class="reader-page-chip">P.{{ img.pageNo }}</span>
+                            </figcaption>
+                          </figure>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
 
                   <!-- 核心要点（始终在「只看关键点」模式保留） -->
                   <div v-if="block.keyPoints?.length" class="reader-kp-wrap">
@@ -873,46 +927,6 @@ async function saveEdit(): Promise<void> {
                         </template>
                       </li>
                     </ul>
-                  </div>
-
-                  <!-- 关联重要配图（受控鉴权拉取 + 点击放大） -->
-                  <div v-if="block.images?.length" class="reader-figures-wrap">
-                    <h3 class="reader-subhead">图示与图表</h3>
-                    <div
-                      class="reader-figure-grid"
-                      :class="{ 'is-multi': block.images.length > 1 }"
-                    >
-                      <figure
-                        v-for="img in block.images"
-                        :key="img.storedFileId"
-                        class="reader-figure"
-                      >
-                        <button
-                          v-if="!failedImages.has(img.storedFileId)"
-                          type="button"
-                          class="reader-figure-trigger"
-                          :aria-label="`放大查看：${img.caption || '讲义配图'}`"
-                          @click="openLightbox(img)"
-                        >
-                          <AuthenticatedImage
-                            :src="img.url"
-                            :alt="img.caption || '讲义配图'"
-                            class="reader-figure-img"
-                            @error="markImageFailed(img.storedFileId)"
-                          />
-                          <span class="reader-figure-zoom" aria-hidden="true">
-                            <ZoomIn :size="14" :stroke-width="1.8" />
-                          </span>
-                        </button>
-                        <div v-else class="reader-figure-fallback" role="status">
-                          配图加载失败
-                        </div>
-                        <figcaption class="reader-figcaption">
-                          <span>{{ img.caption || '讲义配图' }}</span>
-                          <span v-if="img.pageNo" class="reader-page-chip">P.{{ img.pageNo }}</span>
-                        </figcaption>
-                      </figure>
-                    </div>
                   </div>
 
                   <!-- 示例与场景 -->
@@ -1878,7 +1892,21 @@ async function saveEdit(): Promise<void> {
   background: var(--jade-600);
 }
 
-/* ===== Extracted Important Figures ===== */
+/* ===== Inline & Extracted Important Figures ===== */
+.reader-flow {
+  display: flex;
+  flex-direction: column;
+}
+
+.reader-flow > .reader-markdown + .reader-inline-figures,
+.reader-flow > .reader-inline-figures + .reader-markdown {
+  margin-top: 18px;
+}
+
+.reader-inline-figures {
+  margin-block: 6px;
+}
+
 .reader-figures-wrap {
   margin-top: 24px;
 }
@@ -2103,7 +2131,9 @@ async function saveEdit(): Promise<void> {
 
 /* 只看关键点速览模式 */
 .reader-sheet.is-kp-only .reader-sec-summary,
+.reader-sheet.is-kp-only .reader-flow,
 .reader-sheet.is-kp-only .reader-markdown,
+.reader-sheet.is-kp-only .reader-inline-figures,
 .reader-sheet.is-kp-only .reader-figures-wrap,
 .reader-sheet.is-kp-only .reader-ex-box,
 .reader-sheet.is-kp-only .reader-worked-wrap {

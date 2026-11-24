@@ -19,6 +19,7 @@ export interface ResourceBlockImageVO {
   pageNo?: number | null
   width?: number | null
   height?: number | null
+  assetKey?: string | null
 }
 
 export interface ResourceBlockVO {

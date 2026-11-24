@@ -32,7 +32,11 @@ public record ResourceBlockVO(
             String caption,
             Integer pageNo,
             Integer width,
-            Integer height
+            Integer height,
+            String assetKey
     ) {
+        public BlockImageVO(Long storedFileId, String url, String caption, Integer pageNo, Integer width, Integer height) {
+            this(storedFileId, url, caption, pageNo, width, height, null);
+        }
     }
 }

@@ -7,8 +7,8 @@ const SAFE_MARKDOWN_TAGS = [
   'table', 'thead', 'tbody', 'tr', 'th', 'td', 'del', 'sup', 'sub',
 ]
 
-const LEAKED_IMAGE_LINE_RE = /^\s*\[文档图片\s+IMG_\d+[^\]]*\]\s*$/gm
-const LEAKED_IMAGE_INLINE_RE = /\s*\[文档图片\s+IMG_\d+[^\]]*\]\s*/g
+const LEAKED_IMAGE_LINE_RE = /^\s*(?:\[文档图片\s+IMG_\d+[^\]]*\]|\[\[(?:图|FIG)\s*[:：]\s*IMG_\d+\s*\]\]|\[图\s*[:：]\s*IMG_\d+\])\s*$/gim
+const LEAKED_IMAGE_INLINE_RE = /\s*(?:\[文档图片\s+IMG_\d+[^\]]*\]|\[\[(?:图|FIG)\s*[:：]\s*IMG_\d+\s*\]\]|\[图\s*[:：]\s*IMG_\d+\])\s*/gi
 const PLAIN_KV_RE = /^([^：:\n]{1,20})([：:])\s*([\s\S]*)$/
 const SENTENCE_PUNCT_RE = /[。，,；;！？!?]/
 const NESTED_BLOCK_SELECTOR = 'ul, ol, table, pre, blockquote, hr, h1, h2, h3, h4, h5'

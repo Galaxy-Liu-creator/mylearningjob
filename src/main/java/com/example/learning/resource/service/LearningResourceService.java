@@ -510,7 +510,8 @@ public class LearningResourceService {
                             item.getCaption(),
                             item.getPageNo(),
                             item.getWidth(),
-                            item.getHeight()))
+                            item.getHeight(),
+                            item.getAssetKey()))
                     .toList();
         } catch (JsonProcessingException e) {
             log.warn("解析配图JSON失败: {}", json, e);

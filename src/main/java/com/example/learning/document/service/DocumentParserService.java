@@ -46,7 +46,12 @@ import org.apache.tika.exception.TikaException;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.util.Iterator;
+import java.util.regex.Pattern;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -91,6 +96,10 @@ public class DocumentParserService {
     private static final int MAX_IMAGES_PER_DOCUMENT = 40;
     private static final int REPEATED_WATERMARK_PAGES = 3;
     private static final int REPEATED_WATERMARK_MIN_DOC_PAGES = 5;
+    private static final int EMOJI_MAX_DIMENSION = 560;
+    private static final double EMOJI_MAX_ASPECT_RATIO = 1.45;
+    private static final Pattern DECORATIVE_NAME_PATTERN = Pattern.compile(
+            "(?i)(emoji|sticker|meme|biaoqing|giphy|tenor|emoticon|smiley|doge|表情|笑脸|滑稽|点赞|点赞图标|卡通表情)");
 
     private final Tika tika = new Tika();
 
@@ -206,6 +215,10 @@ public class DocumentParserService {
             } else if (shape instanceof XSLFTable table) {
                 appendXslfTable(table, text);
             } else if (shape instanceof XSLFPictureShape pic) {
+                if (isDecorativeHintName(pic.getShapeName())) {
+                    log.debug("跳过疑似表情包/装饰图元, page={}, name={}", pageNo, pic.getShapeName());
+                    continue;
+                }
                 XSLFPictureData data = pic.getPictureData();
                 if (data != null) {
                     RawCandidateImage candidate = normalizePicture(
@@ -334,6 +347,12 @@ public class DocumentParserService {
                     if (buffered == null) {
                         continue;
                     }
+                    ImageVisualProfile profile = analyzeVisualProfile(buffered);
+                    if (isLikelyEmojiOrSticker(w, h, ratio, profile)) {
+                        log.debug("跳过 PDF 中疑似表情包/暖黄贴纸图, page={}, {}x{}", pageNo, w, h);
+                        continue;
+                    }
+                    String visualHint = computeVisualHint(w, h, ratio, profile);
                     ByteArrayOutputStream baos = new ByteArrayOutputStream();
                     if (!ImageIO.write(buffered, "png", baos)) {
                         continue;
@@ -341,7 +360,7 @@ public class DocumentParserService {
                     byte[] pngBytes = baos.toByteArray();
                     if (pngBytes.length >= MIN_IMAGE_BYTES && pngBytes.length <= MAX_IMAGE_BYTES) {
                         pageImages.add(new RawCandidateImage(
-                                pageNo, "image/png", "png", pngBytes, w, h, sha256(pngBytes)));
+                                pageNo, "image/png", "png", pngBytes, w, h, sha256(pngBytes), visualHint));
                     }
                 } else if (xObject instanceof PDFormXObject form && form.getResources() != null) {
                     collectPdfResources(form.getResources(), pageNo, pageImages, visited, depth + 1);
@@ -465,6 +484,17 @@ public class DocumentParserService {
             if (ratio > MAX_ASPECT_RATIO) {
                 return null;
             }
+            if ("image/gif".equals(mime) && isAnimatedGif(rawBytes)) {
+                log.debug("跳过动态 GIF 表情包/动画图, page={}, {}x{}", pageNo, w, h);
+                return null;
+            }
+            ImageVisualProfile profile = analyzeVisualProfile(img);
+            if (isLikelyEmojiOrSticker(w, h, ratio, profile)) {
+                log.debug("跳过疑似表情包/暖黄贴纸图, page={}, {}x{}, borderBg={}, warmSat={}",
+                        pageNo, w, h, profile.borderBgRatio(), profile.warmSatRatio());
+                return null;
+            }
+            String visualHint = computeVisualHint(w, h, ratio, profile);
             String finalMime;
             String ext;
             byte[] finalBytes;
@@ -485,7 +515,7 @@ public class DocumentParserService {
                 finalMime = "image/png";
                 ext = "png";
             }
-            return new RawCandidateImage(pageNo, finalMime, ext, finalBytes, w, h, sha256(finalBytes));
+            return new RawCandidateImage(pageNo, finalMime, ext, finalBytes, w, h, sha256(finalBytes), visualHint);
         } catch (Exception ex) {
             log.debug("跳过无法解码的文档图片, page={}: {}", pageNo, ex.getMessage());
             return null;
@@ -535,6 +565,7 @@ public class DocumentParserService {
         }
 
         Map<Integer, List<ParsedDocument.ExtractedImage>> imagesBySegment = new LinkedHashMap<>();
+        Map<String, String> hintByKey = new HashMap<>();
         List<ParsedDocument.ExtractedImage> finalImages = new ArrayList<>();
         int seq = 0;
         for (IndexedCandidate candidate : unique) {
@@ -548,6 +579,9 @@ public class DocumentParserService {
             ParsedDocument.ExtractedImage extracted = new ParsedDocument.ExtractedImage(
                     key, raw.pageNo(), fileName, raw.mime(), raw.bytes(), raw.width(), raw.height());
             finalImages.add(extracted);
+            if (raw.visualHint() != null && !raw.visualHint().isBlank()) {
+                hintByKey.put(key, raw.visualHint());
+            }
             imagesBySegment.computeIfAbsent(candidate.segmentIndex(), k -> new ArrayList<>()).add(extracted);
         }
 
@@ -572,16 +606,112 @@ public class DocumentParserService {
                 if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') {
                     out.append('\n');
                 }
+                String hint = hintByKey.get(img.assetKey());
+                String hintSuffix = hint == null ? "" : " | " + hint;
                 if (emitPageHeaders) {
-                    out.append(String.format("[文档图片 %s | 第%d页 | %dx%d]",
-                            img.assetKey(), img.pageNo(), img.width(), img.height()));
+                    out.append(String.format("[文档图片 %s | 第%d页 | %dx%d%s]",
+                            img.assetKey(), img.pageNo(), img.width(), img.height(), hintSuffix));
                 } else {
-                    out.append(String.format("[文档图片 %s | %dx%d]",
-                            img.assetKey(), img.width(), img.height()));
+                    out.append(String.format("[文档图片 %s | %dx%d%s]",
+                            img.assetKey(), img.width(), img.height(), hintSuffix));
                 }
             }
         }
         return new ParsedDocument(out.toString().strip(), finalImages);
+    }
+
+    static boolean isDecorativeHintName(String name) {
+        return name != null && !name.isBlank() && DECORATIVE_NAME_PATTERN.matcher(name).find();
+    }
+
+    static boolean isAnimatedGif(byte[] rawBytes) {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(rawBytes))) {
+            if (iis == null) {
+                return false;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReadersByFormatName("gif");
+            if (!readers.hasNext()) {
+                return false;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, false, false);
+                return reader.getNumImages(true) > 1;
+            } finally {
+                reader.dispose();
+            }
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    static ImageVisualProfile analyzeVisualProfile(BufferedImage img) {
+        int w = img.getWidth();
+        int h = img.getHeight();
+        int grid = 48;
+        int borderTotal = 0;
+        int borderBg = 0;
+        int fgCount = 0;
+        int highSatCount = 0;
+        int warmSatCount = 0;
+        float[] hsb = new float[3];
+
+        for (int gy = 0; gy < grid; gy++) {
+            int y = Math.min(h - 1, (int) ((gy + 0.5) * h / grid));
+            for (int gx = 0; gx < grid; gx++) {
+                int x = Math.min(w - 1, (int) ((gx + 0.5) * w / grid));
+                int argb = img.getRGB(x, y);
+                int a = (argb >>> 24) & 0xFF;
+                int r = (argb >>> 16) & 0xFF;
+                int g = (argb >>> 8) & 0xFF;
+                int b = argb & 0xFF;
+                boolean isBg = a < 20 || (r > 235 && g > 235 && b > 235);
+                if (gx < 2 || gx >= grid - 2 || gy < 2 || gy >= grid - 2) {
+                    borderTotal++;
+                    if (isBg) {
+                        borderBg++;
+                    }
+                }
+                if (a >= 20 && !(r > 238 && g > 238 && b > 238)) {
+                    fgCount++;
+                    Color.RGBtoHSB(r, g, b, hsb);
+                    float deg = hsb[0] * 360f;
+                    if (hsb[1] > 0.45f && hsb[2] > 0.50f) {
+                        highSatCount++;
+                        if (deg >= 22f && deg <= 68f) {
+                            warmSatCount++;
+                        }
+                    }
+                }
+            }
+        }
+
+        double borderBgRatio = borderTotal == 0 ? 0.0 : (double) borderBg / borderTotal;
+        double highSatRatio = fgCount == 0 ? 0.0 : (double) highSatCount / fgCount;
+        double warmSatRatio = fgCount == 0 ? 0.0 : (double) warmSatCount / fgCount;
+        return new ImageVisualProfile(borderBgRatio, highSatRatio, warmSatRatio);
+    }
+
+    /**
+     * 过滤经典高饱和暖黄 Emoji/表情包贴纸（如常见圆形黄色笑脸/思考/点赞表情）：
+     * 仅在尺寸紧凑、接近正方形、四周为纯白或透明背景且前景大面积为高饱和暖黄/橙色时命中，
+     * 避免误杀宽幅图表、深色截图或人物肖像。
+     */
+    static boolean isLikelyEmojiOrSticker(int w, int h, double aspectRatio, ImageVisualProfile profile) {
+        return Math.max(w, h) <= EMOJI_MAX_DIMENSION
+                && aspectRatio <= EMOJI_MAX_ASPECT_RATIO
+                && profile.borderBgRatio() >= 0.65
+                && profile.warmSatRatio() >= 0.50;
+    }
+
+    static String computeVisualHint(int w, int h, double aspectRatio, ImageVisualProfile profile) {
+        if (Math.max(w, h) <= 520
+                && aspectRatio <= 1.40
+                && profile.borderBgRatio() >= 0.55
+                && profile.highSatRatio() >= 0.50) {
+            return "疑似装饰/卡通图，若非教学图示请跳过";
+        }
+        return null;
     }
 
     private static String safeTrim(String text) {
@@ -596,11 +726,14 @@ public class DocumentParserService {
         }
     }
 
+    record ImageVisualProfile(double borderBgRatio, double highSatRatio, double warmSatRatio) {
+    }
+
     private record PageSegment(int pageNo, String text, List<RawCandidateImage> images) {
     }
 
     private record RawCandidateImage(
-            int pageNo, String mime, String ext, byte[] bytes, int width, int height, String sha256
+            int pageNo, String mime, String ext, byte[] bytes, int width, int height, String sha256, String visualHint
     ) {
     }
 
