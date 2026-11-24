@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Plus, Search } from 'lucide-vue-next'
 import LearningPageHeader from '@/components/LearningPageHeader.vue'
 import { getResourcesBySubject, type ResourceVO } from '@/api/resource'
+import { sortByChapterOrder } from '@/utils/chapterSort'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,7 +36,14 @@ async function loadResources(): Promise<void> {
   error.value = ''
   try {
     const data = await getResourcesBySubject(subjectId.value)
-    if (current === requestId) resources.value = data
+    if (current === requestId) {
+      resources.value = sortByChapterOrder(
+        data,
+        (item) => item.title,
+        (item) => item.createdAt,
+        (item) => item.id,
+      )
+    }
   } catch (cause) {
     if (current === requestId) error.value = cause instanceof Error ? cause.message : '加载资源失败，请重试'
   } finally {

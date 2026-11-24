@@ -86,7 +86,7 @@ const adminLinks = [
   flex: 0 0 var(--workspace-sidebar-width, 224px);
   padding: 20px 12px;
   border-right: 1px solid var(--border-200);
-  background: var(--bg-tray);
+  background: var(--bg-page);
 }
 html.dark .app-sidebar { --sidebar-text: var(--text-500); }
 .app-sidebar-scroll {
@@ -115,7 +115,7 @@ html.dark .app-sidebar { --sidebar-text: var(--text-500); }
   transition: color 160ms ease, background-color 160ms ease;
 }
 .app-sidebar-link svg { flex-shrink: 0; }
-.app-sidebar-link:hover { color: var(--primary-700); background: var(--primary-50); }
+.app-sidebar-link:hover { color: var(--primary-700); background: var(--surface-hover); }
 .app-sidebar-link.is-active { color: var(--primary-700); background: var(--primary-100); font-weight: 600; }
 .app-sidebar-link:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
 .app-sidebar-group.is-secondary { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-200); }

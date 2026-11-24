@@ -3,6 +3,7 @@ package com.example.learning.resource.service;
 import com.example.learning.ai.dto.LearningResourceExtractionResult;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.common.util.ChapterOrderComparator;
 import com.example.learning.document.entity.DocumentImportAsset;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.repository.DocumentChunkRepository;
@@ -220,25 +221,33 @@ public class LearningResourceService {
     }
 
     /**
-     * 根据学科查询资源列表
+     * 根据学科查询资源列表（按章节号从小到大排序，无章节号资源按自然序排在后面）
      */
     public List<ResourceVO> getResourcesBySubject(Long subjectId, AuthUser actor) {
         List<LearningResource> resources = resourceRepository
                 .findBySubjectIdAndStatusOrderByCreatedAtDesc(subjectId, ResourceStatus.PUBLISHED);
 
         return resources.stream()
+                .sorted(ChapterOrderComparator.comparing(
+                        LearningResource::getTitle,
+                        LearningResource::getCreatedAt,
+                        LearningResource::getId))
                 .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId()), actor))
                 .toList();
     }
 
     /**
-     * 根据分类查询资源列表
+     * 根据分类查询资源列表（按章节号从小到大排序，无章节号资源按自然序排在后面）
      */
     public List<ResourceVO> getResourcesByCategory(Long categoryId, AuthUser actor) {
         List<LearningResource> resources = resourceRepository
                 .findByCategoryIdAndStatusOrderByCreatedAtDesc(categoryId, ResourceStatus.PUBLISHED);
 
         return resources.stream()
+                .sorted(ChapterOrderComparator.comparing(
+                        LearningResource::getTitle,
+                        LearningResource::getCreatedAt,
+                        LearningResource::getId))
                 .map(r -> toVO(r, blockRepository.findByResourceIdOrderBySort(r.getId()), actor))
                 .toList();
     }

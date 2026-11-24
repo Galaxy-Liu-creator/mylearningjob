@@ -554,7 +554,7 @@ fieldset {
   left: 0;
   width: 23%;
   padding: 7px 5px;
-  background: #EFEFF2;
+  background: #F8F8FA;
   border-right: 1px solid #E4E4E7;
   display: flex;
   flex-direction: column;
@@ -562,7 +562,7 @@ fieldset {
 }
 
 .mini-ui-dark-layer .mini-rail {
-  background: #070709;
+  background: #0E0E11;
   border-right-color: #26262E;
 }
 

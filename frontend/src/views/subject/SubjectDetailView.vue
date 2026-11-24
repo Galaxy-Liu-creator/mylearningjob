@@ -329,10 +329,10 @@ async function handleLogout(): Promise<void> {
 
 <style scoped>
 .course-workspace {
-  /* 与全站方案 C 精雕版 100% 同源三层物理明度阶梯 */
+  /* 侧边栏与主体页面统一采用 --bg-page 画布底色，卡片以 --bg-surface 浮起 */
   --cw-canvas: var(--bg-page);
-  --cw-sidebar: var(--bg-tray);
-  --cw-rail: var(--bg-tray);
+  --cw-sidebar: var(--bg-page);
+  --cw-rail: var(--bg-page);
   --cw-card: var(--bg-surface);
   --cw-sunken: var(--surface-raised);
   --cw-nav-hover: var(--surface-hover);
@@ -379,7 +379,7 @@ async function handleLogout(): Promise<void> {
   flex: 0 0 var(--sb-w);
   height: 100%;
   background: var(--cw-sidebar);
-  border-right: 1px solid var(--cw-border-soft);
+  border-right: 1px solid var(--cw-border);
   padding: 16px 12px 14px;
   display: flex;
   flex-direction: column;
@@ -389,7 +389,6 @@ async function handleLogout(): Promise<void> {
     width 260ms var(--cw-rail-ease),
     flex-basis 260ms var(--cw-rail-ease),
     padding 260ms var(--cw-rail-ease),
-    background-color 220ms ease,
     border-color 220ms ease;
 }
 

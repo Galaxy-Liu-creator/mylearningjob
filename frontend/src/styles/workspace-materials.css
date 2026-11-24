@@ -31,7 +31,7 @@ html.dark .learning-workspace {
 }
 
 .learning-workspace[data-ui-version] .app-sidebar {
-  background: var(--bg-tray);
+  background: var(--bg-page);
   border-right-color: var(--border-200);
 }
 

@@ -2,6 +2,7 @@ package com.example.learning.questionset.service;
 
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.common.result.ErrorCode;
+import com.example.learning.common.util.ChapterOrderComparator;
 import com.example.learning.config.CacheConfig;
 import com.example.learning.document.entity.DocumentImportTask;
 import com.example.learning.document.entity.ImportType;
@@ -72,6 +73,10 @@ public class QuestionSetService {
                 sets.add(new QuestionSetVO(t.getId(), t.getFileName(), count, t.getCreatedAt()));
             }
         }
+        sets.sort(ChapterOrderComparator.comparing(
+                QuestionSetVO::name,
+                QuestionSetVO::createdAt,
+                QuestionSetVO::taskId));
         return sets;
     }
 

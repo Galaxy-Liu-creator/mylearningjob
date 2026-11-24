@@ -235,4 +235,51 @@ class LearningResourceServiceUpdateTest {
 
         verify(chunkRepository, never()).deleteByTaskId(any());
     }
+
+    @Test
+    void getResourcesBySubject_sortsChaptersAscendingInsteadOfUploadOrder() {
+        LearningResource ch4 = new LearningResource();
+        ch4.setId(40L);
+        ch4.setSubjectId(1L);
+        ch4.setTitle("第四章 进程调度");
+        ch4.setStatus(ResourceStatus.PUBLISHED);
+
+        LearningResource ch5 = new LearningResource();
+        ch5.setId(50L);
+        ch5.setSubjectId(1L);
+        ch5.setTitle("第五章 进程死锁");
+        ch5.setStatus(ResourceStatus.PUBLISHED);
+
+        LearningResource ch3 = new LearningResource();
+        ch3.setId(30L);
+        ch3.setSubjectId(1L);
+        ch3.setTitle("第三章 进程同步");
+        ch3.setStatus(ResourceStatus.PUBLISHED);
+
+        LearningResource ch2 = new LearningResource();
+        ch2.setId(20L);
+        ch2.setSubjectId(1L);
+        ch2.setTitle("第二章 进程的描述与控制");
+        ch2.setStatus(ResourceStatus.PUBLISHED);
+
+        LearningResource ch1 = new LearningResource();
+        ch1.setId(10L);
+        ch1.setSubjectId(1L);
+        ch1.setTitle("第一章 操作系统概述");
+        ch1.setStatus(ResourceStatus.PUBLISHED);
+
+        when(resourceRepository.findBySubjectIdAndStatusOrderByCreatedAtDesc(1L, ResourceStatus.PUBLISHED))
+                .thenReturn(List.of(ch4, ch5, ch3, ch2, ch1));
+        when(blockRepository.findByResourceIdOrderBySort(any())).thenReturn(List.of());
+
+        List<ResourceVO> ordered = service.getResourcesBySubject(1L, OWNER);
+
+        assertEquals(List.of(
+                "第一章 操作系统概述",
+                "第二章 进程的描述与控制",
+                "第三章 进程同步",
+                "第四章 进程调度",
+                "第五章 进程死锁"
+        ), ordered.stream().map(ResourceVO::title).toList());
+    }
 }

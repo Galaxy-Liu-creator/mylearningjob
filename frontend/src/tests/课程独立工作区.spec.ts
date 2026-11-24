@@ -216,6 +216,79 @@ describe('课程独立工作区与合并改造', () => {
     expect(wrapper!.findAll('.bookmark-card')).toHaveLength(0)
   })
 
+  it('学科学习资源按章节号从小到大排列，而非按上传时间倒序', async () => {
+    mocks.getResourcesBySubject.mockResolvedValueOnce([
+      {
+        id: 40,
+        subjectId: 1,
+        title: '第四章 进程调度',
+        canEdit: false,
+        canDownloadSource: false,
+        status: 'PUBLISHED',
+        createdAt: '2026-11-23T15:00:00',
+        updatedAt: '2026-11-23T15:00:00',
+        blocks: [],
+      },
+      {
+        id: 50,
+        subjectId: 1,
+        title: '第五章 进程死锁',
+        canEdit: false,
+        canDownloadSource: false,
+        status: 'PUBLISHED',
+        createdAt: '2026-11-23T14:00:00',
+        updatedAt: '2026-11-23T14:00:00',
+        blocks: [],
+      },
+      {
+        id: 30,
+        subjectId: 1,
+        title: '第三章 进程同步',
+        canEdit: false,
+        canDownloadSource: false,
+        status: 'PUBLISHED',
+        createdAt: '2026-11-23T13:00:00',
+        updatedAt: '2026-11-23T13:00:00',
+        blocks: [],
+      },
+      {
+        id: 20,
+        subjectId: 1,
+        title: '第二章 进程的描述与控制',
+        canEdit: false,
+        canDownloadSource: false,
+        status: 'PUBLISHED',
+        createdAt: '2026-11-23T12:00:00',
+        updatedAt: '2026-11-23T12:00:00',
+        blocks: [],
+      },
+      {
+        id: 10,
+        subjectId: 1,
+        title: '第一章 操作系统概述',
+        canEdit: false,
+        canDownloadSource: false,
+        status: 'PUBLISHED',
+        createdAt: '2026-11-23T11:00:00',
+        updatedAt: '2026-11-23T11:00:00',
+        blocks: [],
+      },
+    ])
+
+    await mountSubjectApp('/subjects/1/resources')
+
+    const titles = wrapper!.findAll('.bm-title').map((el) => el.text().trim())
+    const marks = wrapper!.findAll('.bm-doc-mark').map((el) => el.text().trim())
+    expect(titles).toEqual([
+      '第一章 操作系统概述',
+      '第二章 进程的描述与控制',
+      '第三章 进程同步',
+      '第四章 进程调度',
+      '第五章 进程死锁',
+    ])
+    expect(marks).toEqual(['01', '02', '03', '04', '05'])
+  })
+
   it('旧随机练习路径兼容重定向至题库并自动唤起合并后的随机练习配置弹窗', async () => {
     const router = await mountSubjectApp('/subjects/1/practice?setId=101')
 

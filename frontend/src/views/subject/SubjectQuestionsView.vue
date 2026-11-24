@@ -9,6 +9,7 @@ import ConfirmModal from '@/components/ConfirmModal.vue'
 import SetRandomPracticeConfig from '@/components/SetRandomPracticeConfig.vue'
 import { getSetQuestions } from '@/api/question'
 import { getSubjectSets } from '@/api/subject'
+import { sortByChapterOrder } from '@/utils/chapterSort'
 import { useSetLaunch } from '@/composables/useSetLaunch'
 import { usePracticeStore } from '@/stores/practice'
 import type { QuestionDetailVO, QuestionSetVO, QuestionType, QuestionTypeCountVO } from '@/types/api'
@@ -134,7 +135,12 @@ async function loadSets(): Promise<void> {
   try {
     const data = await getSubjectSets(subjectId.value)
     if (current === loadVersion) {
-      sets.value = data
+      sets.value = sortByChapterOrder(
+        data,
+        (item) => item.name,
+        (item) => item.createdAt,
+        (item) => item.taskId,
+      )
       maybeOpenFromQuery()
     }
   } catch (cause) {

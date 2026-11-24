@@ -185,4 +185,24 @@ class QuestionSetServiceTest {
         verify(chunkRepository).deleteByTaskId(1L);
         verify(taskRepository).delete(t);
     }
+
+    @Test
+    void listBySubject_sortsSetsByChapterAscending() {
+        DocumentImportTask ch3 = task(3L, 503L);
+        ch3.setFileName("第三章 进程同步习题.pdf");
+        DocumentImportTask ch10 = task(10L, 510L);
+        ch10.setFileName("第十章 I/O管理习题.pdf");
+        DocumentImportTask ch1 = task(1L, 501L);
+        ch1.setFileName("第一章 操作系统概述习题.pdf");
+        DocumentImportTask ch2 = task(2L, 502L);
+        ch2.setFileName("第二章 进程管理习题.pdf");
+
+        when(taskRepository.findBySubjectIdAndImportTypeAndStatusOrderByCreatedAtDesc(
+                5L, ImportType.QUESTION_BANK, TaskStatus.PUBLISHED)).thenReturn(List.of(ch3, ch10, ch1, ch2));
+        when(questionRepository.countByStatusAndSourceStoredFileId(eq(1), anyLong())).thenReturn(5L);
+
+        List<QuestionSetVO> sets = service().listBySubject(5L);
+
+        assertEquals(List.of(1L, 2L, 3L, 10L), sets.stream().map(QuestionSetVO::taskId).toList());
+    }
 }
