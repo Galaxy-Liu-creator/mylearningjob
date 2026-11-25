@@ -67,6 +67,7 @@ export interface ResourceVO {
   createdAt: string
   updatedAt: string
   readingBookmark?: ResourceReadingBookmarkVO | null
+  rawMarkdown?: boolean
 }
 
 /**

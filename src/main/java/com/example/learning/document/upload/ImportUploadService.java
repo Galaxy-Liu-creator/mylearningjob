@@ -52,8 +52,7 @@ public class ImportUploadService {
 
     public ImportUploadVO start(Long owner,StartImportUploadRequest request) {
         if(request.sizeBytes()>maxBytes) throw new BusinessException(ErrorCode.PARAM_ERROR,"单个文件超过上传上限，请按章节拆分后上传");
-        if(!request.fileName().toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|pptx?)$"))
-            throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择 PDF、Word 或 PPT 文件");
+        validateFileExtension(request.fileName(),request.importType());
         validateTarget(request.subjectId(),request.newSubjectName(),request.categoryId(),request.newCategoryName());
         if(request.categoryId()!=null&&!categories.existsById(request.categoryId())) throw new BusinessException(ErrorCode.PARAM_ERROR,"资料分类不存在，请重新选择");
         Optional<ImportUpload> existing=repository.findByOwnerUserIdAndRequestId(owner,request.requestId());
@@ -154,8 +153,7 @@ public class ImportUploadService {
             if(nextName==null||nextSize==null||nextSize<=0)
                 throw new BusinessException(ErrorCode.PARAM_ERROR,"请提供有效的文件名称和大小");
             if(nextSize>maxBytes) throw new BusinessException(ErrorCode.PARAM_ERROR,"单个文件超过上传上限，请按章节拆分后上传");
-            if(!nextName.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|pptx?)$"))
-                throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择 PDF、Word 或 PPT 文件");
+            validateFileExtension(nextName,item.getImportType());
             LocalDateTime now=LocalDateTime.now();
             if(repository.resetForUploadRetry(id,owner,allowed,nextName,nextSize,UPLOADING,now.plusMinutes(10),now)!=1)
                 throw new BusinessException(ErrorCode.CONFLICT,"上传记录状态已变化，请刷新后重试");
@@ -179,8 +177,7 @@ public class ImportUploadService {
         }
         if(item.getSizeBytes()<=0||item.getSizeBytes()>maxBytes)
             throw new BusinessException(ErrorCode.PARAM_ERROR,"单个文件超过上传上限，请按章节拆分后上传");
-        if(!item.getFileName().toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|pptx?)$"))
-            throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择 PDF、Word 或 PPT 文件");
+        validateFileExtension(item.getFileName(),item.getImportType());
         LocalDateTime now=LocalDateTime.now();
         if(repository.resetForUploadRetry(id,owner,allowed,item.getFileName(),item.getSizeBytes(),UPLOADING,now.plusMinutes(10),now)!=1)
             throw new BusinessException(ErrorCode.CONFLICT,"上传记录状态已变化，请刷新后重试");
@@ -274,6 +271,18 @@ public class ImportUploadService {
         values.forEach(value->framed.append(value==null?-1:value.length()).append(':').append(value==null?"":value));
         try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(framed.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
         catch(java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+    private static void validateFileExtension(String fileName,ImportType importType) {
+        String lower=fileName==null?"":fileName.toLowerCase(Locale.ROOT);
+        if(importType==ImportType.LEARNING_RESOURCE) {
+            if(!lower.matches(".*\\.(pdf|docx?|pptx?|md|markdown)$"))
+                throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择 PDF、Word、PPT 或 Markdown (.md) 文件");
+            return;
+        }
+        if(lower.matches(".*\\.(md|markdown)$"))
+            throw new BusinessException(ErrorCode.PARAM_ERROR,"Markdown 文件仅支持作为「学习资源」直接导入，请切换资料类型为学习资源");
+        if(!lower.matches(".*\\.(pdf|docx?|pptx?)$"))
+            throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择 PDF、Word 或 PPT 文件");
     }
     public static void validateTarget(Long subjectId,String newSubjectName,Long categoryId,String newCategoryName) {
         if((subjectId==null)==(trim(newSubjectName)==null)) throw new BusinessException(ErrorCode.PARAM_ERROR,"请选择已有学科或填写新学科名称，二选一");

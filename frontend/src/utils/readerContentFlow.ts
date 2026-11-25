@@ -1,5 +1,5 @@
 import type { ResourceBlockImageVO } from '@/api/resource'
-import { renderReaderMarkdown } from '@/utils/readerMarkdown'
+import { renderReaderMarkdown, type RenderReaderMarkdownOptions } from '@/utils/readerMarkdown'
 
 export type ContentFlowSegment =
   | { type: 'markdown'; html: string }
@@ -461,6 +461,7 @@ export function buildBlockContentFlow(
   markdown: string | undefined | null,
   images: ResourceBlockImageVO[] | undefined | null,
   pageRange?: string | null,
+  options?: RenderReaderMarkdownOptions,
 ): ContentFlowSegment[] {
   const validImages = (images ?? []).filter((img): img is ResourceBlockImageVO => Boolean(img && img.storedFileId))
   const rawMd = (markdown ?? '').trim()
@@ -469,7 +470,7 @@ export function buildBlockContentFlow(
     return validImages.length ? [{ type: 'figures', images: validImages }] : []
   }
   if (!validImages.length) {
-    const html = renderReaderMarkdown(rawMd)
+    const html = renderReaderMarkdown(rawMd, options)
     return html ? [{ type: 'markdown', html }] : []
   }
 
@@ -533,7 +534,7 @@ export function buildBlockContentFlow(
   const merged: ContentFlowSegment[] = []
   for (const piece of finalPieces) {
     if (piece.type === 'markdown') {
-      const html = renderReaderMarkdown(piece.raw)
+      const html = renderReaderMarkdown(piece.raw, options)
       if (!html) continue
       const prev = merged[merged.length - 1]
       if (prev && prev.type === 'markdown') {

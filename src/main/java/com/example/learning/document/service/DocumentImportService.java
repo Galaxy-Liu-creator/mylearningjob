@@ -109,8 +109,13 @@ public class DocumentImportService {
         if (taskRepository.existsByStoredFileId(stored.getId())) {
             throw new BusinessException(ErrorCode.CONFLICT, "该文件已创建导入任务");
         }
+        String resolvedFileName = fileName == null || fileName.isBlank() ? stored.getOriginalName() : fileName;
+        if (importType == ImportType.QUESTION_BANK
+                && MarkdownResourceParser.isMarkdownFile(stored.getDetectedMediaType(), resolvedFileName)) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "Markdown 文件仅支持作为「学习资源」直接导入");
+        }
         DocumentImportTask task = new DocumentImportTask();
-        task.setFileName(fileName == null || fileName.isBlank() ? stored.getOriginalName() : fileName);
+        task.setFileName(resolvedFileName);
         task.setStoredFileId(stored.getId());
         task.setFileType(stored.getDetectedMediaType());
         task.setImportType(importType);
@@ -153,6 +158,33 @@ public class DocumentImportService {
         try {
             current.setStatus(TaskStatus.PARSING);
             current = taskRepository.save(current);
+
+            if (isMarkdownLearningResource(current)) {
+                String markdownText = parserService.readMarkdownText(filePath.toFile());
+                if (markdownText.isBlank()) {
+                    throw new BusinessException(ErrorCode.PARSE_FAILED, "Markdown 文件内容为空");
+                }
+                if (assetRepository != null) {
+                    assetRepository.deleteByTaskId(taskId);
+                }
+                // 仍然切块写入 document_chunk，保障发布后学科 AI 助教可直接检索该 Markdown 讲义
+                persistChunks(taskId, markdownText);
+                LearningResourceExtractionResult directResult = MarkdownResourceParser.parse(
+                        markdownText, current.getFileName(), null);
+                String directJson = objectMapper.writeValueAsString(directResult);
+
+                current.setExtractedText(markdownText);
+                current.setAiResult(directJson);
+                current.setErrorMessage(null);
+                current.setStatus(TaskStatus.REVIEWING);
+                current = taskRepository.save(current);
+                if (actorId != null) {
+                    audit(taskId, actorId, "PARSE", "UPLOADED", "REVIEWING");
+                }
+                log.info("Markdown 讲义直通解析完成（已跳过AI抽取）, taskId={}, 文本长度={}, 章节数={}",
+                        taskId, markdownText.length(), directResult.getBlocks().size());
+                return;
+            }
 
             String extractedText;
             int extractedImages = 0;
@@ -283,6 +315,10 @@ public class DocumentImportService {
                 QuestionBankExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
                         ? aiExtractionService.extractQuestions(text, subjectName)
                         : extractQuestionsChunked(task, chunks, subjectName);
+                aiResultJson = objectMapper.writeValueAsString(result);
+            } else if (isMarkdownLearningResource(task)) {
+                LearningResourceExtractionResult result = MarkdownResourceParser.parse(
+                        text, task.getFileName(), subjectName);
                 aiResultJson = objectMapper.writeValueAsString(result);
             } else {
                 LearningResourceExtractionResult result = text.length() <= SINGLE_SHOT_LIMIT
@@ -670,6 +706,12 @@ public class DocumentImportService {
         task.setPublishedAt(java.time.LocalDateTime.now());
         taskRepository.save(task);
         audit(taskId, reviewerId, "PUBLISH", "REVIEWING", "PUBLISHED");
+    }
+
+    static boolean isMarkdownLearningResource(DocumentImportTask task) {
+        return task != null
+                && task.getImportType() == ImportType.LEARNING_RESOURCE
+                && MarkdownResourceParser.isMarkdownFile(task.getFileType(), task.getFileName());
     }
 
     private void requireNotArchived(DocumentImportTask task) {

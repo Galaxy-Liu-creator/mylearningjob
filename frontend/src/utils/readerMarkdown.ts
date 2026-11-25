@@ -1,11 +1,23 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
+export interface ReaderSubheading {
+  id: string
+  text: string
+  level: 3 | 4
+}
+
+export interface RenderReaderMarkdownOptions {
+  rawMarkdown?: boolean
+  headingIdPrefix?: string
+}
+
 const SAFE_MARKDOWN_TAGS = [
   'p', 'br', 'strong', 'em', 'code', 'pre', 'blockquote',
-  'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'hr',
-  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'del', 'sup', 'sub',
+  'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'del', 'sup', 'sub', 'a',
 ]
+const SAFE_HTTP_HREF_RE = /^https?:\/\//i
 
 const LEAKED_IMAGE_LINE_RE = /^\s*(?:\[文档图片\s+IMG_\d+[^\]]*\]|\[\[(?:图|FIG)\s*[:：]\s*IMG_\d+\s*\]\]|\[图\s*[:：]\s*IMG_\d+\])\s*$/gim
 const LEAKED_IMAGE_INLINE_RE = /\s*(?:\[文档图片\s+IMG_\d+[^\]]*\]|\[\[(?:图|FIG)\s*[:：]\s*IMG_\d+\s*\]\]|\[图\s*[:：]\s*IMG_\d+\])\s*/gi
@@ -259,53 +271,125 @@ function tryConvertListToTable(listEl: HTMLUListElement | HTMLOListElement): HTM
   return null
 }
 
-/**
- * 渲染讲义 Markdown：
- * 1. 先经 DOMPurify 严格白名单消毒（阻断 XSS）；
- * 2. 再在惰性 DOM 模板中将 h1/h2 规范为 h3、将大篇幅列举与键值对列表结构化为规整边框表格，
- *    并为原生 Markdown 表格套上全宽横向滚动容错容器。
- */
-export function renderReaderMarkdown(markdown: string): string {
-  const cleaned = markdown
-    .replace(LEAKED_IMAGE_LINE_RE, '')
-    .replace(LEAKED_IMAGE_INLINE_RE, ' ')
-    .trim()
+function sanitizeRenderedLinks(root: DocumentFragment): void {
+  for (const anchor of Array.from(root.querySelectorAll('a'))) {
+    const href = (anchor.getAttribute('href') ?? '').trim()
+    if (!SAFE_HTTP_HREF_RE.test(href)) {
+      anchor.replaceWith(document.createTextNode(anchor.textContent ?? ''))
+      continue
+    }
+    anchor.setAttribute('href', href)
+    anchor.setAttribute('target', '_blank')
+    anchor.setAttribute('rel', 'noopener noreferrer nofollow')
+  }
+}
 
-  if (!cleaned) return ''
+function normalizeHeadings(root: DocumentFragment, rawMarkdown: boolean): void {
+  const headings = Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+  if (!headings.length) return
+
+  if (!rawMarkdown) {
+    for (const heading of headings) {
+      if (heading.tagName === 'H1' || heading.tagName === 'H2') {
+        const h3 = document.createElement('h3')
+        while (heading.firstChild) {
+          h3.appendChild(heading.firstChild)
+        }
+        heading.replaceWith(h3)
+      }
+    }
+    return
+  }
+
+  // 原文 Markdown：若节内出现 h1/h2，整体按统一偏移量顺延到 h3..h6，保留多级标题视觉层级而不塌缩
+  const minLevel = headings.reduce(
+    (min, el) => Math.min(min, Number(el.tagName.slice(1))),
+    6,
+  )
+  const shift = minLevel < 3 ? 3 - minLevel : 0
+  if (shift === 0) return
+
+  for (const heading of headings) {
+    const level = Number(heading.tagName.slice(1))
+    const nextLevel = Math.min(6, level + shift)
+    if (nextLevel === level) continue
+    const replacement = document.createElement(`h${nextLevel}`)
+    while (heading.firstChild) {
+      replacement.appendChild(heading.firstChild)
+    }
+    heading.replaceWith(replacement)
+  }
+}
+
+/**
+ * 渲染讲义 Markdown 并可选提取节内子标题大纲（供 Markdown 原文讲义右侧目录跳转）：
+ * 1. 先经 DOMPurify 严格白名单消毒（阻断 XSS、外部图片注入与非 http/https 链接）；
+ * 2. AI 整理讲义（rawMarkdown = false）：保留结构化列表转边框表格增强；
+ * 3. Markdown 原文讲义（rawMarkdown = true）：不改写用户列表结构，保持原样排版并输出确定性子标题锚点。
+ */
+export function renderReaderMarkdownWithOutline(
+  markdown: string,
+  options?: RenderReaderMarkdownOptions,
+): { html: string; subheadings: ReaderSubheading[] } {
+  const rawMarkdown = Boolean(options?.rawMarkdown)
+  const cleaned = rawMarkdown
+    ? markdown.trim()
+    : markdown
+        .replace(LEAKED_IMAGE_LINE_RE, '')
+        .replace(LEAKED_IMAGE_INLINE_RE, ' ')
+        .trim()
+
+  if (!cleaned) return { html: '', subheadings: [] }
 
   const rawHtml = marked.parse(cleaned, { async: false, gfm: true, breaks: false }) as string
   const sanitized = DOMPurify.sanitize(rawHtml, {
     ALLOWED_TAGS: SAFE_MARKDOWN_TAGS,
-    ALLOWED_ATTR: ['colspan', 'rowspan', 'align'],
+    ALLOWED_ATTR: ['colspan', 'rowspan', 'align', 'href', 'title'],
   })
 
   if (typeof document === 'undefined') {
-    return sanitized
+    return { html: sanitized, subheadings: [] }
   }
 
   const template = document.createElement('template')
   template.innerHTML = sanitized
   const root = template.content
 
-  // 1. Keep section heading hierarchy semantic (block title is h2 -> inner headings h3+)
-  for (const heading of Array.from(root.querySelectorAll('h1, h2'))) {
-    const h3 = document.createElement('h3')
-    while (heading.firstChild) {
-      h3.appendChild(heading.firstChild)
+  // 1. Harden links (only allow http/https external links with safe rel)
+  sanitizeRenderedLinks(root)
+
+  // 2. Keep section heading hierarchy semantic (block title is h2 -> inner headings h3+)
+  normalizeHeadings(root, rawMarkdown)
+
+  // 3. Assign deterministic anchor IDs to inner h3/h4 headings for right-side TOC navigation
+  const subheadings: ReaderSubheading[] = []
+  if (options?.headingIdPrefix) {
+    let idx = 0
+    for (const heading of Array.from(root.querySelectorAll('h3, h4'))) {
+      const text = (heading.textContent ?? '').replace(/\s+/g, ' ').trim()
+      if (!text) continue
+      const id = `${options.headingIdPrefix}-${idx++}`
+      heading.setAttribute('id', id)
+      subheadings.push({
+        id,
+        text,
+        level: heading.tagName === 'H3' ? 3 : 4,
+      })
     }
-    heading.replaceWith(h3)
   }
 
-  // 2. Auto-frame structured key-value lists and large flat enumerations as bordered tables
-  for (const listEl of Array.from(root.querySelectorAll('ul, ol'))) {
-    if (listEl.parentElement?.closest('li, table, blockquote')) continue
-    const tableWrap = tryConvertListToTable(listEl as HTMLUListElement | HTMLOListElement)
-    if (tableWrap) {
-      listEl.replaceWith(tableWrap)
+  // 4. AI-extracted notes: auto-frame key-value lists and large flat enumerations as bordered tables
+  if (!rawMarkdown) {
+    for (const listEl of Array.from(root.querySelectorAll('ul, ol'))) {
+      if (listEl.parentElement?.closest('li, table, blockquote')) continue
+      const tableWrap = tryConvertListToTable(listEl as HTMLUListElement | HTMLOListElement)
+      if (tableWrap) {
+        listEl.replaceWith(tableWrap)
+      }
     }
   }
 
-  // 3. Wrap native Markdown tables in the unified full-width bordered container
+  // 5. Wrap native Markdown tables in the unified full-width bordered container
   for (const table of Array.from(root.querySelectorAll('table'))) {
     if (table.parentElement?.classList.contains('reader-table-wrap')) continue
     const wrap = document.createElement('div')
@@ -315,5 +399,9 @@ export function renderReaderMarkdown(markdown: string): string {
     wrap.appendChild(table)
   }
 
-  return template.innerHTML
+  return { html: template.innerHTML, subheadings }
+}
+
+export function renderReaderMarkdown(markdown: string, options?: RenderReaderMarkdownOptions): string {
+  return renderReaderMarkdownWithOutline(markdown, options).html
 }

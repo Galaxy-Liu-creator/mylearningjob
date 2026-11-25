@@ -16,7 +16,7 @@
               <FileText :size="24" :stroke-width="1.6" aria-hidden="true" /><span><strong>学习资源</strong><small>教案、讲义与知识笔记</small></span><span class="radio-dot" aria-hidden="true"></span>
             </label>
           </fieldset>
-          <p class="field-hint">{{ form.importType === 'QUESTION_BANK' ? '识别题目、选项、答案和解析，整理为可练习的题库。' : '提炼知识板块、关键概念与示例，整理为可阅读的学习资源。' }}</p>
+          <p class="field-hint">{{ form.importType === 'QUESTION_BANK' ? '识别题目、选项、答案和解析，整理为可练习的题库。' : 'PDF/Word/PPT 将智能整理为知识板块；Markdown (.md) 跳过 AI 抽取，直接按原文与标题目录展示。' }}</p>
         </section>
         <section class="form-section">
           <h2><span class="step-number font-mono">02</span>归档与分类</h2>
@@ -57,31 +57,31 @@
           <h2><span class="step-number font-mono">03</span>上传源文件</h2>
           <el-form-item prop="fileName" class="file-form-item">
             <div class="file-zone" :class="{ 'is-dragging': dragging, 'has-file': selectedFile, 'has-error': uploads.error }" @dragover.prevent="dragging = !busy" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
-              <input ref="fileInput" type="file" class="visually-hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" :disabled="busy" tabindex="-1" aria-label="选择资料文件" @change="onFileChange" />
+              <input ref="fileInput" type="file" class="visually-hidden" :accept="fileAccept" :disabled="busy" tabindex="-1" aria-label="选择资料文件" @change="onFileChange" />
               <template v-if="!selectedFile">
                 <CloudUpload :size="32" :stroke-width="1.4" class="upload-cloud" aria-hidden="true" />
                 <p class="drop-title">将资料拖放至此，或 <button type="button" :disabled="busy" @click="fileInput?.click()">选择文件</button></p>
-                <p class="file-caption">PDF / Word / PowerPoint · 单个文件不超过 20 MB</p>
+                <p class="file-caption">{{ fileCaption }}</p>
               </template>
               <template v-else>
                 <div class="file-icon"><FileText :size="28" :stroke-width="1.5" aria-hidden="true" /></div>
-                <div class="file-details"><strong>{{ selectedFile.name }}</strong><p class="font-mono">{{ selectedSize }}</p><span class="file-status" role="status">已选择，开始入库后会在后台上传</span></div>
+                <div class="file-details"><strong>{{ selectedFile.name }}</strong><p class="font-mono">{{ selectedSize }}</p><span class="file-status" role="status">{{ isMarkdownSelected ? '已选择 Markdown 讲义，将跳过 AI 抽取并按原文与标题目录直接导入' : '已选择，开始入库后会在后台上传' }}</span></div>
                 <button type="button" class="change-file" :disabled="busy" @click="fileInput?.click()">更换文件</button><button type="button" class="remove-file" aria-label="移除文件" :disabled="busy" @click="removeFile"><X :size="18" /></button>
               </template>
             </div>
           </el-form-item>
-          <p class="field-hint"><ShieldCheck :size="14" aria-hidden="true" />请上传有权使用的资料；清晰的文字与完整的页码有助于准确识别。</p>
+          <p class="field-hint"><ShieldCheck :size="14" aria-hidden="true" />{{ isMarkdownSelected ? '请上传有权使用的资料；将按 Markdown 标题层级自动生成阅读台右侧目录。' : '请上传有权使用的资料；清晰的文字与完整的页码有助于准确识别。' }}</p>
         </section>
         <p v-if="uploads.error" class="upload-error" role="alert">{{ uploads.error }}</p>
-        <div class="submit-row"><AppButton :loading="busy" @click="handleSubmit"><CloudUpload :size="17" aria-hidden="true" />{{ busy ? '正在创建上传记录…' : '开始智能入库' }}<ArrowRight v-if="!busy" :size="17" aria-hidden="true" /></AppButton><AppButton variant="secondary" :disabled="busy" @click="handleReset"><RotateCcw :size="15" aria-hidden="true" />重置</AppButton></div>
+        <div class="submit-row"><AppButton :loading="busy" @click="handleSubmit"><CloudUpload :size="17" aria-hidden="true" />{{ busy ? '正在创建上传记录…' : (isMarkdownSelected ? '开始直接导入' : '开始智能入库') }}<ArrowRight v-if="!busy" :size="17" aria-hidden="true" /></AppButton><AppButton variant="secondary" :disabled="busy" @click="handleReset"><RotateCcw :size="15" aria-hidden="true" />重置</AppButton></div>
       </el-form>
       <aside class="upload-guide" aria-label="资料上传指南">
-        <section class="guide-section"><h2>导入须知</h2><ul class="recognition-tips"><li>支持 PDF、DOC、DOCX、PPT 与 PPTX，单个文件不超过 20 MB。</li><li>保留清晰题号、独立选项和答案解析；较大资料可按章节拆分。</li><li>处理完成后核对预览内容，再发布到系统。</li></ul></section>
+        <section class="guide-section"><h2>导入须知</h2><ul class="recognition-tips"><li>题库支持 PDF、DOC、DOCX、PPT 与 PPTX；学习资源额外支持 Markdown（.md），单个文件不超过 20 MB。</li><li>Markdown 讲义跳过 AI 抽取，直接按原文本展示并自动生成右侧目录导航。</li><li>处理完成后核对预览内容，再发布到系统。</li></ul></section>
         <section class="guide-section recent-imports"><div class="recent-imports-heading"><h2>最近导入记录</h2><button type="button" class="learning-text-link" @click="openHistory">查看全部<ArrowRight :size="14" aria-hidden="true" /></button></div><p v-if="uploads.historyLoading && !uploads.records.length" role="status">加载记录…</p><p v-else-if="uploads.historyError" class="learning-error" role="alert">{{ uploads.historyError }}<button type="button" @click="uploads.refreshHistory()">重试</button></p><ul v-else-if="uploads.records.length"><li v-for="record in uploads.records.slice(0,5)" :key="record.id"><FileText :size="19" aria-hidden="true" /><div><RouterLink v-if="record.canPreview" :to="`/import/${record.taskId}/preview`">{{ record.fileName }}</RouterLink><strong v-else>{{ record.fileName }}</strong><span :class="{ 'is-failed': record.status === 'FAILED' || record.status === 'REJECTED' }">{{ statusText(record.status) }}</span></div></li></ul><p v-else>暂无导入记录</p></section>
       </aside>
     </div>
     <section v-else class="history-panel" aria-label="上传历史">
-      <input ref="retryFileInput" type="file" class="visually-hidden" accept=".pdf,.doc,.docx,.ppt,.pptx" tabindex="-1" aria-label="重新选择资料文件" @change="onRetryFileChange" />
+      <input ref="retryFileInput" type="file" class="visually-hidden" :accept="retryFileAccept" tabindex="-1" aria-label="重新选择资料文件" @change="onRetryFileChange" />
       <form class="history-controls" @submit.prevent="searchHistory">
         <label class="history-search"><span class="visually-hidden">搜索上传文件</span><input v-model="uploads.params.keyword" maxlength="200" placeholder="搜索文件名" /></label>
         <el-select v-model="uploads.params.subjectId" clearable placeholder="全部学科" aria-label="筛选上传学科" @change="searchHistory"><el-option v-for="subject in subjects" :key="subject.id" :label="subject.name" :value="subject.id" /></el-select>
@@ -155,6 +155,26 @@ const flatCategories = computed(() =>
 )
 const categoryOptions = computed<ComboboxOption[]>(() =>
   flatCategories.value.map(c => ({ id: c.id, label: c.label, fillValue: c.name })),
+)
+const MARKDOWN_FILE_RE = /\.(md|markdown)$/i
+const STANDARD_DOC_RE = /\.(pdf|docx?|pptx?)$/i
+const RESOURCE_DOC_RE = /\.(pdf|docx?|pptx?|md|markdown)$/i
+
+const isMarkdownSelected = computed(() => Boolean(selectedFile.value && MARKDOWN_FILE_RE.test(selectedFile.value.name)))
+const fileAccept = computed(() =>
+  form.importType === 'LEARNING_RESOURCE'
+    ? '.pdf,.doc,.docx,.ppt,.pptx,.md,.markdown'
+    : '.pdf,.doc,.docx,.ppt,.pptx',
+)
+const retryFileAccept = computed(() =>
+  pendingRetryRecord.value?.importType === 'LEARNING_RESOURCE'
+    ? '.pdf,.doc,.docx,.ppt,.pptx,.md,.markdown'
+    : '.pdf,.doc,.docx,.ppt,.pptx',
+)
+const fileCaption = computed(() =>
+  form.importType === 'LEARNING_RESOURCE'
+    ? 'PDF / Word / PowerPoint / Markdown (.md) · 单个文件不超过 20 MB'
+    : 'PDF / Word / PowerPoint · 单个文件不超过 20 MB',
 )
 const selectedSize = computed(() => selectedFile.value ? fileSize(selectedFile.value.size) : '')
 
@@ -337,13 +357,31 @@ watch(() => form.categoryId, (value) => {
   }
 })
 
+watch(() => form.importType, (type) => {
+  if (type === 'QUESTION_BANK' && selectedFile.value && MARKDOWN_FILE_RE.test(selectedFile.value.name)) {
+    uploads.selectFile(null)
+    ElMessage.warning('题库资料不支持 Markdown，已清空所选文件；如需直接导入 Markdown 讲义请保持「学习资源」')
+  }
+})
+
+function validateFileForImportType(file: File, importType: string): string | null {
+  if (importType === 'LEARNING_RESOURCE') {
+    if (!RESOURCE_DOC_RE.test(file.name)) return '请选择 PDF、Word、PPT 或 Markdown (.md) 格式的文件'
+  } else {
+    if (MARKDOWN_FILE_RE.test(file.name)) return 'Markdown 文件仅支持作为「学习资源」直接导入，请先切换资料类型'
+    if (!STANDARD_DOC_RE.test(file.name)) return '请选择 PDF、Word 或 PPT 格式的文件'
+  }
+  if (!file.size || file.size > 20 * 1024 * 1024) return '请选择非空且不超过 20 MB 的文件，超大资料请按章节拆分'
+  return null
+}
+
 function fileSize(bytes: number) { return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(2)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB` }
 function statusText(value: string) { return ({ UPLOADING: '上传中', VERIFYING: '安全检查中', QUEUED: '等待处理', RUNNING: '处理中', UPLOADED: '已上传', PARSING: '文档解析中', AI_EXTRACTING: 'AI 整理中', REVIEWING: '待核对', REJECTED: '已驳回', PUBLISHED: '已发布', ARCHIVED: '已归档', DONE: '已完成', FAILED: '失败' } as Record<string, string>)[value] ?? value }
 function failureStage(value: string) { return ({ UPLOAD: '文件上传', PARSE: '文档解析', AI_EXTRACT: 'AI 整理', PROCESS: '后台处理' } as Record<string, string>)[value] ?? '处理' }
 function selectFile(file?: File) {
   if (!file || busy.value) return
-  if (!/\.(pdf|docx?|pptx?)$/i.test(file.name)) return void ElMessage.error('请选择 PDF、Word 或 PPT 格式的文件')
-  if (!file.size || file.size > 20 * 1024 * 1024) return void ElMessage.error('请选择非空且不超过 20 MB 的文件，超大资料请按章节拆分')
+  const err = validateFileForImportType(file, form.importType)
+  if (err) return void ElMessage.error(err)
   uploads.selectFile(file); formRef.value?.clearValidate('fileName')
 }
 function onFileChange(event: Event) { const input = event.target as HTMLInputElement; selectFile(input.files?.[0]); input.value = '' }
@@ -397,8 +435,8 @@ async function onRetryFileChange(event: Event) {
   const target = pendingRetryRecord.value
   pendingRetryRecord.value = null
   if (!file || !target) return
-  if (!/\.(pdf|docx?|pptx?)$/i.test(file.name)) return void ElMessage.error('请选择 PDF、Word 或 PPT 格式的文件')
-  if (!file.size || file.size > 20 * 1024 * 1024) return void ElMessage.error('请选择非空且不超过 20 MB 的文件，超大资料请按章节拆分')
+  const err = validateFileForImportType(file, target.importType)
+  if (err) return void ElMessage.error(err)
   await uploads.retryInPlace(target, file)
 }
 async function handleDeleteRow(record: import('@/api/importUploads').ImportUploadRecord) {

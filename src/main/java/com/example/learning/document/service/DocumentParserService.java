@@ -86,6 +86,8 @@ public class DocumentParserService {
     private static final String MIME_DOCX =
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private static final String MIME_PDF = "application/pdf";
+    private static final String MIME_MARKDOWN = MarkdownResourceParser.MIME_MARKDOWN;
+    private static final String MIME_MARKDOWN_ALT = MarkdownResourceParser.MIME_MARKDOWN_ALT;
 
     private static final int MIN_IMAGE_WIDTH = 160;
     private static final int MIN_IMAGE_HEIGHT = 100;
@@ -135,6 +137,7 @@ public class DocumentParserService {
                 case MIME_PPT -> parsePpt(file);
                 case MIME_PDF -> parsePdf(file);
                 case MIME_DOCX -> parseDocx(file);
+                case MIME_MARKDOWN, MIME_MARKDOWN_ALT -> new ParsedDocument(readMarkdownText(file), List.of());
                 default -> new ParsedDocument(parseDocument(filePath), List.of());
             };
             log.info("富文档解析完成: {}, 文本长度={}, 有效图片数={}",
@@ -145,6 +148,43 @@ public class DocumentParserService {
         } catch (Exception e) {
             log.error("富文档解析失败: {}", filePath, e);
             throw new RuntimeException("解析文档失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 原样读取 Markdown 文本（优先严格按 UTF-8 解码，遇到 Windows 中文编码回退 GB18030，
+     * 去除 UTF-8 BOM 并统一换行符，不经 Tika 改写任何 Markdown 语法）。
+     */
+    public String readMarkdownText(File file) {
+        File verified = requireFile(file.getPath());
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(verified.toPath());
+            String text = decodeMarkdownBytes(bytes);
+            if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
+                text = text.substring(1);
+            }
+            return text.replace("\r\n", "\n").replace('\r', '\n');
+        } catch (IOException e) {
+            log.error("读取 Markdown 文件失败: {}", file.getPath(), e);
+            throw new RuntimeException("读取 Markdown 文件失败: " + e.getMessage(), e);
+        }
+    }
+
+    private static String decodeMarkdownBytes(byte[] bytes) throws IOException {
+        java.nio.charset.CharsetDecoder utf8 = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+        try {
+            return utf8.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        } catch (java.nio.charset.CharacterCodingException ignored) {
+            java.nio.charset.CharsetDecoder gb18030 = java.nio.charset.Charset.forName("GB18030").newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT);
+            try {
+                return gb18030.decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            } catch (java.nio.charset.CharacterCodingException ex) {
+                throw new IOException("Markdown 文件编码不受支持，请保存为 UTF-8 编码后重新上传", ex);
+            }
         }
     }
 

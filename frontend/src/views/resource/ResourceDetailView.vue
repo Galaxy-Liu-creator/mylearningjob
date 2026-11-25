@@ -2,7 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, Bookmark, ChevronDown, Download, Pencil, Search, X, ZoomIn } from 'lucide-vue-next'
-import { renderReaderMarkdown } from '@/utils/readerMarkdown'
+import {
+  renderReaderMarkdown,
+  renderReaderMarkdownWithOutline,
+  type ReaderSubheading,
+} from '@/utils/readerMarkdown'
 import { buildBlockContentFlow, type ContentFlowSegment } from '@/utils/readerContentFlow'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
@@ -89,6 +93,7 @@ const lightboxImage = ref<ResourceBlockImageVO | null>(null)
 const searchQuery = ref('')
 const keyPointsOnly = ref(false)
 const activeBlockId = ref<number | null>(null)
+const activeHeadingId = ref<string | null>(null)
 const scrollProgress = ref(0)
 const resumeBookmark = ref<ResourceReadingBookmarkVO | null>(null)
 const highlightedBlockId = ref<number | null>(null)
@@ -103,6 +108,7 @@ const editForm = reactive({ title: '', summary: '' })
 
 let loadVersion = 0
 let scrollRaf = 0
+let tocJumpLockUntil = 0
 let trackedResourceId: number | null = null
 let readingStartMs = 0
 let currentBlockOrder = 0
@@ -119,16 +125,42 @@ const sortedBlocks = computed<ResourceBlockVO[]>(() =>
   [...(resource.value?.blocks ?? [])].sort((a, b) => a.sort - b.sort),
 )
 
-const blockContentFlows = computed<Map<number, ContentFlowSegment[]>>(() => {
-  const map = new Map<number, ContentFlowSegment[]>()
+const isRawMarkdown = computed(() => Boolean(resource.value?.rawMarkdown))
+
+const renderedBlockData = computed(() => {
+  const flows = new Map<number, ContentFlowSegment[]>()
+  const subheadings = new Map<number, ReaderSubheading[]>()
+  const rawMode = isRawMarkdown.value
+
   for (const block of sortedBlocks.value) {
-    map.set(block.id, buildBlockContentFlow(block.contentMarkdown, block.images, block.pageRange))
+    if (rawMode && !(block.images?.length)) {
+      const { html, subheadings: subs } = renderReaderMarkdownWithOutline(
+        block.contentMarkdown ?? '',
+        { rawMarkdown: true, headingIdPrefix: `md-b-${block.id}-h` },
+      )
+      flows.set(block.id, html ? [{ type: 'markdown', html }] : [])
+      if (subs.length) {
+        subheadings.set(block.id, subs)
+      }
+    } else {
+      flows.set(
+        block.id,
+        buildBlockContentFlow(block.contentMarkdown, block.images, block.pageRange, {
+          rawMarkdown: rawMode,
+          headingIdPrefix: rawMode ? `md-b-${block.id}-h` : undefined,
+        }),
+      )
+    }
   }
-  return map
+  return { flows, subheadings }
 })
 
 function contentFlowOf(block: ResourceBlockVO): ContentFlowSegment[] {
-  return blockContentFlows.value.get(block.id) ?? []
+  return renderedBlockData.value.flows.get(block.id) ?? []
+}
+
+function subheadingsOf(blockId: number): ReaderSubheading[] {
+  return renderedBlockData.value.subheadings.get(blockId) ?? []
 }
 
 const indexedBlocks = computed<IndexedBlock[]>(() =>
@@ -257,11 +289,23 @@ function syncScrollState(): void {
   const entries = filteredBlocks.value
   if (!entries.length) {
     activeBlockId.value = null
+    activeHeadingId.value = null
+    return
+  }
+
+  if (Date.now() < tocJumpLockUntil) {
     return
   }
 
   if (maxScroll > 0 && container.scrollTop + container.clientHeight >= container.scrollHeight - 24) {
-    activeBlockId.value = entries[entries.length - 1].block.id
+    const lastBlockId = entries[entries.length - 1].block.id
+    activeBlockId.value = lastBlockId
+    if (isRawMarkdown.value) {
+      const lastSubs = subheadingsOf(lastBlockId)
+      activeHeadingId.value = lastSubs.length ? lastSubs[lastSubs.length - 1].id : null
+    } else {
+      activeHeadingId.value = null
+    }
     return
   }
 
@@ -277,6 +321,23 @@ function syncScrollState(): void {
     }
   }
   activeBlockId.value = currentId
+
+  if (isRawMarkdown.value) {
+    const subs = subheadingsOf(currentId)
+    let matchedHeading: string | null = null
+    for (const sub of subs) {
+      const headingEl = document.getElementById(sub.id)
+      if (!headingEl) continue
+      if (headingEl.getBoundingClientRect().top - containerTop <= 112) {
+        matchedHeading = sub.id
+      } else {
+        break
+      }
+    }
+    activeHeadingId.value = matchedHeading
+  } else {
+    activeHeadingId.value = null
+  }
 }
 
 function handleScroll(): void {
@@ -512,6 +573,7 @@ async function loadResource(): Promise<void> {
   resumeBookmark.value = null
   highlightedBlockId.value = null
   activeBlockId.value = null
+  activeHeadingId.value = null
   revealedSolutions.value = new Set()
   failedImages.value = new Set()
   sectionRefs.clear()
@@ -586,7 +648,26 @@ async function jumpToBlock(id: number): Promise<void> {
     await nextTick()
   }
   activeBlockId.value = id
+  activeHeadingId.value = null
+  tocJumpLockUntil = Date.now() + 650
   const target = sectionRefs.get(id)
+  target?.scrollIntoView?.({
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    block: 'start',
+  })
+}
+
+async function jumpToSubheading(blockId: number, headingId: string): Promise<void> {
+  if (!expanded.value.has(blockId)) {
+    const next = new Set(expanded.value)
+    next.add(blockId)
+    expanded.value = next
+    await nextTick()
+  }
+  activeBlockId.value = blockId
+  activeHeadingId.value = headingId
+  tocJumpLockUntil = Date.now() + 650
+  const target = document.getElementById(headingId) ?? sectionRefs.get(blockId)
   target?.scrollIntoView?.({
     behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     block: 'start',
@@ -679,7 +760,7 @@ async function saveEdit(): Promise<void> {
 
       <div v-if="resource" class="reader-tools">
         <button
-          v-if="sortedBlocks.length"
+          v-if="sortedBlocks.length && totalKeyPoints > 0"
           type="button"
           class="reader-btn-ghost"
           :class="{ 'is-on': keyPointsOnly }"
@@ -809,7 +890,12 @@ async function saveEdit(): Promise<void> {
             <header class="reader-masthead">
               <h1 class="reader-title">{{ resource.title }}</h1>
               <div class="reader-meta">
-                <span>{{ sortedBlocks.length }} 个知识板块</span>
+                <template v-if="isRawMarkdown">
+                  <span class="reader-meta-tag">Markdown 原文</span>
+                  <span class="reader-meta-dot" aria-hidden="true" />
+                  <span>{{ sortedBlocks.length }} 个章节</span>
+                </template>
+                <span v-else>{{ sortedBlocks.length }} 个知识板块</span>
                 <template v-if="totalKeyPoints">
                   <span class="reader-meta-dot" aria-hidden="true" />
                   <span>{{ totalKeyPoints }} 条关键点</span>
@@ -1027,7 +1113,7 @@ async function saveEdit(): Promise<void> {
                 v-model="searchQuery"
                 type="search"
                 class="reader-toc-search"
-                :placeholder="`筛选 ${sortedBlocks.length} 个知识板块…`"
+                :placeholder="isRawMarkdown ? `筛选 ${sortedBlocks.length} 个章节…` : `筛选 ${sortedBlocks.length} 个知识板块…`"
                 aria-label="筛选知识板块"
               />
             </div>
@@ -1038,16 +1124,29 @@ async function saveEdit(): Promise<void> {
                   <button
                     type="button"
                     class="reader-toc-link"
-                    :class="{ 'is-active': activeEntry?.block.id === block.id }"
-                    :aria-current="activeEntry?.block.id === block.id ? 'location' : undefined"
+                    :class="{ 'is-active': activeEntry?.block.id === block.id && !activeHeadingId }"
+                    :aria-current="activeEntry?.block.id === block.id && !activeHeadingId ? 'location' : undefined"
                     @click="jumpToBlock(block.id)"
                   >
                     <span class="reader-toc-title">{{ pad2(order) }} {{ block.title }}</span>
                     <span v-if="block.pageRange" class="reader-toc-pg">P.{{ block.pageRange }}</span>
                   </button>
+                  <ul v-if="isRawMarkdown && subheadingsOf(block.id).length" class="reader-toc-sublist">
+                    <li v-for="sub in subheadingsOf(block.id)" :key="sub.id">
+                      <button
+                        type="button"
+                        class="reader-toc-sublink"
+                        :class="{ 'is-depth-4': sub.level === 4, 'is-active': activeHeadingId === sub.id }"
+                        :aria-current="activeHeadingId === sub.id ? 'location' : undefined"
+                        @click="jumpToSubheading(block.id, sub.id)"
+                      >
+                        {{ sub.text }}
+                      </button>
+                    </li>
+                  </ul>
                 </li>
               </ul>
-              <p v-else class="reader-toc-empty" role="status">无匹配板块</p>
+              <p v-else class="reader-toc-empty" role="status">{{ isRawMarkdown ? '无匹配章节' : '无匹配板块' }}</p>
             </nav>
 
             <RouterLink :to="`/subjects/${subjectId}/assistant`" class="reader-toc-ai">
@@ -1516,6 +1615,16 @@ async function saveEdit(): Promise<void> {
   background: var(--border-200);
 }
 
+.reader-meta-tag {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--jade-600);
+  background: var(--jade-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
 .reader-summary {
   margin-top: 16px;
   font-size: 15px;
@@ -1621,21 +1730,64 @@ async function saveEdit(): Promise<void> {
 }
 
 .reader-markdown :deep(h3),
-.reader-markdown :deep(h4),
-.reader-markdown-compact :deep(h3),
-.reader-markdown-compact :deep(h4) {
-  margin: 20px 0 8px;
+.reader-markdown-compact :deep(h3) {
+  margin: 22px 0 8px;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 16.5px;
+  line-height: 1.45;
   font-weight: 700;
   color: var(--text-900);
+  scroll-margin-top: 24px;
+}
+
+.reader-markdown :deep(h4),
+.reader-markdown-compact :deep(h4) {
+  margin: 18px 0 6px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--text-900);
+  scroll-margin-top: 24px;
+}
+
+.reader-markdown :deep(h5),
+.reader-markdown :deep(h6),
+.reader-markdown-compact :deep(h5),
+.reader-markdown-compact :deep(h6) {
+  margin: 14px 0 6px;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-700);
 }
 
 .reader-markdown :deep(h3:first-child),
 .reader-markdown :deep(h4:first-child),
+.reader-markdown :deep(h5:first-child),
+.reader-markdown :deep(h6:first-child),
 .reader-markdown :deep(p:first-child),
 .reader-markdown-compact :deep(p:first-child) {
   margin-top: 0;
+}
+
+.reader-markdown :deep(a),
+.reader-markdown-compact :deep(a) {
+  color: var(--jade-600);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reader-markdown :deep(a:hover),
+.reader-markdown-compact :deep(a:hover) {
+  opacity: 0.82;
+}
+
+.reader-markdown :deep(hr),
+.reader-markdown-compact :deep(hr) {
+  border: 0;
+  border-top: 1px solid var(--border-100);
+  margin: 20px 0;
 }
 
 .reader-markdown :deep(p),
@@ -2302,6 +2454,56 @@ async function saveEdit(): Promise<void> {
   flex-shrink: 0;
 }
 
+.reader-toc-sublist {
+  margin: 2px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.reader-toc-sublink {
+  position: relative;
+  width: 100%;
+  display: block;
+  padding: 4px 8px 4px 26px;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-500);
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.reader-toc-sublink.is-depth-4 {
+  padding-left: 36px;
+  font-size: 11.5px;
+}
+
+.reader-toc-sublink:hover {
+  color: var(--text-900);
+  background: var(--surface-hover);
+}
+
+.reader-toc-sublink.is-active {
+  color: var(--jade-600);
+  font-weight: 600;
+  background: var(--jade-soft);
+}
+
+.reader-toc-sublink.is-active::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--jade-600);
+}
+
 .reader-toc-empty {
   margin: 12px 0;
   padding-left: 14px;
@@ -2488,6 +2690,7 @@ async function saveEdit(): Promise<void> {
   .reader-btn-outline,
   .reader-btn-ghost,
   .reader-toc-link,
+  .reader-toc-sublink,
   .reader-toc-ai,
   .reader-toc-search,
   .reader-figure-trigger,

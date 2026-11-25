@@ -51,6 +51,10 @@ public class ImportUploadWorker {
             if(task.getStatus()!=TaskStatus.UPLOADED)throw new BusinessException(ErrorCode.CONFLICT,"导入任务状态已变化");
             imports.parseDocument(task.getId(),item.getOwnerUserId(),false);
             if(!uploads.heartbeat(item.getId(),token))return;
+            task=imports.getTaskForActor(item.getTaskId(),item.getOwnerUserId(),false);
+            if(task.getStatus()==TaskStatus.REVIEWING||task.getStatus()==TaskStatus.PUBLISHED) {
+                uploads.finish(item.getId(),token,true,null,null);return;
+            }
             stage="AI_EXTRACT";
             String name=targets.subjectName(task);
             imports.prepareAiExtract(task.getId(),item.getOwnerUserId(),false);

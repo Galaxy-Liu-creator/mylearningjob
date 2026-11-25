@@ -11,7 +11,11 @@ public class FileSignatureVerifier {
             "application/vnd.openxmlformats-officedocument.presentationml.presentation");
 
     public boolean matches(byte[] bytes, String mediaType) {
-        if (bytes == null || bytes.length < 4) return false;
+        if (bytes == null || bytes.length == 0 || mediaType == null) return false;
+        if ("text/plain".equals(mediaType) || "text/markdown".equals(mediaType)) {
+            return isPlainText(bytes);
+        }
+        if (bytes.length < 4) return false;
         return switch (mediaType) {
             case "image/jpeg" -> starts(bytes, 0xFF, 0xD8, 0xFF);
             case "image/png" -> starts(bytes, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
@@ -19,7 +23,6 @@ public class FileSignatureVerifier {
             case "image/webp" -> ascii(bytes, "RIFF") && bytes.length >= 12
                     && new String(bytes, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP");
             case "application/pdf" -> ascii(bytes, "%PDF-");
-            case "text/plain", "text/markdown" -> isPlainText(bytes);
             case "application/rtf" -> ascii(bytes, "{\\rtf");
             case "application/msword", "application/vnd.ms-powerpoint" ->
                     starts(bytes, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1);
@@ -28,8 +31,20 @@ public class FileSignatureVerifier {
     }
 
     private boolean isPlainText(byte[] bytes) {
+        if (ascii(bytes, "%PDF-")
+                || starts(bytes, 0x50, 0x4B, 0x03, 0x04)
+                || starts(bytes, 0x7F, 0x45, 0x4C, 0x46)
+                || starts(bytes, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+                || starts(bytes, 0xFF, 0xD8, 0xFF)
+                || starts(bytes, 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)
+                || ascii(bytes, "GIF87a")
+                || ascii(bytes, "GIF89a")) {
+            return false;
+        }
         for (byte value : bytes) {
-            if (value == 0) return false;
+            int unsigned = value & 0xff;
+            if (unsigned == 0) return false;
+            if (unsigned < 0x09 || (unsigned >= 0x0E && unsigned <= 0x1F)) return false;
         }
         return true;
     }

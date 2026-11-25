@@ -333,6 +333,10 @@ public class LearningResourceService {
 
         boolean canEdit = canEdit(resource, actor, task);
         boolean canDownloadSource = canDownloadSource(resource, actor, task);
+        boolean rawMarkdown = task
+                .map(t -> com.example.learning.document.service.MarkdownResourceParser.isMarkdownFile(
+                        t.getFileType(), t.getFileName()))
+                .orElse(false);
         return new ResourceVO(
                 resource.getId(),
                 resource.getSubjectId(),
@@ -346,7 +350,8 @@ public class LearningResourceService {
                 blockVOs,
                 resource.getCreatedAt(),
                 resource.getUpdatedAt(),
-                readingBookmark
+                readingBookmark,
+                rawMarkdown
         );
     }
 

@@ -14,6 +14,7 @@
         <span>{{ previewSubject }}</span>
         <span v-if="task.subjectReviewStatus === 'PENDING'" class="preview-badge is-pending">待审学科</span>
         <span v-if="task.requestedCategoryName" class="preview-badge">新分类：{{ task.requestedCategoryName }}</span>
+        <span v-if="isMarkdownTask" class="preview-badge">Markdown 原文直通（免 AI 抽取）</span>
         <span>{{ contentCount }}</span>
         <span v-if="task.status !== 'REVIEWING'" role="status" :class="{ 'is-rejected': task.status === 'REJECTED' }">{{ getStatusText(task.status) }}</span>
       </div>
@@ -49,7 +50,7 @@
           <div class="block-title-row"><h3>{{ block.title }}</h3><el-button v-if="canEdit" link type="primary" :disabled="publishing || savingPreview" :aria-label="`编辑 ${block.title}`" @click="editBlock(block)">编辑</el-button></div>
           <p v-if="block.summary" class="block-summary">{{ block.summary }}</p>
           <div v-if="block.content_markdown" class="block-markdown">
-            <h4>详细讲解</h4>
+            <h4>{{ isMarkdownTask ? 'Markdown 原文' : '详细讲解' }}</h4>
             <MarkdownStream :text="block.content_markdown" />
           </div>
           <div class="block-details">
@@ -674,6 +675,9 @@ const editingBlockIndex = ref<number | null>(null)
 
 // 计算属性
 const isAdmin = computed(() => userStore?.isAdmin === true)
+const isMarkdownTask = computed(() => Boolean(
+  task.value && (task.value.fileType === 'text/markdown' || /\.(md|markdown)$/i.test(task.value.fileName)),
+))
 const canEdit = computed(() => task.value?.canEdit === true)
 const canPublish = computed(() => task.value?.canPublish === true)
 const canResubmit = computed(() => task.value?.canResubmit === true)

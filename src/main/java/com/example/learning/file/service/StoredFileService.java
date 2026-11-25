@@ -43,7 +43,8 @@ public class StoredFileService {
     private static final Set<String> IMPORT_TYPES = Set.of(
             "application/pdf", "application/msword", "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/markdown");
     private static final Set<String> ASSISTANT_DOCUMENT_TYPES = Set.of(
             "application/pdf", "application/msword", "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -160,6 +161,27 @@ public class StoredFileService {
         return stored;
     }
 
+    /**
+     * 规范化媒体类型：仅对 `.md` / `.markdown` 后缀且内容被 Tika 识别为 Markdown 或纯文本的文件
+     * 归并为标准 {@code text/markdown}；若 `.md` 伪装了二进制/HTML 等其他类型则直接拒绝，防止绕过白名单。
+     */
+    private static String detectAndNormalizeMediaType(byte[] bytes, String originalName, Set<String> allowedTypes) {
+        String detected = TIKA.detect(bytes, originalName);
+        boolean markdownExt = com.example.learning.document.service.MarkdownResourceParser.isMarkdownExtension(originalName);
+        if (markdownExt && allowedTypes.contains("text/markdown")) {
+            if ("text/markdown".equals(detected)
+                    || "text/x-web-markdown".equals(detected)
+                    || "text/plain".equals(detected)) {
+                return "text/markdown";
+            }
+            return null;
+        }
+        if ("text/x-web-markdown".equals(detected) && allowedTypes.contains("text/markdown")) {
+            return "text/markdown";
+        }
+        return detected;
+    }
+
     /** 把字节数格式化成 "12.3 MB"，用于给用户可操作的拒绝理由。 */
     private static String megabytes(long bytes) {
         return String.format("%.1f MB", bytes / 1024.0 / 1024.0);
@@ -193,14 +215,15 @@ public class StoredFileService {
         }
         try {
             byte[] bytes = file.getBytes();
-            String mediaType = TIKA.detect(bytes, safeName(file.getOriginalFilename()));
-            if (!allowedTypes.contains(mediaType) || !signatureVerifier.matches(bytes, mediaType)) {
+            String originalName = safeName(file.getOriginalFilename());
+            String mediaType = detectAndNormalizeMediaType(bytes, originalName, allowedTypes);
+            if (mediaType == null || !allowedTypes.contains(mediaType) || !signatureVerifier.matches(bytes, mediaType)) {
                 throw new BusinessException(ErrorCode.PARAM_ERROR, "文件内容与允许的类型不匹配");
             }
             StoredFile stored = new StoredFile();
             stored.setOwnerUserId(ownerId);
             stored.setPurpose(purpose);
-            stored.setOriginalName(safeName(file.getOriginalFilename()));
+            stored.setOriginalName(originalName);
             stored.setStorageKey(objectKey(purpose));
             stored.setDetectedMediaType(mediaType);
             stored.setSizeBytes(file.getSize());
