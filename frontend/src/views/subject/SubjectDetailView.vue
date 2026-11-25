@@ -368,8 +368,8 @@ async function handleLogout(): Promise<void> {
 }
 
 .course-workspace :deep(::selection) {
-  background: var(--cw-nav-active);
-  color: var(--text-900);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
 }
 
 /* ==================== 左侧课程专属侧边栏 ==================== */

@@ -27,6 +27,36 @@ class AiClientStreamTest {
     }
 
     @Test
+    void detailedExtractorsCaptureOpenAiReasoningAndAnthropicThinkingSeparatelyFromContent() {
+        var r1 = client.extractOpenAiChunks("{\"choices\":[{\"delta\":{\"reasoning_content\":\"先梳理概念\"}}]}");
+        assertEquals(1, r1.size());
+        assertEquals(AiClient.StreamChunk.Kind.REASONING, r1.get(0).kind());
+        assertEquals("先梳理概念", r1.get(0).text());
+
+        var r2 = client.extractOpenAiChunks("{\"choices\":[{\"delta\":{\"reasoning\":\"备用思考字段\"}}]}");
+        assertEquals(1, r2.size());
+        assertEquals(AiClient.StreamChunk.Kind.REASONING, r2.get(0).kind());
+        assertEquals("备用思考字段", r2.get(0).text());
+
+        var c1 = client.extractOpenAiChunks("{\"choices\":[{\"delta\":{\"content\":\"正式回答\"}}]}");
+        assertEquals(1, c1.size());
+        assertEquals(AiClient.StreamChunk.Kind.CONTENT, c1.get(0).kind());
+        assertEquals("正式回答", c1.get(0).text());
+
+        var anthThink = client.extractAnthropicChunks(
+                "{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"分析用户态与内核态\"}}");
+        assertEquals(1, anthThink.size());
+        assertEquals(AiClient.StreamChunk.Kind.REASONING, anthThink.get(0).kind());
+        assertEquals("分析用户态与内核态", anthThink.get(0).text());
+
+        var anthText = client.extractAnthropicChunks(
+                "{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"结论如下\"}}");
+        assertEquals(1, anthText.size());
+        assertEquals(AiClient.StreamChunk.Kind.CONTENT, anthText.get(0).kind());
+        assertEquals("结论如下", anthText.get(0).text());
+    }
+
+    @Test
     void rejectsMalformedErrorsAndTruncatedOutput() {
         for (String chunk : new String[]{"not-json{{{", "null", "{}", "{\"choices\":[]}",
                 "{\"error\":{\"message\":\"upstream secret\"}}",

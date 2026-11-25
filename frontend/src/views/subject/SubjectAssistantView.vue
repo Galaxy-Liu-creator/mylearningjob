@@ -206,16 +206,99 @@
                   <div class="user-msg">
                     <div class="user-msg-text">{{ turn.question }}</div>
                   </div>
-                  <div v-if="turn.attachments.length" class="user-msg-files">
+                  <div v-if="turn.references.length || turn.attachments.length" class="user-msg-files">
+                    <span
+                      v-for="r in turn.references"
+                      :key="`${r.type}-${r.id}`"
+                      class="user-file-pill is-ref"
+                      :title="`${r.type === 'RESOURCE' ? '引用讲义' : '引用题库'}：${r.title}`"
+                    >
+                      <component :is="r.type === 'RESOURCE' ? BookOpen : ListChecks" :size="12" aria-hidden="true" />
+                      <span class="user-pill-label">{{ r.title }}</span>
+                    </span>
                     <span v-for="(a, ai) in turn.attachments" :key="ai" class="user-file-pill">
                       <component :is="a.kind === 'image' ? ImageIcon : FileText" :size="12" aria-hidden="true" />
-                      {{ a.name }}
+                      <span class="user-pill-label">{{ a.name }}</span>
                     </span>
                   </div>
                 </div>
 
                 <div class="ai-msg">
                   <div class="ai-msg-body">
+                    <!-- 分阶段思考进度（思考期间展开展示各小阶段完成情况与实时耗时，完成后自动收拢可随时展开） -->
+                    <div
+                      v-if="hasThinkingTrace(turn)"
+                      class="thinking-block"
+                      :class="{
+                        'is-active': turn.streaming && !turn.answer && !turn.error,
+                        'is-open': turn.thinkingExpanded,
+                      }"
+                    >
+                      <button
+                        type="button"
+                        class="thinking-header"
+                        :aria-expanded="turn.thinkingExpanded"
+                        @click="toggleTurnThinking(turn)"
+                      >
+                        <span class="thinking-title">{{ thinkingHeaderLabel(turn) }}</span>
+                        <span class="thinking-timer">{{ formatThinkingSeconds(turnElapsedSec(turn)) }}</span>
+                        <ChevronDown :size="14" :stroke-width="1.9" class="thinking-chevron" aria-hidden="true" />
+                      </button>
+
+                      <div v-show="turn.thinkingExpanded" class="thinking-steps" role="list" aria-label="AI 思考阶段进度">
+                        <div
+                          v-for="step in turn.steps"
+                          :key="step.id"
+                          class="thinking-step"
+                          :class="{ 'is-running': step.status === 'running' }"
+                          role="listitem"
+                        >
+                          <button
+                            v-if="stepHasExpandableDetail(turn, step)"
+                            type="button"
+                            class="thinking-step-row is-clickable"
+                            :aria-expanded="isStepExpanded(turn, step)"
+                            @click="toggleStepDetail(turn, step)"
+                          >
+                            <span class="thinking-step-text">{{ formatStepLabel(turn, step) }}</span>
+                            <ChevronRight
+                              :size="13"
+                              :stroke-width="1.9"
+                              class="thinking-step-chevron"
+                              :class="{ 'is-open': isStepExpanded(turn, step) }"
+                              aria-hidden="true"
+                            />
+                          </button>
+                          <div v-else class="thinking-step-row">
+                            <span class="thinking-step-text">{{ formatStepLabel(turn, step) }}</span>
+                          </div>
+
+                          <div
+                            v-if="step.id === 'thinking' && turn.reasoning && turn.reasoningExpanded"
+                            class="thinking-detail is-reasoning"
+                          >
+                            {{ turn.reasoning }}
+                          </div>
+                          <div
+                            v-else-if="step.id !== 'thinking' && step.detail && step.expanded"
+                            class="thinking-detail"
+                          >
+                            {{ step.detail }}
+                          </div>
+                        </div>
+
+                        <div
+                          v-if="!turn.steps.length && turn.streaming && !turn.answer"
+                          class="thinking-step is-running"
+                          role="listitem"
+                        >
+                          <div class="thinking-step-row">
+                            <span class="thinking-step-text">正在连接并准备检索学科资料…</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
                     <div v-if="turn.sources.length" class="sources-block">
                       <div class="sources-strip">
                         <button
@@ -264,12 +347,12 @@
                       </button>
                     </div>
 
-                    <div v-else-if="!turn.answer && turn.streaming" class="turn-pending" role="status">
+                    <div v-else-if="!turn.answer && turn.streaming && !hasThinkingTrace(turn)" class="turn-pending" role="status">
                       <span class="pending-dot" aria-hidden="true" />
                       检索学科资料并生成中…
                     </div>
 
-                    <template v-else>
+                    <template v-else-if="turn.answer || !turn.streaming">
                       <MarkdownStream :text="turn.answer" />
                       <div v-if="turn.error" class="turn-error" role="alert">
                         <span>中断：{{ turn.error }}</span>
@@ -322,10 +405,120 @@
             </div>
           </div>
 
-          <!-- 单行胶囊输入栏：点击文本框仅光标闪烁，无轮廓框或外圈光晕 -->
+          <!-- 自适应输入栏：单行紧凑胶囊，多行或长文本时输入区独占上排全宽、工具栏自然下移 -->
           <div class="composer-anchor">
-            <div class="composer-box">
-              <div v-if="attachments.length" class="composer-chips">
+            <div
+              ref="composerBoxRef"
+              class="composer-box"
+              :class="{
+                'is-expanded': composerExpanded,
+                'has-chips': selectedRefs.length > 0 || attachments.length > 0,
+              }"
+            >
+              <!-- 「@」引用讲义与题库下拉菜单 -->
+              <div
+                v-if="mentionOpen"
+                ref="mentionPopoverRef"
+                id="assistant-mention-listbox"
+                class="mention-popover"
+                :class="mentionPlacement === 'down' ? 'is-down' : 'is-up'"
+                :style="{ maxHeight: `${mentionMaxHeight}px` }"
+                role="listbox"
+                aria-label="引用本学科讲义或题库"
+                @mousedown.prevent
+              >
+                <div v-if="refsLoading" class="mention-state" role="status">
+                  正在加载本学科讲义与题库…
+                </div>
+                <div v-else-if="refsError" class="mention-state is-error" role="alert">
+                  <span>{{ refsError }}</span>
+                  <button type="button" class="mention-retry-btn" @click="loadReferenceOptions">重试</button>
+                </div>
+                <div v-else-if="!hasAnyReferenceOption" class="mention-state">
+                  当前学科暂无可引用的讲义或题库
+                </div>
+                <div v-else-if="!flatMentionItems.length" class="mention-state">
+                  未找到包含「{{ mentionQuery }}」的讲义或题库
+                </div>
+                <div v-else class="mention-scroll">
+                  <div v-if="filteredResources.length" class="mention-group" role="group" aria-label="讲义">
+                    <div class="mention-group-label">讲义</div>
+                    <button
+                      v-for="(item, idx) in filteredResources"
+                      :id="mentionOptionId(item)"
+                      :key="`RES-${item.id}`"
+                      type="button"
+                      class="mention-item"
+                      :class="{
+                        'is-highlighted': mentionActiveIndex === idx,
+                        'is-selected': isRefSelected(item),
+                      }"
+                      role="option"
+                      :aria-selected="isRefSelected(item)"
+                      :title="item.title"
+                      @mouseenter="mentionActiveIndex = idx"
+                      @click="selectMentionItem(item)"
+                    >
+                      <BookOpen :size="14" :stroke-width="1.85" class="mention-item-icon" aria-hidden="true" />
+                      <span class="mention-item-title">{{ item.title }}</span>
+                      <span v-if="item.count > 0" class="mention-item-meta">{{ item.count }} 板块</span>
+                      <Check v-if="isRefSelected(item)" :size="14" :stroke-width="2.2" class="mention-item-check" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div v-if="filteredQuestionSets.length" class="mention-group" role="group" aria-label="题库">
+                    <div class="mention-group-label">题库</div>
+                    <button
+                      v-for="(item, idx) in filteredQuestionSets"
+                      :id="mentionOptionId(item)"
+                      :key="`SET-${item.id}`"
+                      type="button"
+                      class="mention-item"
+                      :class="{
+                        'is-highlighted': mentionActiveIndex === filteredResources.length + idx,
+                        'is-selected': isRefSelected(item),
+                      }"
+                      role="option"
+                      :aria-selected="isRefSelected(item)"
+                      :title="item.title"
+                      @mouseenter="mentionActiveIndex = filteredResources.length + idx"
+                      @click="selectMentionItem(item)"
+                    >
+                      <ListChecks :size="14" :stroke-width="1.85" class="mention-item-icon" aria-hidden="true" />
+                      <span class="mention-item-title">{{ item.title }}</span>
+                      <span class="mention-item-meta">{{ item.count }} 题</span>
+                      <Check v-if="isRefSelected(item)" :size="14" :stroke-width="2.2" class="mention-item-check" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mention-foot">
+                  <span>未引用时默认检索全部讲义</span>
+                  <span class="mention-foot-keys">↑↓ 选择 · Enter 确认</span>
+                </div>
+              </div>
+
+              <div v-if="selectedRefs.length || attachments.length" class="composer-chips">
+                <span
+                  v-for="(refItem, ri) in selectedRefs"
+                  :key="`${refItem.type}-${refItem.id}`"
+                  class="composer-chip is-reference"
+                  :class="refItem.type === 'RESOURCE' ? 'is-ref-resource' : 'is-ref-question-set'"
+                  :title="`${refItem.type === 'RESOURCE' ? '引用讲义' : '引用题库'}：${refItem.title}`"
+                >
+                  <component :is="refItem.type === 'RESOURCE' ? BookOpen : ListChecks" :size="12" aria-hidden="true" />
+                  <span class="composer-ref-tag">{{ refItem.type === 'RESOURCE' ? '讲义' : '题库' }}</span>
+                  <span class="composer-chip-name">{{ refItem.title }}</span>
+                  <button
+                    type="button"
+                    class="composer-chip-remove"
+                    :aria-label="`移除引用：${refItem.title}`"
+                    @click="removeReference(ri)"
+                  >
+                    <X :size="12" aria-hidden="true" />
+                  </button>
+                </span>
+
                 <span v-for="(a, ai) in attachments" :key="`${a.id}-${ai}`" class="composer-chip">
                   <component :is="a.kind === 'image' ? ImageIcon : FileText" :size="12" aria-hidden="true" />
                   <span class="composer-chip-name">{{ a.name }}</span>
@@ -344,7 +537,7 @@
                 {{ attachmentError }}
               </div>
 
-              <div class="composer-inline-row">
+              <div class="composer-grid">
                 <button
                   type="button"
                   class="composer-attach-btn"
@@ -365,18 +558,26 @@
                   @change="onFilesChosen"
                 />
 
-                <div class="composer-input-wrap">
+                <div ref="inputWrapRef" class="composer-input-wrap">
                   <textarea
                     ref="textareaRef"
                     v-model="draft"
                     class="composer-textarea"
                     rows="1"
                     maxlength="1000"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-haspopup="listbox"
+                    :aria-expanded="mentionOpen"
+                    :aria-controls="mentionOpen ? 'assistant-mention-listbox' : undefined"
+                    :aria-activedescendant="activeMentionOptionId"
                     :placeholder="aiConfigStore.isConfigured
-                      ? `向《${subjectName}》AI 助教提问`
+                      ? '输入问题，或 @ 引用讲义与题库'
                       : '请先配置个人 API 密钥与模型后开始提问'"
-                    @input="syncTextareaHeight"
-                    @keydown.enter.exact="onEnterKey"
+                    @input="onTextareaInput"
+                    @click="updateMentionTrigger"
+                    @keyup="onTextareaKeyup"
+                    @keydown="onTextareaKeydown"
                   />
                 </div>
 
@@ -458,11 +659,14 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Copy,
   FileText,
   GitCompareArrows,
   Image as ImageIcon,
+  ListChecks,
   MoreHorizontal,
   PanelLeft,
   Pencil,
@@ -481,12 +685,15 @@ import { useSseStream } from '@/composables/useSseStream'
 import {
   assistantAskUrl,
   deleteAssistantSession,
+  fetchAssistantReferences,
   fetchAssistantSessions,
   fetchSessionMessages,
   renameAssistantSession,
   uploadAssistantAttachment,
   type AskHistoryItem,
   type AssistantAttachment,
+  type AssistantReferenceItem,
+  type AssistantReferenceOptionsVO,
   type QaHistoryItem,
   type QaSessionVO,
   type SnippetVO,
@@ -495,20 +702,40 @@ import type { SubjectVO } from '@/api/subject'
 import { useAiConfigStore } from '@/stores/aiConfig'
 import { effortLabelOf, type ReasoningEffort } from '@/utils/aiProvider'
 
+interface ThinkingStep {
+  id: string
+  status: 'running' | 'done'
+  label: string
+  detail?: string
+  startedAt: number
+  durationSec?: number
+  expanded: boolean
+}
+
 interface Turn {
   question: string
   attachments: AssistantAttachment[]
+  references: AssistantReferenceItem[]
   answer: string
   sources: SnippetVO[]
   streaming: boolean
   error: string
   time?: string
   modelLabel?: string | null
+  steps: ThinkingStep[]
+  reasoning: string
+  thinkingStartedAt: number | null
+  thinkingEndedAt: number | null
+  thinkingExpanded: boolean
+  userToggledThinking: boolean
+  reasoningExpanded: boolean
+  userToggledReasoning: boolean
 }
 
 interface PendingMessage {
   question: string
   attachments: AssistantAttachment[]
+  references: AssistantReferenceItem[]
 }
 
 const STARTER_PROMPTS = [
@@ -544,6 +771,7 @@ const ACCEPT_TYPES = [
 ].join(',')
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
 const MAX_ATTACHMENTS = 5
+const MAX_REFERENCES = 10
 const MAX_DOC_SIZE = 20 * 1024 * 1024
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -565,6 +793,26 @@ const uploadingCount = ref(0)
 const threadRef = ref<HTMLElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const composerBoxRef = ref<HTMLElement | null>(null)
+const inputWrapRef = ref<HTMLElement | null>(null)
+const composerExpanded = ref(false)
+let savedInlineInputWidth = 0
+let textMeasureCtx: CanvasRenderingContext2D | null | undefined
+
+// ---- 「@」引用讲义与题库 ----
+const refOptions = ref<AssistantReferenceOptionsVO>({ resources: [], questionSets: [] })
+const refsLoaded = ref(false)
+const refsLoading = ref(false)
+const refsError = ref('')
+const selectedRefs = ref<AssistantReferenceItem[]>([])
+const mentionOpen = ref(false)
+const mentionQuery = ref('')
+const mentionRange = ref<{ start: number; end: number } | null>(null)
+const mentionActiveIndex = ref(0)
+const mentionPlacement = ref<'up' | 'down'>('up')
+const mentionMaxHeight = ref(300)
+const mentionPopoverRef = ref<HTMLElement | null>(null)
+let refLoadVersion = 0
 
 // ---- 历史对话常驻可收展侧栏与「···」菜单 ----
 const historyOpen = ref(true)
@@ -572,7 +820,10 @@ const searchOpen = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const sessionQuery = ref('')
 const sessionId = ref<number | null>(null)
+const currentSessionTitle = ref('')
 const sessions = ref<QaSessionVO[]>([])
+const nowMs = ref(Date.now())
+let thinkingClockTimer: number | null = null
 const loadingSession = ref(false)
 const sessionsLoading = ref(false)
 const sessionsError = ref('')
@@ -610,18 +861,440 @@ const activeSessionTitle = computed(() => {
     const found = sessions.value.find((s) => s.id === sessionId.value)
     if (found) return found.title
   }
+  if (currentSessionTitle.value) {
+    return currentSessionTitle.value
+  }
   if (turns.length) {
     return turns[0].question.slice(0, 20)
   }
   return '新对话'
 })
 
+function upsertLocalSession(id: number, title: string): void {
+  const existing = sessions.value.find((s) => s.id === id)
+  const nowIso = new Date().toISOString()
+  if (existing) {
+    existing.title = title
+    existing.updatedAt = nowIso
+    return
+  }
+  sessions.value = [{ id, title, createdAt: nowIso, updatedAt: nowIso }, ...sessions.value]
+}
+
+function startThinkingClock(): void {
+  if (thinkingClockTimer !== null) return
+  nowMs.value = Date.now()
+  thinkingClockTimer = window.setInterval(() => {
+    nowMs.value = Date.now()
+    if (!turns.some((t) => t.streaming)) {
+      stopThinkingClock()
+    }
+  }, 1000)
+}
+
+function stopThinkingClock(): void {
+  if (thinkingClockTimer !== null) {
+    window.clearInterval(thinkingClockTimer)
+    thinkingClockTimer = null
+  }
+}
+
+function hasThinkingTrace(turn: Turn): boolean {
+  return turn.steps.length > 0 || Boolean(turn.reasoning) || (turn.streaming && !turn.answer)
+}
+
+function turnElapsedSec(turn: Turn): number {
+  if (turn.thinkingStartedAt == null) return 0
+  const end = turn.thinkingEndedAt ?? nowMs.value
+  return Math.max(0, Math.floor((end - turn.thinkingStartedAt) / 1000))
+}
+
+function formatThinkingSeconds(sec: number): string {
+  if (sec < 60) return `${sec}s`
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${m}m ${s}s`
+}
+
+function thinkingHeaderLabel(turn: Turn): string {
+  if (turn.streaming && !turn.answer && !turn.error) return '思考中'
+  return '已思考'
+}
+
+function stepHasExpandableDetail(turn: Turn, step: ThinkingStep): boolean {
+  if (step.id === 'thinking') return Boolean(turn.reasoning)
+  return Boolean(step.detail)
+}
+
+function isStepExpanded(turn: Turn, step: ThinkingStep): boolean {
+  return step.id === 'thinking' ? turn.reasoningExpanded : step.expanded
+}
+
+function formatStepLabel(turn: Turn, step: ThinkingStep): string {
+  if (step.id === 'thinking') {
+    if (step.status === 'running') {
+      const sec = Math.max(0, Math.floor((nowMs.value - step.startedAt) / 1000))
+      return sec > 0 ? `模型深度思考中 ${formatThinkingSeconds(sec)}` : '模型深度思考中…'
+    }
+    const sec = step.durationSec ?? 0
+    if (turn.reasoning) {
+      return sec > 0 ? `已完成深度思考 · ${formatThinkingSeconds(sec)}` : '已完成深度思考'
+    }
+    return sec > 0 ? `已完成思路组织 · ${formatThinkingSeconds(sec)}` : step.label
+  }
+  return step.label
+}
+
+function toggleTurnThinking(turn: Turn): void {
+  turn.userToggledThinking = true
+  turn.thinkingExpanded = !turn.thinkingExpanded
+}
+
+function toggleStepDetail(turn: Turn, step: ThinkingStep): void {
+  if (step.id === 'thinking') {
+    turn.userToggledReasoning = true
+    turn.reasoningExpanded = !turn.reasoningExpanded
+  } else {
+    step.expanded = !step.expanded
+  }
+}
+
+const allResourceItems = computed<AssistantReferenceItem[]>(() =>
+  refOptions.value.resources.map((r) => ({
+    type: 'RESOURCE',
+    id: r.id,
+    title: r.title,
+    count: r.blockCount,
+  })),
+)
+
+const allQuestionSetItems = computed<AssistantReferenceItem[]>(() =>
+  refOptions.value.questionSets.map((s) => ({
+    type: 'QUESTION_SET',
+    id: s.id,
+    title: s.title,
+    count: s.questionCount,
+  })),
+)
+
+const hasAnyReferenceOption = computed(
+  () => allResourceItems.value.length > 0 || allQuestionSetItems.value.length > 0,
+)
+
+const filteredResources = computed(() => {
+  const q = mentionQuery.value.trim().toLowerCase()
+  if (!q) return allResourceItems.value
+  return allResourceItems.value.filter((item) => item.title.toLowerCase().includes(q))
+})
+
+const filteredQuestionSets = computed(() => {
+  const q = mentionQuery.value.trim().toLowerCase()
+  if (!q) return allQuestionSetItems.value
+  return allQuestionSetItems.value.filter((item) => item.title.toLowerCase().includes(q))
+})
+
+const flatMentionItems = computed<AssistantReferenceItem[]>(() => [
+  ...filteredResources.value,
+  ...filteredQuestionSets.value,
+])
+
+const activeMentionOptionId = computed(() => {
+  if (!mentionOpen.value) return undefined
+  const active = flatMentionItems.value[mentionActiveIndex.value]
+  return active ? mentionOptionId(active) : undefined
+})
+
+function mentionOptionId(item: AssistantReferenceItem): string {
+  return `mention-opt-${item.type.toLowerCase()}-${item.id}`
+}
+
+function isRefSelected(item: AssistantReferenceItem): boolean {
+  return selectedRefs.value.some((r) => r.type === item.type && r.id === item.id)
+}
+
+async function loadReferenceOptions(): Promise<void> {
+  const sid = subjectId.value
+  if (!Number.isFinite(sid)) return
+  const ver = ++refLoadVersion
+  refsLoading.value = true
+  refsError.value = ''
+  try {
+    const data = await fetchAssistantReferences(sid)
+    if (ver !== refLoadVersion) return
+    refOptions.value = {
+      resources: Array.isArray(data?.resources) ? data.resources : [],
+      questionSets: Array.isArray(data?.questionSets) ? data.questionSets : [],
+    }
+    refsLoaded.value = true
+  } catch (cause) {
+    if (ver !== refLoadVersion) return
+    refsError.value = cause instanceof Error ? cause.message : '加载讲义与题库清单失败'
+  } finally {
+    if (ver === refLoadVersion) refsLoading.value = false
+  }
+}
+
+function estimateTextWidthFallback(value: string): number {
+  let width = 0
+  for (const ch of value) {
+    width += ch.charCodeAt(0) > 127 ? 15 : 8.5
+  }
+  return width
+}
+
+function measureSingleLineWidth(value: string, el: HTMLTextAreaElement): number {
+  if (!value) return 0
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+    return estimateTextWidthFallback(value)
+  }
+  try {
+    if (textMeasureCtx === undefined) {
+      const canvas = document.createElement('canvas')
+      textMeasureCtx = canvas.getContext('2d')
+    }
+    if (textMeasureCtx) {
+      const style = window.getComputedStyle(el)
+      const font = style.font || `${style.fontWeight || '400'} ${style.fontSize || '15px'} ${style.fontFamily || 'sans-serif'}`
+      textMeasureCtx.font = font
+      const measured = textMeasureCtx.measureText(value).width
+      if (Number.isFinite(measured) && measured > 0) return measured
+    }
+  } catch {
+    // 非图形环境（如 JSDOM）回落按字符宽度估算
+  }
+  return estimateTextWidthFallback(value)
+}
+
+function maxExpandedTextareaHeight(): number {
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900
+  return Math.min(240, Math.max(120, Math.floor(vh * 0.34)))
+}
+
+function applyTextareaHeight(el: HTMLTextAreaElement): void {
+  el.style.height = '24px'
+  const cap = composerExpanded.value ? maxExpandedTextareaHeight() : 144
+  const next = Math.min(cap, Math.max(24, el.scrollHeight || 24))
+  el.style.height = `${next}px`
+}
+
 function syncTextareaHeight(): void {
   const el = textareaRef.value
   if (!el) return
-  el.style.height = '24px'
-  const next = Math.min(144, Math.max(24, el.scrollHeight || 24))
-  el.style.height = `${next}px`
+  const text = draft.value
+  if (!text) {
+    composerExpanded.value = false
+    el.style.height = '24px'
+    return
+  }
+
+  let nextExpanded = composerExpanded.value
+  if (text.includes('\n')) {
+    nextExpanded = true
+  } else if (!composerExpanded.value) {
+    const inlineW = inputWrapRef.value?.clientWidth ?? 0
+    if (inlineW > 0) savedInlineInputWidth = inlineW
+    el.style.height = '24px'
+    const wrapped = (el.scrollHeight || 0) > 32
+    const measuredW = measureSingleLineWidth(text, el)
+    if (wrapped || (inlineW > 0 ? measuredW >= inlineW - 14 : measuredW >= 280)) {
+      nextExpanded = true
+    }
+  } else {
+    const inlineW = savedInlineInputWidth > 0
+      ? savedInlineInputWidth
+      : Math.max(220, (composerBoxRef.value?.clientWidth ?? 0) - 310)
+    const measuredW = measureSingleLineWidth(text, el)
+    const collapseLimit = savedInlineInputWidth > 0 ? Math.max(80, inlineW - 44) : 220
+    if (measuredW < collapseLimit) {
+      nextExpanded = false
+    }
+  }
+
+  if (nextExpanded !== composerExpanded.value) {
+    composerExpanded.value = nextExpanded
+    void nextTick(() => {
+      if (textareaRef.value) applyTextareaHeight(textareaRef.value)
+      if (mentionOpen.value) updateMentionPlacement()
+    })
+    return
+  }
+  applyTextareaHeight(el)
+  if (mentionOpen.value) updateMentionPlacement()
+}
+
+function updateMentionPlacement(): void {
+  const box = composerBoxRef.value
+  if (!box) return
+  const rect = box.getBoundingClientRect()
+  const vh = window.innerHeight || 900
+  const spaceAbove = Math.max(0, rect.top - 64)
+  const spaceBelow = Math.max(0, vh - rect.bottom - 16)
+
+  if (isEmptyWelcome.value) {
+    mentionPlacement.value = spaceBelow < 220 && spaceAbove > spaceBelow ? 'up' : 'down'
+  } else {
+    mentionPlacement.value = spaceAbove < 220 && spaceBelow > spaceAbove ? 'down' : 'up'
+  }
+  const available = mentionPlacement.value === 'down' ? spaceBelow : spaceAbove
+  mentionMaxHeight.value = Math.min(320, Math.max(160, Math.floor(available - 12)))
+}
+
+function closeMentionPopover(): void {
+  mentionOpen.value = false
+  mentionQuery.value = ''
+  mentionRange.value = null
+  mentionActiveIndex.value = 0
+}
+
+function updateMentionTrigger(): void {
+  const el = textareaRef.value
+  if (!el) return
+  const text = draft.value
+  const caret = typeof el.selectionStart === 'number' ? el.selectionStart : text.length
+  const before = text.slice(0, caret)
+  const lastHalf = before.lastIndexOf('@')
+  const lastFull = before.lastIndexOf('＠')
+  const atIdx = Math.max(lastHalf, lastFull)
+  if (atIdx < 0) {
+    if (mentionOpen.value) closeMentionPopover()
+    return
+  }
+  // 避免在邮箱等英文单词中间（如 a@b.com）误触发；允许行首、空格、标点及中文字符后直接输入 @
+  if (atIdx > 0 && /[A-Za-z0-9._-]/.test(before[atIdx - 1])) {
+    if (mentionOpen.value) closeMentionPopover()
+    return
+  }
+  const query = before.slice(atIdx + 1)
+  if (/\s/.test(query) || query.length > 40) {
+    if (mentionOpen.value) closeMentionPopover()
+    return
+  }
+
+  mentionRange.value = { start: atIdx, end: caret }
+  mentionQuery.value = query
+  mentionActiveIndex.value = 0
+  if (!mentionOpen.value) {
+    mentionOpen.value = true
+    if (!refsLoaded.value && !refsLoading.value) {
+      void loadReferenceOptions()
+    }
+  }
+  void nextTick(updateMentionPlacement)
+}
+
+function scrollActiveMentionIntoView(): void {
+  void nextTick(() => {
+    const active = flatMentionItems.value[mentionActiveIndex.value]
+    if (!active) return
+    const btn = document.getElementById(mentionOptionId(active))
+    btn?.scrollIntoView?.({ block: 'nearest' })
+  })
+}
+
+function selectMentionItem(item: AssistantReferenceItem): void {
+  const existingIdx = selectedRefs.value.findIndex((r) => r.type === item.type && r.id === item.id)
+  if (existingIdx >= 0) {
+    selectedRefs.value.splice(existingIdx, 1)
+  } else {
+    if (selectedRefs.value.length >= MAX_REFERENCES) {
+      ElMessage.warning(`单条消息最多引用 ${MAX_REFERENCES} 项讲义或题库`)
+      return
+    }
+    selectedRefs.value.push(item)
+  }
+
+  const range = mentionRange.value
+  let nextCaret = draft.value.length
+  if (range) {
+    const before = draft.value.slice(0, range.start)
+    const after = draft.value.slice(range.end)
+    const cleanAfter = before.endsWith(' ') && after.startsWith(' ') ? after.slice(1) : after
+    draft.value = before + cleanAfter
+    nextCaret = before.length
+  }
+
+  closeMentionPopover()
+  void nextTick(() => {
+    const el = textareaRef.value
+    if (el) {
+      el.focus()
+      el.setSelectionRange?.(nextCaret, nextCaret)
+    }
+    syncTextareaHeight()
+  })
+}
+
+function removeReference(index: number): void {
+  selectedRefs.value.splice(index, 1)
+  void nextTick(syncTextareaHeight)
+}
+
+function onTextareaInput(): void {
+  syncTextareaHeight()
+  updateMentionTrigger()
+}
+
+function onTextareaKeyup(e: KeyboardEvent): void {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+    updateMentionTrigger()
+  }
+}
+
+function onTextareaKeydown(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+
+  if (mentionOpen.value) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      const total = flatMentionItems.value.length
+      if (total > 0) {
+        mentionActiveIndex.value = (mentionActiveIndex.value + 1) % total
+        scrollActiveMentionIntoView()
+      }
+      return
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      const total = flatMentionItems.value.length
+      if (total > 0) {
+        mentionActiveIndex.value = (mentionActiveIndex.value - 1 + total) % total
+        scrollActiveMentionIntoView()
+      }
+      return
+    }
+    if ((e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) || e.key === 'Tab') {
+      e.preventDefault()
+      const active = flatMentionItems.value[mentionActiveIndex.value]
+      if (active) {
+        selectMentionItem(active)
+      } else {
+        closeMentionPopover()
+      }
+      return
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      closeMentionPopover()
+      return
+    }
+  }
+
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault()
+    send()
+  }
+}
+
+function handleWindowResize(): void {
+  if (!composerExpanded.value) {
+    const inlineW = inputWrapRef.value?.clientWidth ?? 0
+    if (inlineW > 0) savedInlineInputWidth = inlineW
+  } else {
+    savedInlineInputWidth = 0
+  }
+  syncTextareaHeight()
+  if (mentionOpen.value) updateMentionPlacement()
 }
 
 function toggleHistoryDrawer(): void {
@@ -667,7 +1340,9 @@ function resetConversation(): void {
   queue.splice(0)
   turns.splice(0)
   sessionId.value = null
+  currentSessionTitle.value = ''
   loadingSession.value = false
+  stopThinkingClock()
 }
 
 async function openSession(s: QaSessionVO): Promise<void> {
@@ -676,6 +1351,7 @@ async function openSession(s: QaSessionVO): Promise<void> {
   resetConversation()
   const seq = conversationSeq
   sessionId.value = s.id
+  currentSessionTitle.value = s.title
   loadingSession.value = true
   try {
     const items = await fetchSessionMessages(subjectId.value, s.id)
@@ -695,8 +1371,10 @@ async function openSession(s: QaSessionVO): Promise<void> {
 
 function newChat(): void {
   closeSessionMenu()
+  closeMentionPopover()
   resetConversation()
   attachments.value = []
+  selectedRefs.value = []
   void nextTick(syncTextareaHeight)
 }
 
@@ -755,6 +1433,7 @@ async function confirmRename(s: QaSessionVO): Promise<void> {
   try {
     await renameAssistantSession(subjectId.value, s.id, title)
     s.title = title
+    if (sessionId.value === s.id) currentSessionTitle.value = title
     editingId.value = null
   } catch (cause) {
     sessionsError.value = cause instanceof Error ? cause.message : '重命名失败，请重试'
@@ -787,12 +1466,21 @@ function toTurn(item: QaHistoryItem): Turn {
   return {
     question: item.question,
     attachments: [],
+    references: [],
     answer: item.answer || '',
     sources: item.sources || [],
     streaming: false,
     error: '',
     time: formatTime(item.createdAt),
     modelLabel: item.modelLabel,
+    steps: [],
+    reasoning: '',
+    thinkingStartedAt: null,
+    thinkingEndedAt: null,
+    thinkingExpanded: false,
+    userToggledThinking: false,
+    reasoningExpanded: false,
+    userToggledReasoning: false,
   }
 }
 
@@ -869,12 +1557,6 @@ function applyStarter(prompt: string): void {
   }
 }
 
-function onEnterKey(e: KeyboardEvent): void {
-  if (e.isComposing || e.keyCode === 229) return
-  e.preventDefault()
-  send()
-}
-
 function send(): void {
   if (!aiConfigStore.isConfigured) {
     drawerOpen.value = true
@@ -882,7 +1564,12 @@ function send(): void {
   }
   const question = draft.value.trim()
   if (!question || uploadingCount.value > 0 || loadingSession.value) return
-  const message: PendingMessage = { question, attachments: attachments.value.splice(0) }
+  closeMentionPopover()
+  const message: PendingMessage = {
+    question,
+    attachments: attachments.value.splice(0),
+    references: selectedRefs.value.splice(0),
+  }
   draft.value = ''
   void nextTick(syncTextareaHeight)
 
@@ -904,16 +1591,27 @@ function dispatch(message: PendingMessage): void {
   const effort = aiConfigStore.preference.reasoningEffort
   const snapshotLabel = sel ? `${sel.model} · ${effortLabelOf(effort)}` : null
 
+  const startedAt = Date.now()
   const turn = reactive<Turn>({
     question: message.question,
     attachments: message.attachments,
+    references: message.references,
     answer: '',
     sources: [],
     streaming: true,
     error: '',
     modelLabel: snapshotLabel,
+    steps: [],
+    reasoning: '',
+    thinkingStartedAt: startedAt,
+    thinkingEndedAt: null,
+    thinkingExpanded: true,
+    userToggledThinking: false,
+    reasoningExpanded: false,
+    userToggledReasoning: false,
   })
   turns.push(turn)
+  startThinkingClock()
   scrollToBottom()
 
   const body = {
@@ -921,16 +1619,59 @@ function dispatch(message: PendingMessage): void {
     sessionId: sessionId.value,
     history,
     attachments: message.attachments.map((a) => ({ id: a.id, url: a.url, name: a.name })),
+    references: message.references.map((r) => ({ type: r.type, id: r.id })),
     providerId: sel?.provider.id ?? null,
     model: sel?.model ?? null,
     reasoningEffort: effort,
   }
   start(assistantAskUrl(subjectId.value), body, {
     onEvent(event, data) {
-      if (event === 'session') {
+      if (event === 'stage') {
         try {
-          const parsed = JSON.parse(data) as { id: number; modelLabel?: string }
+          const parsed = JSON.parse(data) as {
+            id: string
+            status: 'running' | 'done'
+            label: string
+            detail?: string
+          }
+          const now = Date.now()
+          const existing = turn.steps.find((s) => s.id === parsed.id)
+          if (existing) {
+            existing.status = parsed.status
+            existing.label = parsed.label
+            if (parsed.detail !== undefined) existing.detail = parsed.detail
+            if (parsed.status === 'done') {
+              existing.durationSec = Math.max(0, Math.round((now - existing.startedAt) / 1000))
+            }
+          } else {
+            turn.steps.push({
+              id: parsed.id,
+              status: parsed.status,
+              label: parsed.label,
+              detail: parsed.detail,
+              startedAt: now,
+              durationSec: parsed.status === 'done' ? 0 : undefined,
+              expanded: false,
+            })
+          }
+          scrollToBottom()
+        } catch {
+          // 忽略格式异常的阶段事件
+        }
+      } else if (event === 'reasoning') {
+        turn.reasoning += data
+        if (!turn.userToggledReasoning) {
+          turn.reasoningExpanded = true
+        }
+        scrollToBottom()
+      } else if (event === 'session') {
+        try {
+          const parsed = JSON.parse(data) as { id: number; title?: string; modelLabel?: string }
           sessionId.value = parsed.id
+          if (parsed.title) {
+            currentSessionTitle.value = parsed.title
+            upsertLocalSession(parsed.id, parsed.title)
+          }
           if (parsed.modelLabel) turn.modelLabel = parsed.modelLabel
         } catch {
           turn.error = '会话信息读取失败，请重新开始对话'
@@ -942,6 +1683,12 @@ function dispatch(message: PendingMessage): void {
           turn.error = '引用来源读取失败，请重试回答'
         }
       } else if (event === 'delta') {
+        if (turn.thinkingEndedAt === null) {
+          turn.thinkingEndedAt = Date.now()
+          if (!turn.userToggledReasoning) {
+            turn.reasoningExpanded = false
+          }
+        }
         turn.answer += data
         scrollToBottom()
       } else if (event === 'error') {
@@ -952,7 +1699,25 @@ function dispatch(message: PendingMessage): void {
       turn.error = errMsg
     },
     onFinish() {
+      const finishedAt = Date.now()
       turn.streaming = false
+      if (turn.thinkingEndedAt === null) {
+        turn.thinkingEndedAt = finishedAt
+      }
+      if (!turn.error) {
+        for (const step of turn.steps) {
+          if (step.status === 'running') {
+            step.status = 'done'
+            step.durationSec = Math.max(0, Math.round((finishedAt - step.startedAt) / 1000))
+          }
+        }
+        if (turn.answer && !turn.userToggledThinking) {
+          turn.thinkingExpanded = false
+        }
+      }
+      if (!turns.some((t) => t.streaming)) {
+        stopThinkingClock()
+      }
       scrollToBottom()
       void refreshSessions()
       flushQueue()
@@ -1024,13 +1789,22 @@ function scrollToBottom(smooth = true): void {
   })
 }
 
-function onDocumentClick(): void {
+function onDocumentClick(e: MouseEvent): void {
   if (menuSession.value) closeSessionMenu()
+  if (mentionOpen.value) {
+    const target = e.target as Node | null
+    const insideMention = target != null && (
+      mentionPopoverRef.value?.contains(target) || target === textareaRef.value
+    )
+    if (!insideMention) closeMentionPopover()
+  }
 }
 
 function onDocumentKeydown(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return
-  if (menuSession.value) {
+  if (mentionOpen.value) {
+    closeMentionPopover()
+  } else if (menuSession.value) {
     closeSessionMenu()
   } else if (searchOpen.value) {
     searchOpen.value = false
@@ -1041,7 +1815,9 @@ function onDocumentKeydown(e: KeyboardEvent): void {
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   document.addEventListener('keydown', onDocumentKeydown)
+  window.addEventListener('resize', handleWindowResize)
   void refreshSessions()
+  void loadReferenceOptions()
   void aiConfigStore.ensureLoaded()
   if (route.query.config === '1') {
     drawerOpen.value = true
@@ -1050,8 +1826,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopThinkingClock()
   document.removeEventListener('click', onDocumentClick)
   document.removeEventListener('keydown', onDocumentKeydown)
+  window.removeEventListener('resize', handleWindowResize)
 })
 
 watch(
@@ -1066,12 +1844,18 @@ watch(subjectId, (id) => {
   searchOpen.value = false
   sessionQuery.value = ''
   closeSessionMenu()
+  closeMentionPopover()
   resetConversation()
   attachments.value = []
+  selectedRefs.value = []
+  refOptions.value = { resources: [], questionSets: [] }
+  refsLoaded.value = false
+  refsError.value = ''
   draft.value = ''
   sessions.value = []
   void nextTick(syncTextareaHeight)
   void refreshSessions()
+  void loadReferenceOptions()
 })
 </script>
 
@@ -1634,6 +2418,7 @@ watch(subjectId, (id) => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 240px;
   height: 24px;
   padding: 0 9px;
   border-radius: 999px;
@@ -1641,6 +2426,18 @@ watch(subjectId, (id) => {
   background: var(--bg-surface);
   font-size: 11.5px;
   color: var(--text-700);
+}
+
+.user-file-pill.is-ref {
+  border-color: var(--jade-ring);
+  background: var(--jade-soft);
+  color: var(--jade-700);
+}
+
+.user-pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-msg {
@@ -1753,6 +2550,132 @@ watch(subjectId, (id) => {
 .source-excerpt-quote p {
   margin: 0;
   white-space: pre-wrap;
+}
+
+/* ---- 分阶段思考进度（对齐极简缩进过程视图，零重边框卡片） ---- */
+.thinking-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 4px;
+}
+
+.thinking-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-fg);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 130ms ease;
+}
+
+.thinking-header:hover {
+  color: var(--text-900);
+}
+
+.thinking-block.is-active .thinking-title {
+  color: var(--text-700);
+}
+
+.thinking-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--muted-fg);
+}
+
+.thinking-chevron {
+  flex-shrink: 0;
+  color: var(--muted-fg);
+  transform: rotate(-90deg);
+  transition: transform 150ms ease, color 130ms ease;
+}
+
+.thinking-block.is-open .thinking-chevron {
+  transform: rotate(0deg);
+}
+
+.thinking-steps {
+  width: 100%;
+  padding: 6px 0 4px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.thinking-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.thinking-step-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 1px 4px 1px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-700);
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.thinking-step.is-running .thinking-step-row {
+  color: var(--muted-fg);
+}
+
+.thinking-step-row.is-clickable {
+  cursor: pointer;
+  transition: color 130ms ease;
+}
+
+.thinking-step-row.is-clickable:hover {
+  color: var(--text-900);
+}
+
+.thinking-step-text {
+  word-break: break-word;
+}
+
+.thinking-step-chevron {
+  flex-shrink: 0;
+  color: var(--muted-fg);
+  transition: transform 140ms ease, color 130ms ease;
+}
+
+.thinking-step-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.thinking-detail {
+  width: 100%;
+  margin-left: 2px;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid var(--border-200);
+  color: var(--muted-fg);
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.thinking-detail.is-reasoning {
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-200) transparent;
 }
 
 .turn-pending {
@@ -1877,8 +2800,10 @@ watch(subjectId, (id) => {
   color: var(--text-900);
 }
 
-/* ==================== 单行胶囊输入栏（点击仅闪烁光标，零外圈光晕与内框） ==================== */
+/* ==================== 自适应输入栏（单行紧凑胶囊 → 多行上输下栏，零外圈光晕） ==================== */
 .composer-anchor {
+  position: relative;
+  z-index: 20;
   width: 100%;
   flex-shrink: 0;
   padding: 12px clamp(24px, 4vw, 56px) 22px;
@@ -1891,6 +2816,7 @@ watch(subjectId, (id) => {
 }
 
 .composer-box {
+  position: relative;
   width: 100%;
   max-width: clamp(620px, 48vw, 760px);
   margin: 0 auto;
@@ -1902,13 +2828,190 @@ watch(subjectId, (id) => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: border-radius 160ms ease, padding 160ms ease;
+}
+
+.composer-box.has-chips,
+.composer-box.is-expanded {
+  border-radius: 22px;
+}
+
+.composer-box.is-expanded {
+  padding: 13px 14px 10px 16px;
+  gap: 10px;
+}
+
+/* ---- 「@」引用讲义与题库浮层菜单 ---- */
+.mention-popover {
+  position: absolute;
+  left: 0;
+  z-index: 60;
+  width: min(400px, 100%);
+  border-radius: 14px;
+  border: 1px solid var(--border-200);
+  background: var(--bg-surface);
+  box-shadow: var(--ai-shadow-pop);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mention-popover.is-up {
+  bottom: calc(100% + 8px);
+}
+
+.mention-popover.is-down {
+  top: calc(100% + 8px);
+}
+
+:global(html.dark .mention-popover) {
+  background: #202024;
+  border-color: #2f2f36;
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.72);
+}
+
+.mention-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-200) transparent;
+}
+
+.mention-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mention-group-label {
+  padding: 4px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--muted-fg);
+}
+
+.mention-item {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-700);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.mention-item.is-highlighted,
+.mention-item:hover {
+  background: var(--surface-sunken);
+  color: var(--text-900);
+}
+
+.mention-item.is-selected {
+  color: var(--jade-700);
+}
+
+.mention-item.is-selected.is-highlighted {
+  background: var(--jade-soft);
+}
+
+.mention-item-icon {
+  flex-shrink: 0;
+  color: var(--muted-fg);
+}
+
+.mention-item.is-selected .mention-item-icon,
+.mention-item-check {
+  flex-shrink: 0;
+  color: var(--jade-600);
+}
+
+.mention-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.mention-item-meta {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--muted-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.mention-state {
+  padding: 16px 14px;
+  font-size: 13px;
+  color: var(--muted-fg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mention-state.is-error {
+  color: var(--danger-600);
+}
+
+.mention-retry-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-200);
+  background: var(--bg-surface);
+  color: var(--text-900);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mention-retry-btn:hover {
+  background: var(--surface-sunken);
+}
+
+.mention-foot {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border-100);
+  background: var(--surface-raised);
+  font-size: 11.5px;
+  color: var(--muted-fg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+:global(html.dark .mention-foot) {
+  border-top-color: #2f2f36;
+  background: #18181c;
+}
+
+.mention-foot-keys {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .composer-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 2px 6px 0;
+  padding: 2px 4px 0;
 }
 
 .composer-chip {
@@ -1924,8 +3027,21 @@ watch(subjectId, (id) => {
   color: var(--text-700);
 }
 
+.composer-chip.is-reference {
+  border-color: var(--jade-ring);
+  background: var(--jade-soft);
+  color: var(--jade-700);
+}
+
+.composer-ref-tag {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+
 .composer-chip-name {
-  max-width: 180px;
+  max-width: 196px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1938,10 +3054,20 @@ watch(subjectId, (id) => {
   display: grid;
   place-items: center;
   color: var(--muted-fg);
+  cursor: pointer;
+}
+
+.composer-chip.is-reference .composer-chip-remove {
+  color: var(--jade-700);
 }
 
 .composer-chip-remove:hover {
   background: var(--border-200);
+  color: var(--text-900);
+}
+
+.composer-chip.is-reference .composer-chip-remove:hover {
+  background: var(--jade-ring);
   color: var(--text-900);
 }
 
@@ -1951,17 +3077,30 @@ watch(subjectId, (id) => {
   color: var(--danger-600);
 }
 
-.composer-inline-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
+/* 单一 CSS Grid：单行 [attach | input | actions]，展开 [input 全宽 / attach . actions] */
+.composer-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'attach input actions';
+  align-items: center;
+  column-gap: 8px;
   min-height: 38px;
 }
 
+.composer-box.is-expanded .composer-grid {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    'input input input'
+    'attach . actions';
+  align-items: center;
+  row-gap: 10px;
+}
+
 .composer-attach-btn {
+  grid-area: attach;
   width: 38px;
   height: 38px;
-  flex: 0 0 38px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -1992,12 +3131,19 @@ watch(subjectId, (id) => {
 .attach-input { display: none; }
 
 .composer-input-wrap {
-  flex: 1 1 auto;
+  grid-area: input;
   min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   min-height: 38px;
   padding: 6px 2px;
+}
+
+.composer-box.is-expanded .composer-input-wrap {
+  min-height: 44px;
+  padding: 0 2px;
+  align-items: stretch;
 }
 
 .composer-textarea {
@@ -2015,6 +3161,13 @@ watch(subjectId, (id) => {
   line-height: 24px;
   caret-color: var(--primary-600);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-200) transparent;
+}
+
+.composer-box.is-expanded .composer-textarea {
+  max-height: min(240px, 34vh);
+  padding-right: 4px;
 }
 
 .composer-textarea:focus,
@@ -2029,7 +3182,7 @@ watch(subjectId, (id) => {
 }
 
 .composer-bar-right {
-  flex: 0 0 auto;
+  grid-area: actions;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2070,6 +3223,10 @@ watch(subjectId, (id) => {
   .session-rail,
   .pending-dot,
   .starter-chip,
+  .composer-box,
+  .mention-item,
+  .thinking-chevron,
+  .thinking-step-chevron,
   .composer-send-circle {
     animation: none;
     transition: none;

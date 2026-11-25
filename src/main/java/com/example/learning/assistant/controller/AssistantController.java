@@ -1,6 +1,7 @@
 package com.example.learning.assistant.controller;
 
 import com.example.learning.assistant.dto.AskRequest;
+import com.example.learning.assistant.dto.AssistantReferenceOptionsVO;
 import com.example.learning.assistant.dto.QaHistoryItemVO;
 import com.example.learning.assistant.dto.QaSessionVO;
 import com.example.learning.assistant.dto.SessionRenameRequest;
@@ -41,6 +42,12 @@ public class AssistantController {
     public Flux<ServerSentEvent<String>> ask(@PathVariable Long subjectId,
                                              @Valid @RequestBody AskRequest request) {
         return assistantService.ask(SecurityUtils.currentUserId(), subjectId, request);
+    }
+
+    /** 可供「@」引用的当前学科讲义与题库列表 */
+    @GetMapping("/references")
+    public Result<AssistantReferenceOptionsVO> references(@PathVariable Long subjectId) {
+        return Result.ok(assistantService.referenceOptions(subjectId));
     }
 
     /** 会话列表（按最近活跃倒序） */

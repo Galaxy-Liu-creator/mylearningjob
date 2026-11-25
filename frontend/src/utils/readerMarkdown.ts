@@ -10,6 +10,7 @@ export interface ReaderSubheading {
 export interface RenderReaderMarkdownOptions {
   rawMarkdown?: boolean
   headingIdPrefix?: string
+  breaks?: boolean
 }
 
 const SAFE_MARKDOWN_TAGS = [
@@ -341,7 +342,11 @@ export function renderReaderMarkdownWithOutline(
 
   if (!cleaned) return { html: '', subheadings: [] }
 
-  const rawHtml = marked.parse(cleaned, { async: false, gfm: true, breaks: false }) as string
+  const rawHtml = marked.parse(cleaned, {
+    async: false,
+    gfm: true,
+    breaks: Boolean(options?.breaks),
+  }) as string
   const sanitized = DOMPurify.sanitize(rawHtml, {
     ALLOWED_TAGS: SAFE_MARKDOWN_TAGS,
     ALLOWED_ATTR: ['colspan', 'rowspan', 'align', 'href', 'title'],

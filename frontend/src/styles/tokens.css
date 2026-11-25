@@ -28,6 +28,10 @@
   --jade-ring: rgba(13, 122, 110, 0.36);
   --jade-glow: rgba(20, 184, 166, 0.35);
 
+  /* === 全站文本选取高亮（在纯白底板、浅灰气泡与输入框上均清晰可辨，对比度 > 10:1） === */
+  --selection-bg: rgba(13, 148, 136, 0.34);
+  --selection-fg: #062825;
+
   /* === 描边与光学发丝环 === */
   --border-200:   #E4E4E7;
   --border-100:   #EFEFF2;
@@ -112,6 +116,9 @@ html.dark {
   --jade-soft: rgba(45, 212, 191, 0.13);
   --jade-ring: rgba(45, 212, 191, 0.42);
   --jade-glow: rgba(45, 212, 191, 0.44);
+
+  --selection-bg: rgba(45, 212, 191, 0.40);
+  --selection-fg: #FFFFFF;
 
   --border-200:   #2A2A32;
   --border-100:   #1F1F26;
@@ -218,13 +225,8 @@ ul, ol {
 }
 
 ::selection {
-  background: rgba(13, 122, 110, 0.16);
-  color: var(--text-900);
-}
-
-html.dark ::selection {
-  background: rgba(45, 212, 191, 0.24);
-  color: var(--text-900);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
 }
 
 /* =========================================================

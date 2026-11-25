@@ -8,6 +8,7 @@ import {
   type ReaderSubheading,
 } from '@/utils/readerMarkdown'
 import { buildBlockContentFlow, type ContentFlowSegment } from '@/utils/readerContentFlow'
+import { renderWorkedSolution } from '@/utils/workedSolution'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import AuthenticatedImage from '@/components/AuthenticatedImage.vue'
 import {
@@ -69,6 +70,10 @@ function parseRichSegments(raw: string): RichSegment[] {
 
 function renderSafeMarkdown(markdown: string): string {
   return renderReaderMarkdown(markdown)
+}
+
+function renderSafeWorkedSolution(solution: string): string {
+  return renderWorkedSolution(solution)
 }
 
 function prefersReducedMotion(): boolean {
@@ -1071,13 +1076,13 @@ async function saveEdit(): Promise<void> {
                           <!-- eslint-disable-next-line vue/no-v-html -- 经 DOMPurify 白名单消毒 -->
                           <div
                             v-if="item.solution"
-                            class="reader-markdown-compact"
-                            v-html="renderSafeMarkdown(item.solution)"
+                            class="reader-markdown-compact reader-worked-steps"
+                            v-html="renderSafeWorkedSolution(item.solution)"
                           />
-                          <p v-if="item.answer" class="reader-worked-answer">
+                          <div v-if="item.answer" class="reader-worked-answer">
                             <span class="reader-worked-answer-label">结论</span>
-                            <span>{{ item.answer }}</span>
-                          </p>
+                            <span class="reader-worked-answer-text">{{ item.answer }}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2260,8 +2265,88 @@ async function saveEdit(): Promise<void> {
   border-top: 1px dashed var(--border-200);
 }
 
+.reader-markdown-compact.reader-worked-steps :deep(h4) {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-900);
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(h4:first-child) {
+  margin-top: 0;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ul) {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ul > li) {
+  position: relative;
+  margin: 0;
+  padding: 8px 0 8px 16px;
+  line-height: 1.78;
+  border-top: 1px solid var(--border-100);
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ul > li:first-child) {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ul > li::before) {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 18px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--jade-600);
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ul > li:first-child::before) {
+  top: 12px;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ol) {
+  margin: 8px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ol > li) {
+  margin: 0;
+  padding: 2px 0 8px 4px;
+  line-height: 1.78;
+  border-bottom: 1px solid var(--border-100);
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ol > li:last-child) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(ol > li::marker) {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--jade-700);
+}
+
+.reader-markdown-compact.reader-worked-steps :deep(p) {
+  margin: 8px 0;
+}
+
 .reader-worked-answer {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-100);
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -2269,6 +2354,11 @@ async function saveEdit(): Promise<void> {
   line-height: 1.7;
   color: var(--text-900);
   font-weight: 500;
+}
+
+.reader-worked-answer-text {
+  white-space: pre-line;
+  min-width: 0;
 }
 
 .reader-worked-answer-label {

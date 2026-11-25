@@ -16,4 +16,11 @@ public interface Retriever {
      * @param topK      返回片段数上限
      */
     List<Snippet> retrieve(Long subjectId, String query, int topK);
+
+    /**
+     * 在显式指定的讲义/题库范围内检索片段；当 {@code scope} 为空或未限定范围时退回全学科默认检索。
+     */
+    default List<Snippet> retrieve(Long subjectId, String query, int topK, RetrievalScope scope) {
+        return retrieve(subjectId, query, topK);
+    }
 }

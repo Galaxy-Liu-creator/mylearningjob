@@ -203,4 +203,127 @@ class FulltextRetrieverTest {
         long placeholderCount = FulltextRetriever.CANDIDATE_SQL.chars().filter(ch -> ch == '?').count();
         assertEquals(18, placeholderCount, "CANDIDATE_SQL 占位符数量必须为 18");
     }
+
+    @Test
+    void buildScopedCandidateSql_isolatesSelectedResourcesAndQuestionSetsStrictly() {
+        String resourceOnlySql = FulltextRetriever.buildScopedCandidateSql(
+                new RetrievalScope(List.of(10L, 11L), List.of()));
+        assertTrue(resourceOnlySql.contains("FROM learning_resource_block b"));
+        assertTrue(resourceOnlySql.contains("AND r.id IN (?,?)"));
+        assertTrue(resourceOnlySql.contains("AND r.status = 'PUBLISHED'"));
+        assertFalse(resourceOnlySql.contains("FROM question q1"));
+
+        String setOnlySql = FulltextRetriever.buildScopedCandidateSql(
+                new RetrievalScope(List.of(), List.of(20L)));
+        assertTrue(setOnlySql.contains("FROM question q1"));
+        assertTrue(setOnlySql.contains("AND t.import_type = 'QUESTION_BANK'"));
+        assertTrue(setOnlySql.contains("AND t.id IN (?)"));
+        assertFalse(setOnlySql.contains("FROM learning_resource_block b"));
+
+        String mixedSql = FulltextRetriever.buildScopedCandidateSql(
+                new RetrievalScope(List.of(10L), List.of(20L)));
+        assertTrue(mixedSql.contains("FROM learning_resource_block b"));
+        assertTrue(mixedSql.contains("FROM question q1"));
+        assertTrue(mixedSql.contains("UNION ALL"));
+
+        // 严格校验各分支占位符数量与参数绑定数量一致：
+        // resourceOnly (R=2): (3+2) + (4+2) + 1(LIMIT) = 12
+        assertEquals(12, resourceOnlySql.chars().filter(ch -> ch == '?').count());
+        // setOnly (Q=1): (5+1) + 1(LIMIT) = 7
+        assertEquals(7, setOnlySql.chars().filter(ch -> ch == '?').count());
+        // mixed (R=1, Q=1): (3+1) + (4+1) + (5+1) + 1(LIMIT) = 16
+        assertEquals(16, mixedSql.chars().filter(ch -> ch == '?').count());
+    }
+
+    @Test
+    void retrieveScoped_whenQuestionSetFulltextZeroHit_loadsOrderedQuestionsWithOrdinalHeader() {
+        Long sid = 1L;
+        Long taskId = 88L;
+        RetrievalScope scope = new RetrievalScope(List.of(), List.of(taskId), true);
+
+        when(jdbcTemplate.query(
+                argThat((String sql) -> sql != null && sql.contains("AGAINST")),
+                any(RowMapper.class),
+                any(Object[].class)))
+                .thenReturn(List.of());
+
+        when(jdbcTemplate.query(
+                argThat((String sql) -> sql != null && sql.contains("ORDER BY q.id ASC")),
+                any(RowMapper.class),
+                eq(taskId), eq(sid), anyInt()))
+                .thenAnswer(inv -> {
+                    RowMapper<Object> mapper = inv.getArgument(1);
+                    ResultSet rs = mock(ResultSet.class);
+                    when(rs.getLong("id")).thenReturn(701L);
+                    when(rs.getString("content")).thenReturn("操作系统采用多道程序设计的主要目的是？");
+                    when(rs.getString("answer")).thenReturn("A");
+                    when(rs.getString("reference_answer")).thenReturn(null);
+                    when(rs.getString("analysis")).thenReturn("提高 CPU 与 I/O 设备利用率");
+                    when(rs.getString("set_title")).thenReturn("操作系统第1章习题");
+                    return List.of(mapper.mapRow(rs, 0));
+                });
+
+        doAnswer(inv -> {
+            RowCallbackHandler handler = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getLong("question_id")).thenReturn(701L);
+            when(rs.getString("label")).thenReturn("A");
+            when(rs.getString("content")).thenReturn("提高系统资源利用率");
+            handler.processRow(rs);
+            return null;
+        }).when(jdbcTemplate).query(
+                argThat((String sql) -> sql != null && sql.contains("FROM question_option")),
+                any(RowCallbackHandler.class),
+                any(Object.class));
+
+        List<Snippet> snippets = retriever.retrieve(sid, "总结 考点", 10, scope);
+
+        assertEquals(1, snippets.size());
+        assertEquals("QUESTION", snippets.get(0).sourceType());
+        assertEquals(701L, snippets.get(0).sourceId());
+        assertTrue(snippets.get(0).text().contains("【题库：《操作系统第1章习题》 第1题】"));
+        assertTrue(snippets.get(0).text().contains("A. 提高系统资源利用率"));
+    }
+
+    @Test
+    void retrieveScoped_whenFulltextReturnsNoHit_loadsOrderedBlocksFromReferencedResource() {
+        Long sid = 1L;
+        Long resourceId = 12L;
+        RetrievalScope scope = new RetrievalScope(List.of(resourceId), List.of(), true);
+
+        // Stage 1 全文检索零命中
+        when(jdbcTemplate.query(
+                argThat((String sql) -> sql != null && sql.contains("AGAINST")),
+                any(RowMapper.class),
+                any(Object[].class)))
+                .thenReturn(List.of());
+
+        // Stage 2 兜底加载该讲义有序板块
+        when(jdbcTemplate.query(
+                argThat((String sql) -> sql != null && sql.contains("ORDER BY b.sort ASC")),
+                any(RowMapper.class),
+                eq(resourceId), eq(sid), anyInt()))
+                .thenAnswer(inv -> {
+                    RowMapper<Snippet> mapper = inv.getArgument(1);
+                    ResultSet rs = mock(ResultSet.class);
+                    when(rs.getLong("id")).thenReturn(501L);
+                    when(rs.getLong("resource_id")).thenReturn(resourceId);
+                    when(rs.getString("title")).thenReturn("操作系统核心功能");
+                    when(rs.getString("summary")).thenReturn("管理处理器、内存、文件与设备");
+                    when(rs.getString("key_points_json")).thenReturn("[\"资源管理\",\"用户接口\"]");
+                    when(rs.getString("content_markdown")).thenReturn("操作系统向上提供抽象接口，向下管理硬件资源。");
+                    when(rs.getString("worked_examples_json")).thenReturn(null);
+                    when(rs.getString("examples_json")).thenReturn(null);
+                    when(rs.getString("resource_title")).thenReturn("第1章 操作系统概述");
+                    return List.of(mapper.mapRow(rs, 0));
+                });
+
+        List<Snippet> snippets = retriever.retrieve(sid, "总结 讲义", 10, scope);
+
+        assertEquals(1, snippets.size());
+        assertEquals("BLOCK", snippets.get(0).sourceType());
+        assertEquals(resourceId, snippets.get(0).resourceId());
+        assertTrue(snippets.get(0).text().contains("【讲义：《第1章 操作系统概述》】"));
+        assertTrue(snippets.get(0).text().contains("管理处理器、内存、文件与设备"));
+    }
 }

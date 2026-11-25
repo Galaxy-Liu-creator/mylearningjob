@@ -266,6 +266,109 @@ class FulltextRetrieverIntegrationTest extends AbstractMySqlRedisIntegrationTest
         assertFalse(afterRename.isEmpty(), "历史学科改名后应仍能通过 ID 绑定的根分类检索到题库");
     }
 
+    @Test
+    void scopedRetrieval_isolatesSelectedResourcesAndQuestionSets_andCoversZeroHitOverview() {
+        var adminActor = TestPrincipals.user(admin.getId(), admin.getUsername(), "ROLE_ADMIN");
+        Subject os = catalog.create(new CreateSubjectRequest("操作系统范围测试" + suffix(), null, 1), adminActor);
+        createdSubjectIds.add(os.getId());
+        Category root = catalog.root(os.getId());
+
+        // 讲义 A 与 讲义 B 都包含「调度」关键词，但各有独有内容
+        LearningResource resA = new LearningResource();
+        resA.setSubjectId(os.getId());
+        resA.setTitle("第1章 操作系统引论");
+        resA.setStatus(ResourceStatus.PUBLISHED);
+        resA = resources.saveAndFlush(resA);
+        createdBlockResourceIds.add(resA.getId());
+
+        LearningResourceBlock blockA = new LearningResourceBlock();
+        blockA.setResourceId(resA.getId());
+        blockA.setTitle("用户态与内核态");
+        blockA.setSummary("特权指令与调度机制基础");
+        blockA.setContentMarkdown("内核态执行特权指令，用户态通过系统调用陷入内核完成调度。");
+        blockA.setSort(0);
+        blocks.saveAndFlush(blockA);
+
+        LearningResource resB = new LearningResource();
+        resB.setSubjectId(os.getId());
+        resB.setTitle("第2章 内存管理");
+        resB.setStatus(ResourceStatus.PUBLISHED);
+        resB = resources.saveAndFlush(resB);
+        createdBlockResourceIds.add(resB.getId());
+
+        LearningResourceBlock blockB = new LearningResourceBlock();
+        blockB.setResourceId(resB.getId());
+        blockB.setTitle("虚拟内存调度");
+        blockB.setSummary("页面置换与调度算法");
+        blockB.setContentMarkdown("请求分页系统通过缺页中断实现页面置换调度。");
+        blockB.setSort(0);
+        blocks.saveAndFlush(blockB);
+
+        // 题库 A（已发布套题）
+        DocumentImportTask setTask = createPublishedQuestionSetTask(os.getId(), "第1章练习题");
+        Question qSetA = new Question();
+        qSetA.setCategoryId(root.getId());
+        qSetA.setSourceStoredFileId(setTask.getStoredFileId());
+        qSetA.setType(QuestionType.SINGLE);
+        qSetA.setContent("下列哪种调度算法可能导致饥饿现象？");
+        qSetA.setAnswer("A");
+        qSetA.setAnalysis("短作业优先调度可能使长作业长期等待");
+        qSetA.setDifficulty(2);
+        qSetA.setStatus(1);
+        qSetA = questions.saveAndFlush(qSetA);
+        createdQuestionIds.add(qSetA.getId());
+
+        final Long resAId = resA.getId();
+        final Long setTaskId = setTask.getId();
+
+        // 1. 仅 @ 引用讲义 A：绝不能混入讲义 B 或题库 A
+        List<Snippet> onlyResA = retriever.retrieve(
+                os.getId(), "调度", 10, new RetrievalScope(List.of(resAId), List.of(), false));
+        assertFalse(onlyResA.isEmpty());
+        assertTrue(onlyResA.stream().allMatch(s -> "BLOCK".equals(s.sourceType()) && resAId.equals(s.resourceId())),
+                "仅引用讲义 A 时不得检索到其他讲义或题库");
+
+        // 2. 仅 @ 引用题库 A：绝不能混入讲义 A/B
+        List<Snippet> onlySetA = retriever.retrieve(
+                os.getId(), "调度", 10, new RetrievalScope(List.of(), List.of(setTaskId), false));
+        assertEquals(1, onlySetA.size());
+        assertEquals("QUESTION", onlySetA.get(0).sourceType());
+        assertEquals(qSetA.getId(), onlySetA.get(0).sourceId());
+
+        // 3. @ 引用讲义 A 但查询词与正文完全无关（如宽泛总结）：仍应按序兜底加载讲义 A 板块
+        List<Snippet> zeroHitFallback = retriever.retrieve(
+                os.getId(), "毫无匹配度的词组", 10, new RetrievalScope(List.of(resAId), List.of(), true));
+        assertFalse(zeroHitFallback.isEmpty(), "显式引用讲义时即使全文零命中也应兜底返回有序讲义内容");
+        assertTrue(zeroHitFallback.stream().allMatch(s -> resAId.equals(s.resourceId())));
+        assertTrue(zeroHitFallback.get(0).text().contains("第1章 操作系统引论"));
+    }
+
+    private DocumentImportTask createPublishedQuestionSetTask(Long subjectId, String fileName) {
+        StoredFile sf = new StoredFile();
+        sf.setOwnerUserId(admin.getId());
+        sf.setPurpose(StoredFile.Purpose.IMPORT_DOCUMENT);
+        sf.setOriginalName(fileName + ".pdf");
+        sf.setStorageKey("ragft-set/" + UUID.randomUUID());
+        sf.setDetectedMediaType("application/pdf");
+        sf.setSizeBytes(120L);
+        sf.setSha256("b".repeat(64));
+        sf.setStatus(StoredFile.Status.SAFE);
+        sf.setVisibility(StoredFile.Visibility.PRIVATE);
+        sf = files.saveAndFlush(sf);
+        createdFileIds.add(sf.getId());
+
+        DocumentImportTask t = new DocumentImportTask();
+        t.setOwnerUserId(admin.getId());
+        t.setStoredFileId(sf.getId());
+        t.setFileName(fileName);
+        t.setImportType(ImportType.QUESTION_BANK);
+        t.setSubjectId(subjectId);
+        t.setStatus(TaskStatus.PUBLISHED);
+        t = tasks.saveAndFlush(t);
+        createdTaskIds.add(t.getId());
+        return t;
+    }
+
     private DocumentImportTask createTaskWithChunk(Long subjectId, TaskStatus status, String fileName, String content) {
         StoredFile sf = new StoredFile();
         sf.setOwnerUserId(admin.getId());

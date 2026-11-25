@@ -57,6 +57,22 @@ public class AiClient {
     public record ImageInput(String mediaType, String base64) {
     }
 
+    /** 流式输出片段：区分模型内部推理思考（REASONING）与正式回答正文（CONTENT）。 */
+    public record StreamChunk(Kind kind, String text) {
+        public enum Kind {
+            REASONING,
+            CONTENT
+        }
+
+        public static StreamChunk reasoning(String text) {
+            return new StreamChunk(Kind.REASONING, text);
+        }
+
+        public static StreamChunk content(String text) {
+            return new StreamChunk(Kind.CONTENT, text);
+        }
+    }
+
     /** 统一使用 SSE，再聚合为完整文本，避免长文档的非流式网关超时。 */
     public String chatCompletion(String systemPrompt, String userPrompt, boolean jsonMode) {
         return streamDeltas(buildRequest(systemPrompt, userPrompt, jsonMode))
@@ -93,6 +109,17 @@ public class AiClient {
                                              List<ImageInput> images,
                                              String userPrompt) {
         return streamTarget(target, systemPrompt, images == null ? List.of() : images, userPrompt, false);
+    }
+
+    /**
+     * 按用户个人配置流式问答，并保留模型的实时思考过程（OpenAI reasoning_content/reasoning、Anthropic thinking_delta）
+     * 与正式回答正文（content/text_delta），供 AI 助教向用户实时呈现思考进度。
+     */
+    public Flux<StreamChunk> chatCompletionStreamDetailed(AiCallTarget target,
+                                                          String systemPrompt,
+                                                          List<ImageInput> images,
+                                                          String userPrompt) {
+        return streamTargetDetailed(target, systemPrompt, images == null ? List.of() : images, userPrompt);
     }
 
     /** 发送最小探活请求校验个人端点、协议、密钥与模型可用性，返回往返耗时（毫秒）。 */
@@ -171,6 +198,74 @@ public class AiClient {
 
             return consumeSse(spec.retrieve().bodyToFlux(String.class), timeoutMs, isStopFrame, extractor, true);
         });
+    }
+
+    private Flux<StreamChunk> streamTargetDetailed(AiCallTarget target,
+                                                   String systemPrompt,
+                                                   List<ImageInput> images,
+                                                   String userPrompt) {
+        return Flux.defer(() -> {
+            if (target == null || target.apiKey() == null || target.apiKey().isBlank()) {
+                return Flux.error(new IllegalStateException("请先配置并启用个人 API 密钥"));
+            }
+            String endpoint = urlValidator.validateAndResolveEndpoint(target.baseUrl(), target.protocol());
+            URI endpointUri = URI.create(endpoint);
+            int timeoutMs = aiProperties.getTimeout();
+
+            Object payload = target.protocol() == AiProtocol.ANTHROPIC
+                    ? buildAnthropicPayload(target, systemPrompt, images, userPrompt, false)
+                    : buildOpenAiPayload(target, systemPrompt, images, userPrompt, false);
+
+            Predicate<String> isStopFrame = target.protocol() == AiProtocol.ANTHROPIC
+                    ? this::isAnthropicStopFrame
+                    : data -> "[DONE]".equals(data.trim());
+
+            Function<String, List<StreamChunk>> extractor = target.protocol() == AiProtocol.ANTHROPIC
+                    ? this::extractAnthropicChunks
+                    : this::extractOpenAiChunks;
+
+            WebClient.RequestHeadersSpec<?> spec = aiWebClient.post()
+                    .uri(endpointUri)
+                    .headers(headers -> applyTargetAuthHeaders(headers, target))
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .bodyValue(payload);
+
+            return consumeSseChunks(spec.retrieve().bodyToFlux(String.class), timeoutMs, isStopFrame, extractor, true);
+        });
+    }
+
+    private Flux<StreamChunk> consumeSseChunks(Flux<String> rawStream,
+                                               int timeoutMs,
+                                               Predicate<String> isStopFrame,
+                                               Function<String, List<StreamChunk>> chunkExtractor,
+                                               boolean userTarget) {
+        return Flux.defer(() -> {
+            boolean[] done = {false};
+            boolean[] hasContent = {false};
+            Flux<StreamChunk> chunks = rawStream
+                    .timeout(Duration.ofMillis(timeoutMs))
+                    .takeUntil(data -> data != null && isStopFrame.test(data))
+                    .concatMapIterable(data -> {
+                        if (data == null || data.isBlank()) return List.of();
+                        if (isStopFrame.test(data)) {
+                            done[0] = true;
+                            return List.of();
+                        }
+                        List<StreamChunk> extracted = chunkExtractor.apply(data);
+                        if (extracted == null || extracted.isEmpty()) return List.of();
+                        for (StreamChunk chunk : extracted) {
+                            if (chunk.kind() == StreamChunk.Kind.CONTENT && chunk.text() != null && !chunk.text().isBlank()) {
+                                hasContent[0] = true;
+                            }
+                        }
+                        return extracted;
+                    });
+            return chunks.concatWith(Flux.defer(() -> {
+                if (!done[0]) return Flux.error(new IllegalStateException("AI响应提前断开，缺少结束帧"));
+                if (!hasContent[0]) return Flux.error(new IllegalStateException("AI API返回空响应"));
+                return Flux.empty();
+            }));
+        }).onErrorMap(error -> mapTransportError(error, userTarget));
     }
 
     private Flux<String> consumeSse(Flux<String> rawStream,
@@ -331,6 +426,16 @@ public class AiClient {
 
     /** 仅输出 OpenAI 回答 content；reasoning_content、角色帧与 usage 帧不作为答案。 */
     String extractDelta(String data) {
+        for (StreamChunk chunk : extractOpenAiChunks(data)) {
+            if (chunk.kind() == StreamChunk.Kind.CONTENT) {
+                return chunk.text();
+            }
+        }
+        return null;
+    }
+
+    /** 解析 OpenAI 兼容 SSE 帧，分别提取思考流（reasoning_content / reasoning）与正文流（content）。 */
+    List<StreamChunk> extractOpenAiChunks(String data) {
         final JsonNode node;
         try {
             node = objectMapper.readTree(data);
@@ -342,7 +447,7 @@ public class AiClient {
         JsonNode choices = node.path("choices");
         if (!choices.isArray()) throw new IllegalStateException("AI响应缺少 choices 数组");
         if (choices.isEmpty()) {
-            if (node.has("usage")) return null;
+            if (node.has("usage")) return List.of();
             throw new IllegalStateException("AI响应的 choices 为空");
         }
         JsonNode choice = choices.get(0);
@@ -353,14 +458,38 @@ public class AiClient {
         }
         JsonNode delta = choice.path("delta");
         if (!delta.isObject()) throw new IllegalStateException("AI响应缺少 delta 对象");
+
+        List<StreamChunk> result = new ArrayList<>(2);
+        JsonNode reasoning = delta.path("reasoning_content");
+        if (reasoning.isMissingNode() || reasoning.isNull()) {
+            reasoning = delta.path("reasoning");
+        }
+        if (reasoning.isTextual() && !reasoning.asText().isEmpty()) {
+            result.add(StreamChunk.reasoning(reasoning.asText()));
+        }
+
         JsonNode content = delta.path("content");
-        if (content.isMissingNode() || content.isNull()) return null;
-        if (!content.isTextual()) throw new IllegalStateException("AI响应 content 类型错误");
-        return content.asText();
+        if (!content.isMissingNode() && !content.isNull()) {
+            if (!content.isTextual()) throw new IllegalStateException("AI响应 content 类型错误");
+            if (!content.asText().isEmpty()) {
+                result.add(StreamChunk.content(content.asText()));
+            }
+        }
+        return result;
     }
 
     /** 解析 Anthropic `/v1/messages` SSE 事件：仅输出 `text_delta`，跳过 `thinking_delta` 等内部帧。 */
     String extractAnthropicDelta(String data) {
+        for (StreamChunk chunk : extractAnthropicChunks(data)) {
+            if (chunk.kind() == StreamChunk.Kind.CONTENT) {
+                return chunk.text();
+            }
+        }
+        return null;
+    }
+
+    /** 解析 Anthropic `/v1/messages` SSE 事件，分别提取 `thinking_delta` 与 `text_delta`。 */
+    List<StreamChunk> extractAnthropicChunks(String data) {
         final JsonNode node;
         try {
             node = objectMapper.readTree(data);
@@ -378,23 +507,30 @@ public class AiClient {
                 if (!delta.isObject()) {
                     throw new IllegalStateException("AI响应缺少 delta 对象");
                 }
-                if ("text_delta".equals(delta.path("type").asText())) {
+                String deltaType = delta.path("type").asText();
+                if ("text_delta".equals(deltaType)) {
                     JsonNode text = delta.path("text");
-                    if (text.isMissingNode() || text.isNull()) return null;
+                    if (text.isMissingNode() || text.isNull()) return List.of();
                     if (!text.isTextual()) throw new IllegalStateException("AI响应 text 类型错误");
-                    return text.asText();
+                    return text.asText().isEmpty() ? List.of() : List.of(StreamChunk.content(text.asText()));
                 }
-                return null;
+                if ("thinking_delta".equals(deltaType)) {
+                    JsonNode thinking = delta.path("thinking");
+                    if (thinking.isTextual() && !thinking.asText().isEmpty()) {
+                        return List.of(StreamChunk.reasoning(thinking.asText()));
+                    }
+                }
+                return List.of();
             }
             case "message_delta" -> {
                 String stopReason = node.path("delta").path("stop_reason").asText("");
                 if ("max_tokens".equals(stopReason)) {
                     throw new IllegalStateException("AI输出达到 token 上限，回答被截断");
                 }
-                return null;
+                return List.of();
             }
             case "message_start", "content_block_start", "content_block_stop", "ping", "message_stop" -> {
-                return null;
+                return List.of();
             }
             default -> throw new IllegalStateException("AI返回了未识别的事件类型");
         }

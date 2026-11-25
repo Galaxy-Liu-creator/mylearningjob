@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   deleteAiProvider: vi.fn(),
   updateAiPreference: vi.fn(),
   testAiProvider: vi.fn(),
+  fetchAssistantReferences: vi.fn(),
   fetchAssistantSessions: vi.fn(),
   fetchSessionMessages: vi.fn(),
   renameAssistantSession: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@/api/aiConfig', () => ({
 
 vi.mock('@/api/assistant', () => ({
   assistantAskUrl: (id: number) => `/api/subjects/${id}/assistant/ask`,
+  fetchAssistantReferences: mocks.fetchAssistantReferences,
   fetchAssistantSessions: mocks.fetchAssistantSessions,
   fetchSessionMessages: mocks.fetchSessionMessages,
   renameAssistantSession: mocks.renameAssistantSession,
@@ -106,6 +108,15 @@ async function mountAssistant(snapshot: UserAiConfigSnapshotVO = CONFIGURED_SNAP
   localStorage.setItem('ea_user', JSON.stringify({ id: 7, username: 'alice', role: 'ROLE_USER' }))
   localStorage.setItem('ea_access_token', 'test-token')
   mocks.fetchAiProviders.mockResolvedValue(structuredClone(snapshot))
+  mocks.fetchAssistantReferences.mockResolvedValue({
+    resources: [
+      { id: 11, title: '第1章 操作系统概述', blockCount: 5 },
+      { id: 12, title: '第2章 进程与线程', blockCount: 6 },
+    ],
+    questionSets: [
+      { id: 21, title: '操作系统第1章练习题', questionCount: 20 },
+    ],
+  })
   mocks.fetchAssistantSessions.mockResolvedValue([
     { id: 101, title: 'TCP 拥塞控制讲解', createdAt: '2026-11-21T09:00:00', updatedAt: '2026-11-21T09:30:00' },
     { id: 102, title: 'OSPF 链路状态广播', createdAt: '2026-11-21T08:00:00', updatedAt: '2026-11-21T08:30:00' },
@@ -327,5 +338,208 @@ describe('AI 助教 BYOK 与紧贴选择器', () => {
 
     await wrapper!.get('button[aria-label="展开对话栏"]').trigger('click')
     expect(stage.classes()).toContain('is-sessions-open')
+  })
+
+  it('输入多行或较长文本时自动切换为上方全宽输入、下方工具栏布局，清空或发送后恢复单行胶囊态', async () => {
+    await mountAssistant()
+    const box = wrapper!.get('.composer-box')
+    const textarea = wrapper!.get('.composer-textarea')
+
+    expect(box.classes()).not.toContain('is-expanded')
+
+    // 输入多行内容 -> 立即切换为展开态（工具栏下移）
+    await textarea.setValue('你根据讲义回答我下面的问题：\n操作系统的功能\n用户态和内核态\n多道批\n并发')
+    await flushPromises()
+    expect(box.classes()).toContain('is-expanded')
+
+    // 清空后自动恢复单行紧凑胶囊态
+    await textarea.setValue('')
+    await flushPromises()
+    expect(box.classes()).not.toContain('is-expanded')
+
+    // 超出单行安全宽度的长单行同样自动展开，发送后恢复
+    await textarea.setValue('这是一段明显超过单行胶囊输入区安全宽度的连续问题，需要自动将模型选择和添加附件按钮下移以留出完整宽度')
+    await flushPromises()
+    expect(box.classes()).toContain('is-expanded')
+
+    await wrapper!.get('.composer-send-circle').trigger('click')
+    await flushPromises()
+    expect(box.classes()).not.toContain('is-expanded')
+  })
+
+  it('输入 @ 弹出讲义与题库分组下拉框，支持实时过滤、键盘选择、移除引用及发送限定范围；未引用时默认全量检索', async () => {
+    await mountAssistant()
+    const textarea = wrapper!.get('.composer-textarea')
+    const inputEl = textarea.element as HTMLTextAreaElement
+
+    // 普通邮箱中的 @ 不误触发下拉框
+    await textarea.setValue('联系邮箱 user@example.com')
+    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length)
+    await textarea.trigger('input')
+    await flushPromises()
+    expect(wrapper!.find('.mention-popover').exists()).toBe(false)
+
+    // 输入 @ 弹出分组下拉菜单（讲义 + 题库）
+    await textarea.setValue('@')
+    inputEl.setSelectionRange(1, 1)
+    await textarea.trigger('input')
+    await flushPromises()
+
+    const popover = wrapper!.get('.mention-popover')
+    expect(popover.text()).toContain('讲义')
+    expect(popover.text()).toContain('第1章 操作系统概述')
+    expect(popover.text()).toContain('第2章 进程与线程')
+    expect(popover.text()).toContain('题库')
+    expect(popover.text()).toContain('操作系统第1章练习题')
+
+    // 实时过滤 + 键盘 ArrowDown + Enter 选中
+    await textarea.setValue('@第1章')
+    inputEl.setSelectionRange(4, 4)
+    await textarea.trigger('input')
+    await flushPromises()
+    expect(wrapper!.findAll('.mention-item')).toHaveLength(2)
+
+    await textarea.trigger('keydown', { key: 'ArrowDown' })
+    await textarea.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    // @第1章 被移除且已选引用芯片出现（操作系统第1章练习题），不会误发送提问
+    expect(wrapper!.find('.mention-popover').exists()).toBe(false)
+    expect(mocks.sseStart).not.toHaveBeenCalled()
+    expect(inputEl.value).toBe('')
+    expect(wrapper!.findAll('.composer-chip.is-reference')).toHaveLength(1)
+    expect(wrapper!.get('.composer-chip.is-reference').text()).toContain('操作系统第1章练习题')
+
+    // 再次输入 @ 点击选择一篇讲义，组合引用讲义 + 题库
+    await textarea.setValue('帮我总结重点 @进程')
+    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length)
+    await textarea.trigger('input')
+    await flushPromises()
+    expect(wrapper!.findAll('.mention-item')).toHaveLength(1)
+    await wrapper!.get('.mention-item').trigger('click')
+    await flushPromises()
+
+    expect(wrapper!.findAll('.composer-chip.is-reference')).toHaveLength(2)
+    expect(inputEl.value).toBe('帮我总结重点 ')
+
+    // 发送后请求体准确携带选中的 references，用户消息气泡也展示引用标签
+    await wrapper!.get('.composer-send-circle').trigger('click')
+    await flushPromises()
+
+    expect(mocks.sseStart).toHaveBeenCalledTimes(1)
+    const [, firstPayload] = mocks.sseStart.mock.calls[0]
+    expect(firstPayload.question).toBe('帮我总结重点')
+    expect(firstPayload.references).toEqual([
+      { type: 'QUESTION_SET', id: 21 },
+      { type: 'RESOURCE', id: 12 },
+    ])
+    expect(wrapper!.findAll('.user-file-pill.is-ref')).toHaveLength(2)
+
+    // 发送完成后已选引用清空；不输入 @ 直接提问时 references 为空数组（后端默认引用全部讲义）
+    expect(wrapper!.findAll('.composer-chip.is-reference')).toHaveLength(0)
+    await textarea.setValue('什么是并发？')
+    await wrapper!.get('.composer-send-circle').trigger('click')
+    await flushPromises()
+    expect(mocks.sseStart).toHaveBeenCalledTimes(2)
+    expect(mocks.sseStart.mock.calls[1][1].references).toEqual([])
+  })
+
+  it('按 Escape 关闭 @ 引用下拉框且保留已输入的文本', async () => {
+    await mountAssistant()
+    const textarea = wrapper!.get('.composer-textarea')
+    const inputEl = textarea.element as HTMLTextAreaElement
+
+    await textarea.setValue('查询 @进程')
+    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length)
+    await textarea.trigger('input')
+    await flushPromises()
+    expect(wrapper!.find('.mention-popover').exists()).toBe(true)
+
+    await textarea.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper!.find('.mention-popover').exists()).toBe(false)
+    expect(inputEl.value).toBe('查询 @进程')
+  })
+
+  it('AI 思考期间实时分阶段展示进度与思考内容，完成后自动折叠可再展开，且首问 AI 生成标题即时同步至顶栏与会话栏', async () => {
+    let capturedHandlers: {
+      onEvent: (event: string, data: string) => void
+      onFinish: () => void
+    } | null = null
+    mocks.sseStart.mockImplementation((_url: string, _body: unknown, handlers: any) => {
+      capturedHandlers = handlers
+    })
+
+    await mountAssistant()
+    await wrapper!.get('.composer-textarea').setValue('你根据当前六篇讲义总结用户态与内核态、多道批和进程通信')
+    await wrapper!.get('.composer-send-circle').trigger('click')
+    await flushPromises()
+
+    expect(capturedHandlers).not.toBeNull()
+
+    // 1. 阶段进度陆续到达（思考期间默认展开）
+    capturedHandlers!.onEvent('stage', JSON.stringify({
+      id: 'rewrite',
+      status: 'running',
+      label: '正在理解问题并提炼检索关键词…',
+    }))
+    capturedHandlers!.onEvent('stage', JSON.stringify({
+      id: 'rewrite',
+      status: 'done',
+      label: '已完成问题理解与检索词提炼',
+      detail: '检索词：用户态 内核态 多道批 进程通信',
+    }))
+    capturedHandlers!.onEvent('stage', JSON.stringify({
+      id: 'retrieve',
+      status: 'done',
+      label: '已从本学科资料中命中 3 个相关片段',
+      detail: '1. [讲义] 用户态与内核态\n2. [讲义] 进程通信方式',
+    }))
+    capturedHandlers!.onEvent('session', JSON.stringify({
+      id: 301,
+      title: '操作系统核心机制梳理',
+      modelLabel: 'deepseek-chat · 高',
+    }))
+    capturedHandlers!.onEvent('stage', JSON.stringify({
+      id: 'thinking',
+      status: 'running',
+      label: '模型深度思考中…',
+    }))
+    capturedHandlers!.onEvent('reasoning', '先对比特权级与切换开销，再梳理进程通信机制。')
+    await flushPromises()
+
+    // 首问 AI 生成的言简意赅标题立即呈现在顶栏与左侧会话列表中（无需等到回答结束）
+    expect(wrapper!.get('.chat-conv-title').text()).toBe('操作系统核心机制梳理')
+    expect(wrapper!.findAll('.session-row')[0].text()).toContain('操作系统核心机制梳理')
+
+    // 思考进度面板处于展开态，展示各阶段状态与实时思考流
+    const thinkingBlock = wrapper!.get('.thinking-block')
+    expect(thinkingBlock.classes()).toContain('is-open')
+    expect(thinkingBlock.text()).toContain('思考中')
+    expect(thinkingBlock.text()).toContain('已完成问题理解与检索词提炼')
+    expect(thinkingBlock.text()).toContain('已从本学科资料中命中 3 个相关片段')
+    expect(wrapper!.get('.thinking-detail.is-reasoning').text()).toContain('先对比特权级与切换开销')
+
+    // 点击已完成步骤可展开查看具体检索词详情
+    await wrapper!.findAll('.thinking-step-row.is-clickable')[0].trigger('click')
+    await flushPromises()
+    expect(thinkingBlock.text()).toContain('检索词：用户态 内核态 多道批 进程通信')
+
+    // 2. 收到正式回答并完成后，思考过程自动收拢为「已思考 Ns」，点击可再次展开
+    capturedHandlers!.onEvent('stage', JSON.stringify({
+      id: 'thinking',
+      status: 'done',
+      label: '已完成深度思考，正在输出回答',
+    }))
+    capturedHandlers!.onEvent('delta', '用户态运行普通程序，内核态执行特权指令。')
+    capturedHandlers!.onFinish()
+    await flushPromises()
+
+    expect(wrapper!.get('.thinking-block').classes()).not.toContain('is-open')
+    expect(wrapper!.get('.thinking-header').text()).toContain('已思考')
+
+    await wrapper!.get('.thinking-header').trigger('click')
+    await flushPromises()
+    expect(wrapper!.get('.thinking-block').classes()).toContain('is-open')
   })
 })

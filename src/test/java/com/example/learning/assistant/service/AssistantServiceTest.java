@@ -7,6 +7,7 @@ import com.example.learning.ai.dto.ChatCompletionRequest;
 import com.example.learning.ai.dto.ReasoningEffort;
 import com.example.learning.ai.service.UserAiConfigService;
 import com.example.learning.assistant.dto.AskRequest;
+import com.example.learning.assistant.dto.AssistantReferenceOptionsVO;
 import com.example.learning.common.result.ErrorCode;
 import com.example.learning.assistant.dto.QaHistoryItemVO;
 import com.example.learning.assistant.dto.QaSessionVO;
@@ -14,9 +15,11 @@ import com.example.learning.assistant.entity.RagQaLog;
 import com.example.learning.assistant.entity.RagQaSession;
 import com.example.learning.assistant.repository.RagQaLogRepository;
 import com.example.learning.assistant.repository.RagQaSessionRepository;
+import com.example.learning.assistant.retrieve.RetrievalScope;
 import com.example.learning.assistant.retrieve.Retriever;
 import com.example.learning.assistant.retrieve.Snippet;
 import com.example.learning.assistant.service.AssistantAttachmentService.AttachmentContext;
+import com.example.learning.assistant.service.AssistantReferenceService.ResolvedReferences;
 import com.example.learning.common.exception.BusinessException;
 import com.example.learning.subject.entity.Subject;
 import com.example.learning.subject.repository.SubjectRepository;
@@ -71,6 +74,9 @@ class AssistantServiceTest {
     private AssistantAttachmentService attachmentService;
 
     @Mock
+    private AssistantReferenceService referenceService;
+
+    @Mock
     private SubjectRepository subjectRepository;
 
     private AssistantService service;
@@ -88,10 +94,12 @@ class AssistantServiceTest {
         enabledSubject.setStatus(1);
         lenient().when(subjectRepository.findById(SUBJECT_ID)).thenReturn(Optional.of(enabledSubject));
         service = new AssistantService(aiClient, userAiConfigService, retriever, qaLogRepository, sessionRepository,
-                attachmentService, subjectRepository, new ObjectMapper());
-        // 默认无附件（各用例按需覆盖）
+                attachmentService, referenceService, subjectRepository, new ObjectMapper());
+        // 默认无附件、无显式 @ 引用（各用例按需覆盖）
         lenient().when(attachmentService.buildContext(any(), any(), any()))
                 .thenReturn(new AttachmentContext("", List.of()));
+        lenient().when(referenceService.resolve(any(), any(), any()))
+                .thenReturn(ResolvedReferences.all());
         // 默认无持久化历史
         lenient().when(qaLogRepository.findBySessionIdOrderByIdDesc(any(), any(Pageable.class)))
                 .thenReturn(List.of());
@@ -126,24 +134,34 @@ class AssistantServiceTest {
         return service.ask(USER_ID, SUBJECT_ID, request).collectList().block();
     }
 
+    private static Flux<AiClient.StreamChunk> contentFlux(String... parts) {
+        return Flux.fromArray(parts).map(AiClient.StreamChunk::content);
+    }
+
+    private static List<ServerSentEvent<String>> coreEvents(List<ServerSentEvent<String>> events) {
+        return events.stream()
+                .filter(e -> !"stage".equals(e.event()) && !"reasoning".equals(e.event()))
+                .toList();
+    }
+
     @Test
     void noHit_answersFromGeneralKnowledge_withDisclaimer_andNoSources() {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("分层 模型");
         when(retriever.retrieve(SUBJECT_ID, "分层 模型", AssistantService.TOP_K)).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString()))
-                .thenReturn(Flux.just("说明：本学科资料中暂无直接相关内容。", "分层模型是……"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(contentFlux("说明：本学科资料中暂无直接相关内容。", "分层模型是……"));
 
         List<ServerSentEvent<String>> events = ask(askRequest("什么是分层模型？"));
+        List<ServerSentEvent<String>> core = coreEvents(events);
 
-        // 零命中：session 之后不发 sources，直接流式生成 + done
-        assertEquals(4, events.size());
-        assertEquals("session", events.get(0).event());
-        assertEquals("delta", events.get(1).event());
-        assertEquals("done", events.get(3).event());
+        // 零命中：核心事件序列为 session → delta*2 → done（不含 sources），且包含阶段进度事件
+        assertEquals(List.of("session", "delta", "delta", "done"),
+                core.stream().map(ServerSentEvent::event).toList());
+        assertTrue(events.stream().anyMatch(e -> "stage".equals(e.event()) && e.data().contains("未命中直接相关资料")));
 
         // 系统提示词切换到「未引用学科资料」模式
         ArgumentCaptor<String> systemPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), systemPrompt.capture(), anyList(), anyString());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), systemPrompt.capture(), anyList(), anyString());
         assertTrue(systemPrompt.getValue().contains("未引用本学科资料"));
         verify(qaLogRepository).save(any(RagQaLog.class));
     }
@@ -167,12 +185,12 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段", "内容")));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         ask(askRequest("问题"));
 
         ArgumentCaptor<String> systemPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), systemPrompt.capture(), anyList(), anyString());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), systemPrompt.capture(), anyList(), anyString());
         assertTrue(systemPrompt.getValue().contains("贴合资料内容"));
     }
 
@@ -181,18 +199,16 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("传输层 作用");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("OSI 模型", "传输层负责端到端可靠传输")));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString()))
-                .thenReturn(Flux.just("传输层负责", "端到端传输 [1]"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(contentFlux("传输层负责", "端到端传输 [1]"));
 
         List<ServerSentEvent<String>> events = ask(askRequest("传输层是干什么的？"));
+        List<ServerSentEvent<String>> core = coreEvents(events);
 
-        assertEquals(5, events.size());
-        assertEquals("session", events.get(0).event());
-        assertTrue(events.get(0).data().contains("\"id\":" + SESSION_ID));
-        assertEquals("sources", events.get(1).event());
-        assertTrue(events.get(1).data().contains("OSI 模型"));
-        assertEquals("delta", events.get(2).event());
-        assertEquals("done", events.get(4).event());
+        assertEquals(List.of("session", "sources", "delta", "delta", "done"),
+                core.stream().map(ServerSentEvent::event).toList());
+        assertTrue(core.get(0).data().contains("\"id\":" + SESSION_ID));
+        assertTrue(core.get(1).data().contains("OSI 模型"));
 
         ArgumentCaptor<RagQaLog> captor = ArgumentCaptor.forClass(RagQaLog.class);
         verify(qaLogRepository).save(captor.capture());
@@ -204,12 +220,16 @@ class AssistantServiceTest {
     }
 
     @Test
-    void ask_withoutSessionId_createsSessionTitledByQuestionPrefix() {
-        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
+    void ask_withoutSessionId_generatesConciseTitleViaAi_andCleansFormatting() {
+        when(aiClient.chatCompletion(any(AiCallTarget.class), argThat(s -> s.contains("对话标题生成器")), anyString()))
+                .thenReturn("<think>分析核心问题</think>\n「操作系统核心概念梳理」。");
+        when(aiClient.chatCompletion(any(AiCallTarget.class), argThat(s -> s.contains("检索查询改写器")), anyString()))
+                .thenReturn("操作系统 用户态 并发");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(contentFlux("答"));
 
-        ask(askRequest("这是一个特别特别特别特别长的问题标题需要被截断的情况"));
+        List<ServerSentEvent<String>> events = ask(askRequest("你根据当前已有的六篇讲义回答我下面的问题：操作系统的功能、用户态和内核态、并发"));
 
         ArgumentCaptor<RagQaSession> captor = ArgumentCaptor.forClass(RagQaSession.class);
         // 建会话 save 一次；落库后仅 touch 刷新活跃时间，不再整实体回存
@@ -217,16 +237,21 @@ class AssistantServiceTest {
         RagQaSession created = captor.getValue();
         assertEquals(USER_ID, created.getUserId());
         assertEquals(SUBJECT_ID, created.getSubjectId());
-        assertEquals(AssistantService.TITLE_MAX_LEN, created.getTitle().length());
+        assertEquals("操作系统核心概念梳理", created.getTitle());
+        assertTrue(events.stream().anyMatch(e -> "session".equals(e.event()) && e.data().contains("操作系统核心概念梳理")));
     }
 
     @Test
-    void ask_titleTruncationKeepsSurrogatePairsIntact() {
-        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
+    void ask_titleFallback_truncatesLongPrefixAndKeepsSurrogatePairsIntact() {
+        when(aiClient.chatCompletion(any(AiCallTarget.class), argThat(s -> s.contains("对话标题生成器")), anyString()))
+                .thenThrow(new RuntimeException("title llm unavailable"));
+        when(aiClient.chatCompletion(any(AiCallTarget.class), argThat(s -> s.contains("检索查询改写器")), anyString()))
+                .thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(contentFlux("答"));
 
-        // 25 个 emoji（每个占 2 个 char 的代理对），标题按码点截断不得劈开
+        // 25 个 emoji（每个占 2 个 char 的代理对），AI 命名异常时回退首问按码点截断不得劈开
         ask(askRequest("😀".repeat(25)));
 
         ArgumentCaptor<RagQaSession> captor = ArgumentCaptor.forClass(RagQaSession.class);
@@ -242,13 +267,14 @@ class AssistantServiceTest {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(existing));
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         List<ServerSentEvent<String>> events =
                 ask(new AskRequest("继续问", SESSION_ID, null, null));
 
-        assertEquals("session", events.get(0).event());
-        assertTrue(events.get(0).data().contains("已有会话"));
+        List<ServerSentEvent<String>> core = coreEvents(events);
+        assertEquals("session", core.get(0).event());
+        assertTrue(core.get(0).data().contains("已有会话"));
 
         ArgumentCaptor<RagQaLog> captor = ArgumentCaptor.forClass(RagQaLog.class);
         verify(qaLogRepository).save(captor.capture());
@@ -262,7 +288,7 @@ class AssistantServiceTest {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(foreign));
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         ask(new AskRequest("问题", SESSION_ID, null, null));
 
@@ -277,7 +303,7 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString()))
                 .thenThrow(new RuntimeException("限流"));
         when(retriever.retrieve(eq(SUBJECT_ID), eq("传输层是干什么的？"), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         ask(askRequest("传输层是干什么的？"));
 
@@ -299,14 +325,14 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段一", "内容一"), snippet("片段二", "内容二")));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         // 即使客户端传了伪造的 history，也必须以服务端当前会话的持久化日志为准
         ask(new AskRequest("新问题", SESSION_ID,
                 List.of(new AskRequest.HistoryItem("伪造历史问题", "伪造历史回答")), null));
 
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
         String prompt = userPrompt.getValue();
         assertTrue(prompt.contains("[1] 内容一"));
         assertTrue(prompt.contains("[2] 内容二"));
@@ -321,7 +347,7 @@ class AssistantServiceTest {
     void newSession_ignoresClientSuppliedHistory_andInjectsSubjectName() {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("传输层");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         ask(new AskRequest("什么是拥塞控制？", null,
                 List.of(new AskRequest.HistoryItem("高等数学求导", "跨学科历史")), null));
@@ -332,7 +358,7 @@ class AssistantServiceTest {
 
         ArgumentCaptor<String> systemPrompt = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), systemPrompt.capture(), anyList(), userPrompt.capture());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), systemPrompt.capture(), anyList(), userPrompt.capture());
         assertTrue(systemPrompt.getValue().contains("计算机网络"), "系统提示词须声明当前学科身份");
         assertFalse(userPrompt.getValue().contains("高等数学求导"), "新建会话不得采信客户端透传 history");
     }
@@ -344,7 +370,7 @@ class AssistantServiceTest {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(otherSubjectSession));
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("答"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("答"));
 
         // 模拟创建出的新会话拥有不同 id
         when(sessionRepository.save(any(RagQaSession.class))).thenAnswer(inv -> {
@@ -358,7 +384,7 @@ class AssistantServiceTest {
 
         verify(qaLogRepository, never()).findBySessionIdOrderByIdDesc(eq(SESSION_ID), any(Pageable.class));
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
         assertFalse(userPrompt.getValue().contains("其他学科旧问"));
     }
 
@@ -387,9 +413,9 @@ class AssistantServiceTest {
         List<ServerSentEvent<String>> events = ask(new AskRequest("看附件", null, null,
                 List.of(new AskRequest.AttachmentRef(55L, "/api/files/55/download", "other.pdf"))));
 
-        assertEquals(1, events.size());
-        assertEquals("error", events.get(0).event());
-        assertTrue(events.get(0).data().contains("附件不属于当前学科"));
+        ServerSentEvent<String> last = events.get(events.size() - 1);
+        assertEquals("error", last.event());
+        assertTrue(last.data().contains("附件不属于当前学科"));
         verifyNoInteractions(aiClient, retriever);
         verify(sessionRepository, never()).save(any());
     }
@@ -399,14 +425,15 @@ class AssistantServiceTest {
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt()))
                 .thenReturn(List.of(snippet("片段", "内容")));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
                 .thenReturn(Flux.error(new RuntimeException("网关超时")));
 
         List<ServerSentEvent<String>> events = ask(askRequest("问题"));
 
-        assertEquals("session", events.get(0).event());
-        assertEquals("sources", events.get(1).event());
-        assertEquals("error", events.get(events.size() - 1).event());
+        List<ServerSentEvent<String>> core = coreEvents(events);
+        assertEquals("session", core.get(0).event());
+        assertEquals("sources", core.get(1).event());
+        assertEquals("error", core.get(core.size() - 1).event());
         assertTrue(events.get(events.size() - 1).data().contains("网关超时"));
         // 首问即失败：本次新建且无消息的空会话应被异步回收
         verify(sessionRepository, timeout(2000)).deleteById(SESSION_ID);
@@ -417,7 +444,7 @@ class AssistantServiceTest {
         when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(ownedSession()));
         when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("关键词");
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
                 .thenReturn(Flux.error(new RuntimeException("网关超时")));
 
         List<ServerSentEvent<String>> events = ask(new AskRequest("继续问", SESSION_ID, null, null));
@@ -433,18 +460,18 @@ class AssistantServiceTest {
         when(retriever.retrieve(eq(SUBJECT_ID), anyString(), anyInt())).thenReturn(List.of());
         when(attachmentService.buildContext(eq(USER_ID), eq(SUBJECT_ID), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：Main.java）内容：\npublic class Main {}\n\n", List.of()));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("这段代码定义了 Main 类"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("这段代码定义了 Main 类"));
 
         List<ServerSentEvent<String>> events = ask(new AskRequest("这个文件写了什么？", null, null,
                 List.of(new AskRequest.AttachmentRef("/upload/2026/07/08/a.java", "Main.java"))));
 
-        // 无命中但有附件：session 后不发 sources、不走固定答复，直接生成
-        assertEquals("session", events.get(0).event());
-        assertEquals("delta", events.get(1).event());
-        assertEquals("done", events.get(events.size() - 1).event());
+        // 无命中但有附件：核心事件 session 后不发 sources、不走固定答复，直接生成
+        List<ServerSentEvent<String>> core = coreEvents(events);
+        assertEquals(List.of("session", "delta", "done"), core.stream().map(ServerSentEvent::event).toList());
+        assertTrue(events.stream().anyMatch(e -> "stage".equals(e.event()) && e.data().contains("attachments")));
 
         ArgumentCaptor<String> userPrompt = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), anyString(), anyList(), userPrompt.capture());
         assertTrue(userPrompt.getValue().contains("public class Main"));
         assertTrue(userPrompt.getValue().contains("这个文件写了什么？"));
     }
@@ -457,7 +484,7 @@ class AssistantServiceTest {
         Object imageBlock = ChatCompletionRequest.ImageBlock.base64("image/png", "aGk=");
         when(attachmentService.buildContext(eq(USER_ID), eq(SUBJECT_ID), any())).thenReturn(new AttachmentContext(
                 "附件[1]（文件名：题目.png）为图片，已作为图像输入提供。\n\n", List.of(imageBlock)));
-        when(aiClient.chatCompletionStream(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(Flux.just("图中"));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString())).thenReturn(contentFlux("图中"));
 
         List<ServerSentEvent<String>> events = ask(new AskRequest("图里的题怎么解？", null, null,
                 List.of(new AskRequest.AttachmentRef("/upload/2026/07/08/b.png", "题目.png"))));
@@ -467,7 +494,7 @@ class AssistantServiceTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AiClient.ImageInput>> imagesCaptor = ArgumentCaptor.forClass(List.class);
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletionStream(same(defaultTarget), anyString(), imagesCaptor.capture(), promptCaptor.capture());
+        verify(aiClient).chatCompletionStreamDetailed(same(defaultTarget), anyString(), imagesCaptor.capture(), promptCaptor.capture());
         assertEquals(1, imagesCaptor.getValue().size());
         assertEquals("image/png", imagesCaptor.getValue().get(0).mediaType());
         assertEquals("aGk=", imagesCaptor.getValue().get(0).base64());
@@ -585,5 +612,103 @@ class AssistantServiceTest {
         assertThrows(BusinessException.class,
                 () -> service.deleteSession(USER_ID, SUBJECT_ID, SESSION_ID));
         verify(qaLogRepository, never()).deleteBySessionId(any());
+    }
+
+    @Test
+    void ask_withExplicitReferences_usesScopedRetrievalAndInjectsScopeIntoPrompts() {
+        List<AskRequest.ContextRef> refs = List.of(
+                new AskRequest.ContextRef(AskRequest.ContextRef.ReferenceType.RESOURCE, 12L),
+                new AskRequest.ContextRef(AskRequest.ContextRef.ReferenceType.QUESTION_SET, 34L));
+        RetrievalScope scope = new RetrievalScope(List.of(12L), List.of(34L), true);
+        when(referenceService.resolve(SUBJECT_ID, refs, "总结核心考点"))
+                .thenReturn(new ResolvedReferences(scope, List.of("讲义《第1章 操作系统概述》", "题库《期中练习》")));
+        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString()))
+                .thenReturn("操作系统 考点");
+        Snippet hit = new Snippet("BLOCK", 101L, 12L, "操作系统功能", "【讲义：《第1章 操作系统概述》】\n系统资源管理", 5.0);
+        when(retriever.retrieve(SUBJECT_ID, "操作系统 考点", AssistantService.SCOPED_TOP_K, scope))
+                .thenReturn(List.of(hit));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(contentFlux("核心考点如下 [1]"));
+
+        AskRequest req = new AskRequest("总结核心考点", null, null, null, null, null, null, refs);
+        List<ServerSentEvent<String>> events = ask(req);
+
+        assertEquals(List.of("session", "sources", "delta", "done"),
+                coreEvents(events).stream().map(ServerSentEvent::event).toList());
+        verify(retriever).retrieve(SUBJECT_ID, "操作系统 考点", AssistantService.SCOPED_TOP_K, scope);
+        verify(retriever, never()).retrieve(eq(SUBJECT_ID), anyString(), eq(AssistantService.TOP_K));
+
+        ArgumentCaptor<String> sysCap = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> userCap = ArgumentCaptor.forClass(String.class);
+        verify(aiClient).chatCompletionStreamDetailed(eq(defaultTarget), sysCap.capture(), eq(List.of()), userCap.capture());
+        assertTrue(sysCap.getValue().contains("讲义《第1章 操作系统概述》"));
+        assertTrue(sysCap.getValue().contains("题库《期中练习》"));
+        assertTrue(userCap.getValue().contains("学生通过 @ 指定的参考范围：讲义《第1章 操作系统概述》"));
+    }
+
+    @Test
+    void ask_withInvalidReference_failsExplicitlyWithoutCreatingSessionOrCallingAi() {
+        List<AskRequest.ContextRef> refs = List.of(
+                new AskRequest.ContextRef(AskRequest.ContextRef.ReferenceType.RESOURCE, 999L));
+        when(referenceService.resolve(SUBJECT_ID, refs, "讲讲这篇"))
+                .thenThrow(new BusinessException(ErrorCode.PARAM_ERROR, "所引用的讲义不存在、不属于当前学科或尚未发布"));
+
+        AskRequest req = new AskRequest("讲讲这篇", null, null, null, null, null, null, refs);
+        List<ServerSentEvent<String>> events = ask(req);
+
+        assertEquals(1, events.size());
+        assertEquals("error", events.get(0).event());
+        assertTrue(events.get(0).data().contains("所引用的讲义不存在"));
+        verifyNoInteractions(sessionRepository, retriever, aiClient);
+    }
+
+    @Test
+    void referenceOptions_delegatesToReferenceService() {
+        AssistantReferenceOptionsVO expected = new AssistantReferenceOptionsVO(
+                List.of(new AssistantReferenceOptionsVO.ResourceItem(1L, "第1章", 3)),
+                List.of(new AssistantReferenceOptionsVO.QuestionSetItem(2L, "第1章习题", 15)));
+        when(referenceService.listOptions(SUBJECT_ID)).thenReturn(expected);
+
+        assertEquals(expected, service.referenceOptions(SUBJECT_ID));
+    }
+
+    @Test
+    void ask_streamsStagedProgressAndLiveReasoningChunksBeforeAnswerDeltas() {
+        when(sessionRepository.findById(SESSION_ID)).thenReturn(Optional.of(ownedSession()));
+        when(aiClient.chatCompletion(any(AiCallTarget.class), anyString(), anyString())).thenReturn("进程 线程");
+        when(retriever.retrieve(eq(SUBJECT_ID), eq("进程 线程"), eq(AssistantService.TOP_K)))
+                .thenReturn(List.of(snippet("进程与线程", "进程是资源分配的基本单位")));
+        when(aiClient.chatCompletionStreamDetailed(any(AiCallTarget.class), anyString(), anyList(), anyString()))
+                .thenReturn(Flux.just(
+                        AiClient.StreamChunk.reasoning("先对比资源分配与调度粒度，"),
+                        AiClient.StreamChunk.reasoning("再总结通信与切换开销。"),
+                        AiClient.StreamChunk.content("进程是资源分配的基本单位 [1]，"),
+                        AiClient.StreamChunk.content("线程是调度的基本单位。")));
+
+        List<ServerSentEvent<String>> events = ask(new AskRequest("比较进程与线程", SESSION_ID, null, null));
+
+        // 续聊不重新调用标题生成（仅 1 次查询改写）
+        verify(aiClient, times(1)).chatCompletion(any(AiCallTarget.class), anyString(), anyString());
+
+        List<String> eventNames = events.stream().map(ServerSentEvent::event).toList();
+        assertTrue(eventNames.contains("stage"));
+        assertTrue(eventNames.contains("reasoning"));
+        int firstReasoningIdx = eventNames.indexOf("reasoning");
+        int firstDeltaIdx = eventNames.indexOf("delta");
+        assertTrue(firstReasoningIdx > 0 && firstReasoningIdx < firstDeltaIdx);
+        assertTrue(events.subList(0, firstDeltaIdx).stream()
+                .anyMatch(e -> "stage".equals(e.event()) && e.data().contains("\"id\":\"thinking\"") && e.data().contains("\"status\":\"done\"")));
+        assertEquals("done", eventNames.get(eventNames.size() - 1));
+    }
+
+    @Test
+    void normalizeGeneratedTitle_stripsThinkTagsQuotesPrefixesAndPunctuation() {
+        assertEquals("进程通信方式与意义",
+                AssistantService.normalizeGeneratedTitle("  标题：「进程通信方式与意义」。  "));
+        assertEquals("实时调度算法解析",
+                AssistantService.normalizeGeneratedTitle("<think>思考一下起个好名字</think>\n**《实时调度算法解析》**！"));
+        assertNull(AssistantService.normalizeGeneratedTitle("<think>未闭合的思考内容"));
+        assertNull(AssistantService.normalizeGeneratedTitle("   "));
+        assertNull(AssistantService.normalizeGeneratedTitle("？"));
     }
 }

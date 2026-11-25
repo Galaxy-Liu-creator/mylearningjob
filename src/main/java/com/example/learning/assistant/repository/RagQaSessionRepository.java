@@ -29,4 +29,15 @@ public interface RagQaSessionRepository extends JpaRepository<RagQaSession, Long
     @Modifying
     @Query("update RagQaSession s set s.updatedAt = :now where s.id = :id")
     void touch(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /**
+     * 条件更新会话标题：仅当当前标题仍为系统初始占位标题时才写入 AI 生成的概括标题，
+     * 防止在并发或延迟完成场景下覆盖用户已手动重命名的标题。
+     */
+    @Transactional
+    @Modifying
+    @Query("update RagQaSession s set s.title = :newTitle where s.id = :id and s.title = :expectedTitle")
+    int updateTitleIfMatches(@Param("id") Long id,
+                             @Param("expectedTitle") String expectedTitle,
+                             @Param("newTitle") String newTitle);
 }

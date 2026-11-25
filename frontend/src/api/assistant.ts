@@ -28,6 +28,30 @@ export interface AssistantAttachment {
   size: number
 }
 
+/** 「@」引用目标类型：讲义（RESOURCE）或题库套题（QUESTION_SET） */
+export type AssistantReferenceType = 'RESOURCE' | 'QUESTION_SET'
+
+/** 提问请求体中携带的显式引用项 */
+export interface AskContextRef {
+  type: AssistantReferenceType
+  id: number
+}
+
+/** 前端展示用的可引用讲义/题库条目 */
+export interface AssistantReferenceItem {
+  type: AssistantReferenceType
+  id: number
+  title: string
+  /** 讲义为知识板块数，题库为题目数 */
+  count: number
+}
+
+/** 后端返回的当前学科可供「@」引用的讲义与题库清单 */
+export interface AssistantReferenceOptionsVO {
+  resources: Array<{ id: number; title: string; blockCount: number }>
+  questionSets: Array<{ id: number; title: string; questionCount: number }>
+}
+
 /** 历史会话（rag_qa_session），列表按最近活跃倒序 */
 export interface QaSessionVO {
   id: number
@@ -59,6 +83,11 @@ export function uploadAssistantAttachment(file: File, subjectId?: number): Promi
     form.append('subjectId', String(subjectId))
   }
   return upload<AssistantAttachment>('/api/assistant/attachments', form)
+}
+
+/** 查询当前学科可供「@」引用的已发布讲义与题库清单 */
+export function fetchAssistantReferences(subjectId: number): Promise<AssistantReferenceOptionsVO> {
+  return get<AssistantReferenceOptionsVO>(`/api/subjects/${subjectId}/assistant/references`)
 }
 
 /** 历史会话列表 */

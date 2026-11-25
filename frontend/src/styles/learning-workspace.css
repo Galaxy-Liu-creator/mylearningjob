@@ -72,7 +72,7 @@ html.dark .learning-workspace {
 .learning-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-900); font: inherit; font-size: 14px; caret-color: var(--jade-600); }
 .learning-field input::placeholder { color: var(--text-500); opacity: 1; }
 .learning-workspace :is(a, button, select, summary, input[type='checkbox']):focus-visible { outline: 2px solid var(--primary-600); outline-offset: 3px; }
-.learning-workspace ::selection { background: var(--jade-soft); color: var(--text-900); }
+.learning-workspace ::selection { background: var(--selection-bg); color: var(--selection-fg); }
 
 @media (max-width: 1180px) {
   .learning-workspace { --workspace-sidebar-width: 192px; }

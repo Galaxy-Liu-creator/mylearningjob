@@ -62,8 +62,12 @@
             <div v-for="(item, wIdx) in block.worked_examples" :key="wIdx" class="block-worked-card">
               <p class="block-worked-title"><strong>例题 {{ wIdx + 1 }}<template v-if="item.title"> · {{ item.title }}</template></strong></p>
               <p class="block-worked-text">{{ item.prompt }}</p>
-              <p v-if="item.solution" class="block-worked-meta"><strong>解析：</strong>{{ item.solution }}</p>
-              <p v-if="item.answer" class="block-worked-meta"><strong>答案：</strong>{{ item.answer }}</p>
+              <div v-if="item.solution" class="block-worked-meta">
+                <strong>解析：</strong>
+                <!-- eslint-disable-next-line vue/no-v-html -- 经 DOMPurify 白名单消毒 -->
+                <div class="block-worked-solution" v-html="renderWorkedSolution(item.solution)" />
+              </div>
+              <p v-if="item.answer" class="block-worked-meta block-worked-answer"><strong>答案：</strong>{{ item.answer }}</p>
             </div>
           </section>
           <section v-if="block.images?.length" class="block-images">
@@ -552,6 +556,7 @@ import { getCategories } from '@/api/question'
 import type { CategoryVO } from '@/types/api'
 import { useUserStore } from '@/stores/user'
 import { ApiError } from '@/utils/request'
+import { renderWorkedSolution } from '@/utils/workedSolution'
 
 // 路由
 const route = useRoute()
@@ -1239,7 +1244,13 @@ const goBack = () => {
 .block-worked-card { padding: 12px 14px; border-radius: 8px; background: var(--bg-page); }
 .block-worked-title { margin: 0 0 6px; font-size: 13.5px; color: var(--text-900); }
 .block-worked-text { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--text-700); white-space: pre-wrap; }
-.block-worked-meta { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-500); white-space: pre-wrap; }
+.block-worked-meta { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-500); }
+.block-worked-answer { white-space: pre-line; }
+.block-worked-solution { margin-top: 4px; color: var(--text-700); }
+.block-worked-solution :deep(ul), .block-worked-solution :deep(ol) { margin: 4px 0; padding-left: 20px; }
+.block-worked-solution :deep(li) { margin: 4px 0; }
+.block-worked-solution :deep(h4) { margin: 8px 0 4px; font-size: 13px; font-weight: 700; color: var(--text-900); }
+.block-worked-solution :deep(p) { margin: 4px 0; }
 .block-images { margin-top: 18px; }
 .block-image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .block-figure { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; background: var(--bg-page); }

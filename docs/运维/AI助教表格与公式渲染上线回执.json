@@ -1,0 +1,51 @@
+{
+  "release_tag": "assistantmd2026112530f22ff6a5f8",
+  "previous_release_tag": "assistantat202611259c9b6096",
+  "rollback_tag": "assistantat202611259c9b6096",
+  "deployed_at": "2026-11-25T19:35:20+08:00",
+  "public_url": "https://150.158.179.219/",
+  "deploy_mode": "frontend-only (--no-deps frontend)",
+  "archive_sha256": "30f22ff6a5f8a3609f9b3c2c876cbe04be57d219ce4b0d77bf8251e8ee7369ff",
+  "remote_release_dir": "/home/ubuntu/learning-deploy/releases/assistantmd2026112530f22ff6a5f8",
+  "changed_files": [
+    "frontend/package.json",
+    "frontend/package-lock.json",
+    "frontend/src/utils/markdownMath.ts",
+    "frontend/src/components/MarkdownStream.vue",
+    "frontend/src/tests/AI助教Markdown表格与公式.spec.ts"
+  ],
+  "containers": {
+    "frontend": { "id": "bfc67e3943fa", "status": "healthy", "recreated": true },
+    "backend": { "id": "94f37187f00c", "status": "healthy", "recreated": false },
+    "mysql": { "id": "ffa6e6cc799a", "status": "healthy", "recreated": false },
+    "redis": { "id": "56f2773403ff", "status": "healthy", "recreated": false },
+    "clamav": { "id": "5b6dbf582911", "status": "healthy", "recreated": false }
+  },
+  "ops_checks": {
+    "env_file_mode": "600",
+    "certificate_timer": "active",
+    "dist_file_count": 224,
+    "http_to_https": 308,
+    "healthz": 200,
+    "root_page": 200,
+    "login_page": 200,
+    "api_subjects": 200,
+    "api_study_stats_anon": 401
+  },
+  "verified_assets_sha256": {
+    "index.html": "11680b04333159b3746e0c7c8dc2543af5aa494c634b397768b7f3c53a45f80e",
+    "assets/MarkdownStream-BPyva8V_.js": "36c516c202033192918a07d2482ec5f3b5b30e2ffc990ab9a0b4f45b97903e43",
+    "assets/MarkdownStream-B8HJNttc.css": "3cadfd0849c2191011670eab05b81fb2a7e4ad3df90384d901a7231b21c55464",
+    "assets/SubjectAssistantView-CTZlOhp6.js": "98f47738b9f2d0ef7f21e62a538e2cc2a3e000254b3155ad3149519eebbb0819",
+    "assets/SubjectAssistantView-BdFY2HcV.css": "a723707517176974233c9624a8b9418a70b3b3c107e59e6bb9dba7c9d9e0fa62",
+    "assets/KaTeX_Main-Regular-B22Nviop.woff2": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+    "assets/KaTeX_Math-Italic-t53AETM-.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+    "assets/KaTeX_Size4-Regular-Dl5lxZxV.woff2": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0"
+  },
+  "verification": {
+    "unit_tests": "33 passed (201 tests, including 7 new Markdown table & math tests)",
+    "build": "vue-tsc --noEmit && vite build passed (local & remote Docker)",
+    "local_playwright_matrix": "10/10 passed (1024x768, 1280x680, 1440x900, 1920x1080, 1280x800@120% x light/dark, 0 errors, 0 overflow, KaTeX fonts loaded)",
+    "public_chrome_checks": "4/4 passed (/, /login, /subjects/1/assistant light & dark on https://150.158.179.219, 0 console/page/network errors, 0 overflow, KaTeX fonts 200 OK)"
+  }
+}
