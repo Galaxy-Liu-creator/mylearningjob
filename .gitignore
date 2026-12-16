@@ -70,8 +70,17 @@ lerna-debug.log*
 /frontend/test-results/
 *.lcov
 
-# Local screenshots and design iteration exports (root only; Pictures/ 参考图仍入库)
+# Local screenshots, design drafts, and review artifacts (keep only runtime assets in frontend/)
 /*.png
+/Stitch设计稿/
+/Pictures/
+/.impeccable/
+/docs/design/screenshots/
+/docs/运维/**/*.png
+/docs/运维/**/*.jpg
+/docs/运维/**/*.jpeg
+/docs/运维/**/*.webp
+/frontend/public/entry-art/
 
 # OS files
 .DS_Store

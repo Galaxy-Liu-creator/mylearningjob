@@ -1,6 +1,0 @@
-{
-  "name": "Reduced motion disables current page transitions",
-  "passed": true,
-  "duration": "0s",
-  "environment": "External font stylesheet blocked in this isolated test to avoid the unrelated load timeout; local UI CSS loaded normally."
-}
